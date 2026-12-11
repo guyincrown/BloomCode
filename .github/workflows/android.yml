@@ -20,19 +20,36 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
+        id: build
         run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: BloomCode-debug
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BUILD_STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Discord webhook secret is not configured; skipping notification."
+            exit 0
+          fi
+          python3 -c 'import json,os; print(json.dumps({"content": "BloomCode build: " + os.environ["BUILD_STATUS"] + "\n" + os.environ["RUN_URL"]}))' > payload.json
+          curl --fail-with-body -H "Content-Type: application/json" \
+            -X POST -d @payload.json "$DISCORD_WEBHOOK_URL"
