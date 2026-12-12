@@ -34,6 +34,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
     var showNew by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
+    var showClone by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Project?>(null) }
     var renameFor by remember { mutableStateOf<Project?>(null) }
     var deleteFor by remember { mutableStateOf<Project?>(null) }
@@ -49,12 +50,13 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
 
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Projects", subtitle = vm.busy ?: vm.current?.let { "Open: ${it.name}" }, actions = {
+            BloomIconButton(Icons.Rounded.CloudDownload, "Clone from GitHub", { showClone = true })
             BloomIconButton(Icons.Rounded.FileDownload, "Import", { showImport = true })
             BloomIconButton(Icons.Rounded.Add, "New project", { showNew = true })
         })
         when {
             !vm.projectsLoaded -> LoadingState()
-            vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects yet", "Create a project from a template, or import a ZIP or a folder.", actionLabel = "New project", onAction = { showNew = true })
+            vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true })
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (vm.projects.size > 3) item { BloomTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search projects", leading = Icons.Rounded.Search) }
                 items(vm.projects.filter { vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true) }, key = { it.id }) { p ->
@@ -78,12 +80,13 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
         }
     }
 
+    if (showClone) CloneDialog(vm) { showClone = false }
     if (showNew) NewProjectSheet(vm, onDismiss = { showNew = false }, onCreated = { showNew = false; onOpened() })
     if (showImport) BloomSheet({ showImport = false }) {
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-            SettingsRow(Icons.Rounded.FolderZip, "Import a ZIP", "Extracts into a new project", onClick = { showImport = false; zipIn.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) })
-            SettingsRow(Icons.Rounded.Folder, "Import a folder", "Pick a folder with the system file picker", onClick = { showImport = false; folderIn.launch(null) })
-            SettingsRow(Icons.Rounded.CloudDownload, "Clone from GitHub", "Use the Git tab", onClick = { showImport = false; vm.toast("Open the Git tab and choose Clone") })
+            SettingsRow(Icons.Rounded.FolderZip, "Import a ZIP", null, onClick = { showImport = false; zipIn.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) })
+            SettingsRow(Icons.Rounded.Folder, "Import a folder", null, onClick = { showImport = false; folderIn.launch(null) })
+            SettingsRow(Icons.Rounded.CloudDownload, "Clone from GitHub", null, onClick = { showImport = false; showClone = true })
         }
     }
     menuFor?.let { p ->
@@ -92,7 +95,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                 Text(p.name, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
                 SettingsRow(Icons.Rounded.Edit, "Rename", onClick = { menuFor = null; renameFor = p })
                 SettingsRow(Icons.Rounded.IosShare, "Export", "ZIP or folder", onClick = { menuFor = null; exportChoice = p })
-                SettingsRow(Icons.Rounded.Delete, "Delete", "Removes the project and its files", onClick = { menuFor = null; deleteFor = p })
+                SettingsRow(Icons.Rounded.Delete, "Delete", null, onClick = { menuFor = null; deleteFor = p })
             }
         }
     }

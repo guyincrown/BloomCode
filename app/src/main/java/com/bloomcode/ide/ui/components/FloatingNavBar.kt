@@ -60,6 +60,7 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
         end.animateTo(target, if (right) BloomMotion.Lead else BloomMotion.Trail)
     }
     val colors = Bloom.colors
+    val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(50)
     Box(
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp).height(NavBarHeight)
@@ -75,7 +76,7 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
                 val left = start.value * slot + half
                 val right = (end.value + 1f) * slot - half
                 val h = size.height - inset * 2
-                drawRoundRect(colors.chromeHighlight, Offset(left, inset), Size(right - left, h), CornerRadius(h / 2))
+                drawRoundRect(accent.copy(alpha = 0.20f), Offset(left, inset), Size(right - left, h), CornerRadius(h / 2))
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -91,7 +92,7 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
                 ) {
                     val tint = MaterialTheme.colorScheme.onSurface
                     Icon(tab.icon, null, Modifier.size(24.dp).graphicsLayer { alpha = UnlitAlpha * (1f - lit) }, tint = tint)
-                    Icon(tab.selectedIcon, null, Modifier.size(24.dp).graphicsLayer { alpha = lit; val s = 0.9f + 0.1f * lit; scaleX = s; scaleY = s }, tint = tint)
+                    Icon(tab.selectedIcon, null, Modifier.size(24.dp).graphicsLayer { alpha = lit; val s = 0.9f + 0.1f * lit; scaleX = s; scaleY = s }, tint = accent)
                 }
             }
         }

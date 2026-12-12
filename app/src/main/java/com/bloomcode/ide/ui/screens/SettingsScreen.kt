@@ -4,6 +4,7 @@ import com.bloomcode.ide.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import com.bloomcode.ide.ui.IdeViewModel
 import com.bloomcode.ide.ui.components.*
 import com.bloomcode.ide.ui.theme.Accents
 import com.bloomcode.ide.ui.theme.Bloom
+import com.bloomcode.ide.ui.theme.BloomShape
 import com.bloomcode.ide.ui.theme.LocalIsDark
 import java.io.File
 
@@ -72,23 +74,30 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 16.dp)) {
             SectionLabel("Appearance")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
+                val dark = LocalIsDark.current
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Theme", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("System", "Dark", "Light").forEachIndexed { i, l -> BloomChip(l, s.themeMode == i, { vm.set(Keys.themeMode, i) }) }
                     }
-                    Text("Accent", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+                    Text("Accent · ${Accents[s.accent.coerceIn(0, Accents.lastIndex)].name}", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val dark = LocalIsDark.current
                         Accents.forEachIndexed { i, a ->
                             val c = if (dark) a.dark else a.light
-                            Box(Modifier.size(40.dp).clip(CircleShape).background(c).clickable { vm.set(Keys.accent, i) }, contentAlignment = Alignment.Center) {
-                                if (s.accent == i) Icon(Icons.Rounded.Check, a.name, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)
+                            val picked = s.accent == i
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape).background(c)
+                                    .then(if (picked) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                                    .clickable { vm.set(Keys.accent, i) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (picked) Icon(Icons.Rounded.Check, a.name, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)
                             }
                         }
                     }
                 }
-                SwitchRow(Icons.Rounded.Animation, "Animations", "Springs, transitions and reveals", s.animations, { vm.set(Keys.animations, it) })
+                SwitchRow(Icons.Rounded.DarkMode, "Black background", if (dark) null else "Dark theme only", s.amoled, { vm.set(Keys.amoled, it) }, enabled = dark)
+                SwitchRow(Icons.Rounded.Animation, "Animations", null, s.animations, { vm.set(Keys.animations, it) })
                 SwitchRow(Icons.Rounded.Vibration, "Haptics", null, s.haptics, { vm.set(Keys.haptics, it) })
             }
             SectionLabel("Editor")
@@ -106,19 +115,19 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                     }
                 }
                 StepperRow(Icons.Rounded.KeyboardTab, "Tab size", s.tabSize, 2..8) { vm.set(Keys.tabSize, it) }
-                SwitchRow(Icons.Rounded.SpaceBar, "Indent with spaces", "Off uses tab characters", s.useSpaces, { vm.set(Keys.useSpaces, it) })
+                SwitchRow(Icons.Rounded.SpaceBar, "Indent with spaces", null, s.useSpaces, { vm.set(Keys.useSpaces, it) })
                 SwitchRow(Icons.Rounded.FormatListNumbered, "Line numbers", null, s.lineNumbers, { vm.set(Keys.lineNumbers, it) })
                 SwitchRow(Icons.Rounded.WrapText, "Word wrap", null, s.wordWrap, { vm.set(Keys.wordWrap, it) })
                 SwitchRow(Icons.Rounded.FormatIndentIncrease, "Auto-indent", null, s.autoIndent, { vm.set(Keys.autoIndent, it) })
                 SwitchRow(Icons.Rounded.DataObject, "Auto-close brackets and quotes", null, s.autoClose, { vm.set(Keys.autoClose, it) })
-                SwitchRow(Icons.Rounded.Save, "Auto-save", "Saves a moment after you stop typing", s.autoSave, { vm.set(Keys.autoSave, it) })
+                SwitchRow(Icons.Rounded.Save, "Auto-save", null, s.autoSave, { vm.set(Keys.autoSave, it) })
                 SwitchRow(Icons.Rounded.HighlightAlt, "Highlight current line", null, s.highlightLine, { vm.set(Keys.highlightLine, it) })
-                SwitchRow(Icons.Rounded.Keyboard, "Symbol bar", "Quick keys above the keyboard", s.symbolBar, { vm.set(Keys.symbolBar, it) })
-                SettingsRow(Icons.Rounded.Code, "Language support", "What each language can really do", onClick = { page = "languages" })
+                SwitchRow(Icons.Rounded.Keyboard, "Symbol bar", null, s.symbolBar, { vm.set(Keys.symbolBar, it) })
+                SettingsRow(Icons.Rounded.Code, "Languages", null, onClick = { page = "languages" })
             }
             SectionLabel("Files")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SwitchRow(Icons.Rounded.VisibilityOff, "Show hidden files", "In the file explorer", s.showHiddenFiles, { vm.set(Keys.showHiddenFiles, it) })
+                SwitchRow(Icons.Rounded.VisibilityOff, "Show hidden files", null, s.showHiddenFiles, { vm.set(Keys.showHiddenFiles, it) })
             }
             SectionLabel("Discord")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
@@ -126,7 +135,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             }
             SectionLabel("About")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow(Icons.Rounded.Info, "About BloomCode", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
+                SettingsRow(Icons.Rounded.Info, "About", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
                 SettingsRow(
                     Icons.Rounded.SystemUpdate, "Check for updates",
                     when { vm.checkingUpdate -> "Checking..."; vm.update != null -> "Version ${vm.update?.version} is available"; else -> "You have ${BuildConfig.VERSION_NAME}" },
@@ -156,8 +165,8 @@ private fun statusLine(st: RpcStatus, s: AppSettings) = when {
     !s.rpc.enabled -> "Off"
     else -> when (st) {
         RpcStatus.Disabled -> "Off"
-        RpcStatus.NotConfigured -> "Not configured in this build (no Discord application ID)"
-        RpcStatus.DiscordMissing -> "Discord app not found on this phone"
+        RpcStatus.NotConfigured -> "No Discord application ID in this build"
+        RpcStatus.DiscordMissing -> "Discord app not installed"
         RpcStatus.Waiting -> "Waiting for activity"
         RpcStatus.Showing -> "Showing on your profile"
         RpcStatus.Retrying -> "Reconnecting…"
@@ -166,76 +175,59 @@ private fun statusLine(st: RpcStatus, s: AppSettings) = when {
 
 @Composable
 private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: RpcActivity?) {
-    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    val on = s.rpc.enabled
+    val open = on && !s.rpc.privateMode
     SettingsCard {
-        SwitchRow(Icons.Rounded.Forum, "Show activity on Discord", statusLine(status, s), s.rpc.enabled, { vm.set(Keys.rpcEnabled, it) })
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedButton(
-                onClick = { runCatching { links.openUri("https://guyincrown.github.io/BloomCode/") } },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Rounded.Language, contentDescription = null)
-                Spacer(Modifier.width(7.dp))
-                Text("Website")
-            }
-            Button(
-                onClick = { runCatching { links.openUri("https://discord.gg/a5MYaZCCdk") } },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Rounded.Forum, contentDescription = null)
-                Spacer(Modifier.width(7.dp))
-                Text("Discord")
-            }
+        SwitchRow(Icons.Rounded.Forum, "Show on Discord", statusLine(status, s), on, { vm.set(Keys.rpcEnabled, it) })
+    }
+    if (RpcManager.sdkFailed) Text("The Discord SDK could not load on this phone. Everything else works.", color = Bloom.colors.warning, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
+    if (on && shown != null) {
+        SectionLabel("Preview")
+        PresenceCard(shown)
+    }
+    SectionLabel("Show")
+    SettingsCard {
+        SwitchRow(Icons.Rounded.Shield, "Private mode", "Only \"Using BloomCode\"", s.rpc.privateMode, { vm.set(Keys.rpcPrivate, it) }, enabled = on)
+        SwitchRow(Icons.Rounded.Folder, "Project name", null, s.rpc.showProject, { vm.set(Keys.rpcProject, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Description, "File name", null, s.rpc.showFile, { vm.set(Keys.rpcFile, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Code, "Language", null, s.rpc.showLanguage, { vm.set(Keys.rpcLanguage, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Timer, "Time spent", null, s.rpc.showElapsed, { vm.set(Keys.rpcElapsed, it) }, enabled = open)
+    }
+    SectionLabel("Activities")
+    SettingsCard {
+        SwitchRow(Icons.Rounded.Edit, "Editing", null, s.rpc.shareEditing, { vm.set(Keys.rpcEditing, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Terminal, "Terminal", null, s.rpc.shareTerminal, { vm.set(Keys.rpcTerminal, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.AccountTree, "Git", null, s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Build, "Builds", null, s.rpc.shareBuild, { vm.set(Keys.rpcBuild, it) }, enabled = open)
+    }
+    Text("Command text, tokens and .env values are never shown.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+}
+
+/** What your Discord profile shows right now. */
+@Composable
+private fun PresenceCard(a: RpcActivity) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BloomLogo(56.dp)
+        Column(Modifier.weight(1f)) {
+            Text("BloomCode", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+            Text(a.details, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (a.state != null) Text(a.state, style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (a.smallText != null) Text(a.smallText, style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted, maxLines = 1)
         }
     }
-    if (RpcManager.sdkFailed) Text("The Discord SDK could not be loaded on this device. BloomCode works normally without it.", color = Bloom.colors.warning, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
-    if (shown != null && s.rpc.enabled) {
-        SectionLabel("Live Discord activity")
-        SettingsCard {
-            SettingsRow(Icons.Rounded.Visibility, shown.details, shown.state ?: "BloomCode is active")
-            SettingsRow(Icons.Rounded.Image, "Large artwork", "BloomCode logo")
-            if (shown.smallText != null) SettingsRow(Icons.Rounded.Code, "Language", shown.smallText)
-            if (shown.startMillis != null) SettingsRow(Icons.Rounded.Timer, "Session timer", "Elapsed time is shared")
-        }
-    }
-    SectionLabel("What Rich Presence tracks")
-    SettingsCard {
-        SettingsRow(Icons.Rounded.Edit, "Live coding", "Current file, project and programming language")
-        SettingsRow(Icons.Rounded.Terminal, "Terminal activity", "Commands, scripts and dependency installs")
-        SettingsRow(Icons.Rounded.SmartToy, "Bot development", "Discord bot setup, runs and debugging")
-        SettingsRow(Icons.Rounded.AccountTree, "Git workflow", "Cloning, commits, pushes, pulls and branches")
-        SettingsRow(Icons.Rounded.Build, "Builds and tests", "Build progress and test results")
-        SettingsRow(Icons.Rounded.Timer, "Automatic updates", "Presence changes as your IDE activity changes")
-    }
-    SectionLabel("Privacy")
-    SettingsCard {
-        SwitchRow(Icons.Rounded.Shield, "Private mode", "Shows only a generic \"Using BloomCode\"", s.rpc.privateMode, { vm.set(Keys.rpcPrivate, it) }, enabled = s.rpc.enabled)
-        SwitchRow(Icons.Rounded.Folder, "Show project name", null, s.rpc.showProject, { vm.set(Keys.rpcProject, it) }, enabled = s.rpc.enabled && !s.rpc.privateMode)
-        SwitchRow(Icons.Rounded.Description, "Show file names", null, s.rpc.showFile, { vm.set(Keys.rpcFile, it) }, enabled = s.rpc.enabled && !s.rpc.privateMode)
-        SwitchRow(Icons.Rounded.Code, "Show language", "Also controls the small language icon", s.rpc.showLanguage, { vm.set(Keys.rpcLanguage, it) }, enabled = s.rpc.enabled && !s.rpc.privateMode)
-        SwitchRow(Icons.Rounded.Timer, "Show elapsed time", null, s.rpc.showElapsed, { vm.set(Keys.rpcElapsed, it) }, enabled = s.rpc.enabled && !s.rpc.privateMode)
-    }
-    SectionLabel("Share these activities")
-    SettingsCard {
-        val on = s.rpc.enabled && !s.rpc.privateMode
-        SwitchRow(Icons.Rounded.Edit, "Editing", null, s.rpc.shareEditing, { vm.set(Keys.rpcEditing, it) }, enabled = on)
-        SwitchRow(Icons.Rounded.Terminal, "Terminal and scripts", null, s.rpc.shareTerminal, { vm.set(Keys.rpcTerminal, it) }, enabled = on)
-        SwitchRow(Icons.Rounded.AccountTree, "Git", null, s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = on)
-        SwitchRow(Icons.Rounded.Build, "Builds and tests", null, s.rpc.shareBuild, { vm.set(Keys.rpcBuild, it) }, enabled = on)
-    }
-    Text("Command text, environment values, tokens and files such as .env or *.pem are never shown, whatever these switches say.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }
 
 @Composable
 private fun LanguagesPage() {
-    Text("Exactly what BloomCode does for each language. \"Runs with Node.js\" means the code is executed; \"Preview only\" means it is rendered, not run; \"No runtime\" means you can edit it but BloomCode cannot run it.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
     SettingsCard {
-        Language.entries.filter { it != Language.PLAIN }.forEach { l -> SettingsRow(Icons.Rounded.Code, l.label, l.capabilityLine()) }
+        Language.entries.filter { it != Language.PLAIN }.forEach { l ->
+            SettingsRow(Icons.Rounded.Code, l.label, l.capabilityLine(), leading = { LangBadge(l) })
+        }
     }
-    Text("TypeScript can be compiled by you: install typescript with npm in Termux and run npx tsc, then run the resulting JavaScript. Code folding is not implemented.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+    Text("Node runs through Termux. TypeScript: compile with tsc, then run the JavaScript.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }
 
 private const val DEVELOPER = "guyincrown"
@@ -244,7 +236,7 @@ private const val DISCORD_INVITE = "https://discord.gg/a5MYaZCCdk"
 @Composable
 private fun DiscordRow() {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
-    SettingsRow(Icons.Rounded.Forum, "Join our Discord", "Community, help and updates", onClick = { runCatching { links.openUri(DISCORD_INVITE) } })
+    SettingsRow(Icons.Rounded.Forum, "Discord server", null, onClick = { runCatching { links.openUri(DISCORD_INVITE) } })
 }
 
 @Composable
@@ -269,6 +261,6 @@ private fun AboutPage() {
     }
     SettingsCard {
         SettingsRow(Icons.Rounded.Code, "Source", "github.com/guyincrown/BloomCode")
-        SettingsRow(Icons.Rounded.Description, "Open source components", "Inter (SIL OFL 1.1), JGit (EDL), AndroidX and Jetpack Compose (Apache 2.0), Discord Social SDK")
+        SettingsRow(Icons.Rounded.Description, "Licenses", "Inter, JGit, AndroidX, Compose, Discord Social SDK")
     }
 }

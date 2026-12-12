@@ -1,6 +1,8 @@
 package com.bloomcode.ide.ui
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -22,6 +24,7 @@ import com.bloomcode.ide.BuildConfig
 import com.bloomcode.ide.data.*
 import com.bloomcode.ide.editor.*
 import com.bloomcode.ide.rpc.*
+import com.bloomcode.ide.terminal.TerminalController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,6 +38,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import androidx.core.content.FileProvider
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 
 class UnsavedPrompt(val title: String, val proceed: () -> Unit)
 
@@ -45,6 +50,12 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     fun toast(s: String) { messages.tryEmit(s) }
+
+    /** The built-in terminal lives here so its output survives tab switches. */
+    val term = TerminalController(app, c, viewModelScope).also {
+        it.beforeRun = { saveAllBlocking() }
+        it.onFilesChanged = { refreshTree() }
+    }
 
     // ---- app updates (GitHub Releases) --------------------------------------------------------------------------
     var update by mutableStateOf<UpdateInfo?>(null); private set
@@ -77,7 +88,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissUpdate() { showUpdate = false }
     fun skipUpdate() { update?.let { updatePrefs.edit().putString("skipped", it.version).apply() }; showUpdate = false; update = null }
 
-    /** Downloads the verified GitHub release APK into app-private storage and opens Android's package installer. */
+    /** Downloads the verified release APK privately, shows progress, then opens Android's installer. */
     fun downloadAndInstall(info: UpdateInfo) {
         val app = getApplication<Application>()
         val apkUrl = info.apkUrl
@@ -86,51 +97,73 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             toast("No verified APK is attached to this release.")
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !app.packageManager.canRequestPackageInstalls()) {
-            runCatching {
-                app.startActivity(
-                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }.onFailure { toast("Allow BloomCode to install updates in Android settings.") }
-            toast("Allow installs from BloomCode, then tap Update now again.")
-            return
-        }
         viewModelScope.launch {
+            val channelId = "bloomcode_updates"
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(NotificationChannel(channelId, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "BloomCode update downloads and installation status"
+                })
+            }
+            val notificationId = 4103
+            fun notify(title: String, message: String, progress: Int? = null, done: Boolean = false) {
+                val builder = NotificationCompat.Builder(app, channelId)
+                    .setSmallIcon(com.bloomcode.ide.R.drawable.ic_stat_bloom)
+                    .setContentTitle(title).setContentText(message)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(done).setOngoing(!done)
+                if (progress != null) builder.setProgress(100, progress, false)
+                else if (!done) builder.setProgress(0, 0, true)
+                runCatching { NotificationManagerCompat.from(app).notify(notificationId, builder.build()) }
+            }
+            showUpdate = false
             toast("Downloading BloomCode ${info.version}…")
+            notify("Downloading BloomCode ${info.version}", "Preparing your update…")
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val dir = File(app.cacheDir, "updates").apply { mkdirs() }
                     val target = File(dir, "BloomCode-${info.version}.apk")
                     val connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000
-                        readTimeout = 30000
-                        instanceFollowRedirects = true
+                        connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "BloomCode-Android")
                     }
                     try {
-                        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                            throw java.io.IOException("Download failed: HTTP ${connection.responseCode}")
-                        }
-                        connection.inputStream.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                    } finally {
-                        connection.disconnect()
-                    }
+                        if (connection.responseCode != HttpURLConnection.HTTP_OK) throw java.io.IOException("Download failed: HTTP ${connection.responseCode}")
+                        val total = connection.contentLengthLong
+                        connection.inputStream.use { input -> target.outputStream().use { output ->
+                            val buffer = ByteArray(16 * 1024); var downloaded = 0L; var lastProgress = -1
+                            while (true) {
+                                val count = input.read(buffer); if (count < 0) break
+                                output.write(buffer, 0, count); downloaded += count
+                                if (total > 0) {
+                                    val percent = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                    if (percent != lastProgress) { lastProgress = percent
+                                        withContext(Dispatchers.Main) { notify("Downloading BloomCode ${info.version}", "$percent% · ${(downloaded / 1_048_576.0).toInt()} MB downloaded", percent) }
+                                    }
+                                }
+                            }
+                        } }
+                    } finally { connection.disconnect() }
                     if (!target.isFile || target.length() < 1024L) throw java.io.IOException("Downloaded APK is incomplete")
                     target
                 }
             }
             result.onSuccess { apk ->
                 runCatching {
+                    notify("BloomCode update downloaded", "Version ${info.version} is ready. Opening Android installer…", 100, true)
                     val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", apk)
                     val install = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(uri, "application/vnd.android.package-archive")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     app.startActivity(install)
-                    dismissUpdate()
-                }.onFailure { toast("Downloaded the APK, but Android could not open the installer: ${it.message}") }
-            }.onFailure { toast("Update download failed: ${it.message ?: "Check your connection"}") }
+                }.onFailure { notify("Update ready", "Downloaded successfully. Open BloomCode and try installing again.", 100, true); toast("Downloaded the APK, but Android could not open the installer: ${it.message}") }
+            }.onFailure {
+                notify("BloomCode download failed", it.message ?: "Check your internet connection.", done = true)
+                toast("Update download failed: ${it.message ?: "Check your connection"}")
+                showUpdate = true
+            }
         }
     }
 
@@ -199,6 +232,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         if (current?.id == p.id) return
         tabs.clear(); active = -1; expanded = emptySet(); find.visible = false
         current = p
+        term.attach(p)
         files = ProjectFiles(c.projects.dir(p))
         viewModelScope.launch(Dispatchers.IO) { c.projects.touch(p.id); }
         refreshTree()
@@ -217,7 +251,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         val doDelete = {
             io("Deleting", { c.projects.delete(p.id) }) { reloadProjects() }
         }
-        if (current?.id == p.id) { tabs.clear(); active = -1; current = null; files = null; tree = emptyList() }
+        if (current?.id == p.id) { tabs.clear(); active = -1; current = null; files = null; tree = emptyList(); term.attach(null) }
         doDelete()
     }
 
@@ -243,7 +277,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         var ok = false
         io("Cloning", {
             val p = c.projects.createEmpty(name)
-            try { c.git.clone(url, c.projects.dir(p)) { _, _ -> }; ok = true; p }
+            try { c.git.clone(url, c.projects.dir(p)) { _, pct -> viewModelScope.launch { if (busy != null) busy = "Cloning… $pct%" } }; ok = true; p }
             catch (e: Exception) { c.projects.delete(p.id); throw e }
         }, { p -> reloadProjects(); openProject(p, announce = false); rpc(IdeEvent.JobFinished(job, true)); onDone(p) })
         viewModelScope.launch { delay(100); while (busy != null) delay(200); if (!ok) rpc(IdeEvent.JobFinished(job, false)) }

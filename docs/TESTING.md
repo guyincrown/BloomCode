@@ -6,3 +6,5 @@
 **Not testable here:** APK build, device behaviour, Discord client integration, libnode/npm, real GitHub operations.
 
 First thing to do on your machine: build, fix any compile errors, then walk through: create Discord bot project → Install discord.js → Configure token → Run → Stop; create a JS project → run in Terminal; HTML preview; Git init/commit/push; Rich Presence with your app ID.
+
+**Added after that run, also NOT compiled and NOT run:** the built-in terminal (`terminal/TerminalController.kt`, `TerminalScreen.kt`), accent colours applied across components, the black-background option, language badges, the redesigned Rich Presence page, and the Git/Projects screen changes. Check on a device: run `ls`, `cd`, `export A=1` then `echo $A`, `git init`/`status`/`commit`, Ctrl+C on `sleep 30`; switch accent and theme; open Settings > Languages and Rich Presence.

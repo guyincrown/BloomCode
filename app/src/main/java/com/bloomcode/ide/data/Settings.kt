@@ -14,6 +14,7 @@ data class AppSettings(
     // appearance
     val themeMode: Int = 1,              // 0 system, 1 dark, 2 light
     val accent: Int = 0,
+    val amoled: Boolean = true,         // dark theme: pure black background
     val animations: Boolean = true,
     val haptics: Boolean = true,
     // editor
@@ -43,6 +44,7 @@ data class AppSettings(
 object Keys {
     val themeMode = intPreferencesKey("theme_mode")
     val accent = intPreferencesKey("accent")
+    val amoled = booleanPreferencesKey("amoled")
     val animations = booleanPreferencesKey("animations")
     val haptics = booleanPreferencesKey("haptics")
     val editorFont = intPreferencesKey("editor_font")
@@ -80,6 +82,7 @@ class SettingsRepository(private val context: Context) {
         AppSettings(
             themeMode = p[Keys.themeMode] ?: d.themeMode,
             accent = p[Keys.accent] ?: d.accent,
+            amoled = p[Keys.amoled] ?: d.amoled,
             animations = p[Keys.animations] ?: d.animations,
             haptics = p[Keys.haptics] ?: d.haptics,
             editorFont = p[Keys.editorFont] ?: d.editorFont,

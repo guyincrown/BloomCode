@@ -117,7 +117,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         BloomSheet(onDismiss = { showMore = false }) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 val lang = of.language
-                if (lang.run == RunSupport.Node) SheetItem(Icons.Rounded.PlayArrow, "Run with Node.js", "Saves, then runs ${of.name} in Termux") { showMore = false; onRun(of) }
+                if (lang.run == RunSupport.Node) SheetItem(Icons.Rounded.PlayArrow, "Run with Node", "Saves, then runs ${of.name} in the terminal") { showMore = false; onRun(of) }
                 if (lang.run == RunSupport.Preview) SheetItem(Icons.Rounded.Public, "Preview", "Open ${of.name} in the in-app preview") { showMore = false; onPreview(of) }
                 SheetItem(Icons.Rounded.Save, "Save", if (of.dirty) "Write changes to ${of.name}" else "No changes") { showMore = false; vm.save(of) }
                 SheetItem(Icons.Rounded.SaveAs, "Save all", "${vm.tabs.count { it.dirty }} unsaved") { showMore = false; vm.saveAll() }
@@ -223,10 +223,11 @@ private fun FindBar(vm: IdeViewModel) {
 private fun LanguageSheet(of: OpenFile, vm: IdeViewModel, onDismiss: () -> Unit) {
     BloomSheet(onDismiss) {
         Text("Language", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        Text("Each line states what BloomCode really supports for that language.", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted, modifier = Modifier.padding(horizontal = 24.dp))
         LazyColumn(Modifier.heightIn(max = 520.dp).padding(top = 8.dp, bottom = 24.dp)) {
             items(Language.entries.toList()) { l ->
-                Row(Modifier.fillMaxWidth().clickable { vm.setLanguage(of, l); onDismiss() }.padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { vm.setLanguage(of, l); onDismiss() }.padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LangBadge(l, size = 34.dp)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(l.label, style = MaterialTheme.typography.bodyLarge)
                         Text(l.capabilityLine(), style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)

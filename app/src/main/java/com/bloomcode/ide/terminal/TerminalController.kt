@@ -1,0 +1,489 @@
+package com.bloomcode.ide.terminal
+
+import android.app.Application
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.bloomcode.ide.AppContainer
+import com.bloomcode.ide.core.Redactor
+import com.bloomcode.ide.data.IdeException
+import com.bloomcode.ide.data.Project
+import com.bloomcode.ide.git.ChangeKind
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.JobKind
+import com.bloomcode.ide.rpc.RpcManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+
+enum class LineKind { Input, Output, Info, Error }
+
+class TermLine(val text: String, val kind: LineKind)
+
+/**
+ * BloomCode's own terminal. Every command runs in Android's /system/bin/sh (toybox tools) with the project folder as the
+ * working directory; the directory and exported variables carry over from one command to the next. `git` is built in
+ * (JGit), because Android ships no git binary. Programs that need a real terminal (nano, vim, top) are not supported.
+ * Runtimes such as node and python are not part of Android; those can be sent to Termux.
+ */
+class TerminalController(
+    private val app: Application,
+    private val c: AppContainer,
+    private val scope: CoroutineScope,
+) {
+    val home: File = File(app.filesDir, "home").apply { mkdirs() }
+    private val bin: File = File(app.filesDir, "usr/bin").apply { mkdirs() }
+    private val stateFile = File(app.cacheDir, "term-state")
+    private val envFile = File(app.filesDir, "term-env.sh")
+
+    val lines = mutableStateListOf<TermLine>()
+    /** The unfinished output line (a prompt that is waiting for input, for example). */
+    var current by mutableStateOf(""); private set
+    var running by mutableStateOf(false); private set
+    var cwd by mutableStateOf(home); private set
+    /** Set when a command needs something that only Termux has; the screen offers to run it there. */
+    var termuxSuggestion by mutableStateOf<String?>(null)
+
+    /** Called before a command runs (save open files) and after it ends (refresh the file tree). */
+    var beforeRun: suspend () -> Unit = {}
+    var onFilesChanged: () -> Unit = {}
+
+    private var root: File = home
+    private var rootName: String? = null
+    private var attachedId: String? = null
+    private var proc: Process? = null
+    private var stopped = false
+    private val cur = StringBuilder()
+    private var cr = false
+    private val pending = ConcurrentLinkedQueue<String>()
+    val history = ArrayList<String>()
+    private var historyPos = 0
+
+    init { info("BloomCode terminal. Type help for what works here.") }
+
+    val prompt: String get() = "${shortPath(cwd)} $"
+
+    private fun shortPath(f: File): String {
+        val p = f.absolutePath
+        val r = root.absolutePath
+        val h = home.absolutePath
+        val name = rootName ?: "~"
+        return when {
+            p == r -> name
+            p.startsWith("$r/") -> name + p.removePrefix(r)
+            p == h -> "~"
+            p.startsWith("$h/") -> "~" + p.removePrefix(h)
+            else -> p
+        }
+    }
+
+    /** Points the terminal at the open project (or back at the home folder when none is open). */
+    fun attach(project: Project?) {
+        if (project?.id == attachedId) return
+        if (running) return
+        attachedId = project?.id
+        root = if (project != null) c.projects.dir(project) else home
+        rootName = project?.name
+        cwd = root
+        info(if (project != null) "Project: ${project.name}" else "No project open. Working in home.")
+    }
+
+    // ---- input ------------------------------------------------------------------------------------------------
+
+    fun submit(raw: String) {
+        if (running) { sendStdin(raw); return }
+        val cmd = raw.trim()
+        flushCurrent()
+        addLine(TermLine("$prompt $raw", LineKind.Input))
+        if (cmd.isEmpty()) return
+        if (history.lastOrNull() != cmd) history += cmd
+        historyPos = history.size
+        termuxSuggestion = null
+        scope.launch { dispatch(cmd) }
+    }
+
+    fun historyPrev(): String? {
+        if (history.isEmpty()) return null
+        historyPos = (historyPos - 1).coerceAtLeast(0)
+        return history[historyPos]
+    }
+
+    fun historyNext(): String {
+        if (historyPos >= history.size - 1) { historyPos = history.size; return "" }
+        historyPos++
+        return history[historyPos]
+    }
+
+    fun clear() {
+        lines.clear(); cur.setLength(0); current = ""; termuxSuggestion = null
+    }
+
+    fun allText(): String = lines.joinToString("\n") { it.text } + (if (current.isNotEmpty()) "\n$current" else "")
+
+    /** Ctrl+C: SIGINT to the command and everything it started, then SIGKILL if it ignores it. */
+    fun interrupt() {
+        val p = proc ?: return
+        stopped = true
+        val pid = pidOf(p)
+        scope.launch(Dispatchers.IO) {
+            if (pid > 0) {
+                val all = descendants(pid) + pid
+                all.reversed().forEach { runCatching { android.os.Process.sendSignal(it, 2) } }
+                delay(1500)
+                if (p.isAlive) {
+                    all.forEach { runCatching { android.os.Process.killProcess(it) } }
+                    p.destroyForcibly()
+                }
+            } else p.destroyForcibly()
+        }
+    }
+
+    // ---- dispatch ---------------------------------------------------------------------------------------------
+
+    private suspend fun dispatch(cmd: String) {
+        val first = cmd.split(Regex("\\s+"))[0]
+        when (first) {
+            "clear", "cls" -> { clear(); return }
+            "help" -> { help(); return }
+            "history" -> { history.forEachIndexed { i, h -> addLine(TermLine("${i + 1}  $h", LineKind.Output)) }; return }
+            "git" -> { runBuiltin { gitCommand(splitArgs(cmd).drop(1)) }; return }
+        }
+        if (first in NEEDS_TERMUX && which(first) == null) {
+            addLine(TermLine("$first is not available in this terminal (Android has no $first).", LineKind.Info))
+            termuxSuggestion = cmd
+            return
+        }
+        runShell(cmd)
+    }
+
+    private fun help() {
+        listOf(
+            "Shell: Android sh with toybox tools (ls, cat, cp, mv, rm, mkdir, grep, sed, find, head, tail, wc, sort).",
+            "git: init, clone, status, add, commit, push, pull, fetch, log, branch, checkout, remote, diff.",
+            "Also: clear, history, help.",
+            "While a command runs, what you type is sent to it. Ctrl+C stops it.",
+            "Not here: node, npm, python and other runtimes, package managers, nano/vim/top.",
+            "Run those in Termux from the menu.",
+        ).forEach { addLine(TermLine(it, LineKind.Info)) }
+    }
+
+    private fun jobStart(): String {
+        val id = "term-${System.nanoTime()}"
+        RpcManager.post(IdeEvent.JobStarted(id, JobKind.Command))
+        return id
+    }
+
+    private suspend fun runBuiltin(block: suspend () -> String) {
+        running = true; stopped = false
+        val id = jobStart()
+        var ok = false
+        try {
+            beforeRun()
+            val out = withContext(Dispatchers.IO) { block() }
+            if (out.isNotEmpty()) writeOut(out + "\n")
+            ok = true
+        } catch (e: IdeException) {
+            addLine(TermLine(e.message ?: "git failed", LineKind.Error))
+        } catch (e: Exception) {
+            addLine(TermLine(e.message ?: e.javaClass.simpleName, LineKind.Error))
+        } finally {
+            running = false
+            RpcManager.post(IdeEvent.JobFinished(id, ok))
+            onFilesChanged()
+        }
+    }
+
+    private suspend fun runShell(cmd: String) {
+        running = true; stopped = false
+        val id = jobStart()
+        var ok = false
+        try {
+            beforeRun()
+            val code = withContext(Dispatchers.IO) { execute(cmd) }
+            drain()
+            flushCurrent()
+            ok = code == 0
+            when {
+                stopped -> addLine(TermLine("^C", LineKind.Info))
+                code == 127 -> {
+                    addLine(TermLine("command not found", LineKind.Error))
+                    termuxSuggestion = cmd
+                }
+                code != 0 -> addLine(TermLine("exit $code", LineKind.Error))
+            }
+        } catch (e: Exception) {
+            drain(); flushCurrent()
+            addLine(TermLine(e.message ?: "Could not run the command", LineKind.Error))
+        } finally {
+            proc = null
+            running = false
+            RpcManager.post(IdeEvent.JobFinished(id, ok, stopped))
+            onFilesChanged()
+        }
+    }
+
+    /** Runs on an IO thread. Returns the exit code. */
+    private suspend fun execute(cmd: String): Int {
+        stateFile.delete()
+        val dir = if (cwd.isDirectory) cwd else root
+        val script = buildString {
+            append("[ -f \"\$BLOOM_ENV\" ] && . \"\$BLOOM_ENV\" 2>/dev/null\n")
+            append("{ ").append(cmd).append("\n}\n")
+            append("__rc=\$?\n")
+            append("{ echo \"\$__rc\"; pwd; } > \"\$BLOOM_STATE\" 2>/dev/null\n")
+            append("export -p > \"\$BLOOM_ENV\" 2>/dev/null\n")
+            append("exit \$__rc\n")
+        }
+        val pb = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
+        val env = pb.environment()
+        env["HOME"] = home.absolutePath
+        env["TMPDIR"] = app.cacheDir.absolutePath
+        env["PATH"] = bin.absolutePath + ":" + (env["PATH"] ?: "/system/bin:/system/xbin")
+        env["TERM"] = "dumb"
+        env["LANG"] = "en_US.UTF-8"
+        env["SHELL"] = "/system/bin/sh"
+        env["BLOOM_STATE"] = stateFile.absolutePath
+        env["BLOOM_ENV"] = envFile.absolutePath
+        env["BLOOM_PROJECT"] = root.absolutePath
+        val p = pb.start()
+        proc = p
+        var flusher: Job? = null
+        try {
+            flusher = scope.launch { while (isActive) { delay(40); drain() } }
+            val reader = p.inputStream.bufferedReader(Charsets.UTF_8)
+            val buf = CharArray(4096)
+            try {
+                while (true) {
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    pending.add(String(buf, 0, n))
+                }
+            } catch (_: java.io.IOException) {}
+            val code = p.waitFor()
+            readState()?.let { (rc, dirNow) ->
+                val d = File(dirNow)
+                if (d.isDirectory) withContext(Dispatchers.Main) { cwd = d }
+                return rc
+            }
+            return code
+        } finally {
+            flusher?.cancel()
+            runCatching { p.outputStream.close() }
+        }
+    }
+
+    private fun readState(): Pair<Int, String>? = try {
+        val l = stateFile.readLines()
+        val rc = l.getOrNull(0)?.trim()?.toIntOrNull()
+        val d = l.getOrNull(1)?.trim()
+        if (rc != null && !d.isNullOrEmpty()) rc to d else null
+    } catch (_: Exception) { null }
+
+    private fun sendStdin(text: String) {
+        val shown = current + text
+        cur.setLength(0); current = ""
+        addLine(TermLine(shown, LineKind.Input))
+        val p = proc ?: return
+        scope.launch(Dispatchers.IO) {
+            try { p.outputStream.write((text + "\n").toByteArray()); p.outputStream.flush() } catch (_: Exception) {}
+        }
+    }
+
+    // ---- output buffer ----------------------------------------------------------------------------------------
+
+    private fun drain() {
+        val sb = StringBuilder()
+        while (true) { sb.append(pending.poll() ?: break) }
+        if (sb.isNotEmpty()) writeOut(sb.toString())
+    }
+
+    private fun writeOut(raw: String) {
+        val text = stripAnsi(raw)
+        for (ch in text) {
+            if (ch == '\n') { cr = false; commitLine(); continue }
+            if (cr) { cur.setLength(0); cr = false }
+            when {
+                ch == '\r' -> cr = true
+                ch == '\t' -> cur.append("    ")
+                ch >= ' ' -> cur.append(ch)
+            }
+        }
+        current = Redactor.redact(cur.toString())
+    }
+
+    private fun commitLine() {
+        addLine(TermLine(Redactor.redact(cur.toString()), LineKind.Output))
+        cur.setLength(0); current = ""
+    }
+
+    private fun flushCurrent() { if (cur.isNotEmpty()) commitLine() }
+
+    private fun info(text: String) = addLine(TermLine(text, LineKind.Info))
+
+    private fun addLine(l: TermLine) {
+        lines.add(l)
+        if (lines.size > MAX_LINES) repeat(500) { if (lines.isNotEmpty()) lines.removeAt(0) }
+    }
+
+    // ---- git --------------------------------------------------------------------------------------------------
+
+    private fun repoRoot(): File? = generateSequence(cwd) { it.parentFile }.firstOrNull { File(it, ".git").exists() }
+
+    private fun gitCommand(args: List<String>): String {
+        val git = c.git
+        val sub = args.firstOrNull()
+        val rest = args.drop(1)
+        val dir = cwd
+        if (sub == null || sub == "help" || sub == "--help") return "git: init, clone, status, add, commit, push, pull, fetch, log, branch, checkout, remote, diff"
+        when (sub) {
+            "init" -> { git.init(dir); return "Initialized repository in ${shortPath(dir)}" }
+            "clone" -> {
+                val url = rest.firstOrNull() ?: throw IdeException("Usage: git clone <https url> [folder]")
+                val name = rest.getOrNull(1) ?: url.trimEnd('/').substringAfterLast('/').removeSuffix(".git").ifBlank { "repo" }
+                val target = File(dir, name)
+                if (target.exists() && (target.list()?.isNotEmpty() == true)) throw IdeException("$name already exists and is not empty")
+                git.clone(url, target) { _, _ -> }
+                return "Cloned into $name"
+            }
+        }
+        val repo = repoRoot() ?: throw IdeException("Not a git repository. Run: git init")
+        fun rel(p: String): String = File(dir, p).canonicalFile.relativeTo(repo.canonicalFile).path.ifEmpty { "." }
+        return when (sub) {
+            "status", "st" -> {
+                val st = git.status(repo)
+                val staged = st.changes.filter { it.staged }
+                val other = st.changes.filter { !it.staged }
+                fun letter(k: ChangeKind) = when (k) {
+                    ChangeKind.Added -> "A"; ChangeKind.Modified -> "M"; ChangeKind.Removed -> "D"
+                    ChangeKind.Untracked -> "?"; ChangeKind.Conflict -> "!"; ChangeKind.Missing -> "D"
+                }
+                buildString {
+                    append("On branch ${st.branch ?: "(detached)"}")
+                    if (st.ahead > 0 || st.behind > 0) append("  ahead ${st.ahead}, behind ${st.behind}")
+                    if (!st.hasRemote) append("  (no remote)")
+                    if (staged.isNotEmpty()) { append("\nStaged:"); staged.forEach { append("\n  ${letter(it.kind)}  ${it.path}") } }
+                    if (other.isNotEmpty()) { append("\nChanges:"); other.forEach { append("\n  ${letter(it.kind)}  ${it.path}") } }
+                    if (st.changes.isEmpty()) append("\nNothing to commit, working tree clean")
+                }
+            }
+            "add" -> {
+                val paths = rest.filter { !it.startsWith("-") || it == "-A" }
+                if (paths.isEmpty()) throw IdeException("Usage: git add <file> or git add .")
+                if (paths.any { it == "." || it == "-A" }) git.stageAll(repo) else git.stage(repo, paths.map { rel(it) })
+                ""
+            }
+            "commit" -> {
+                var all = false; var msg: String? = null
+                var i = 0
+                while (i < rest.size) {
+                    val a = rest[i]
+                    when {
+                        a == "-a" -> all = true
+                        a == "-am" -> { all = true; msg = rest.getOrNull(++i) }
+                        a == "-m" -> msg = rest.getOrNull(++i)
+                    }
+                    i++
+                }
+                if (msg.isNullOrBlank()) throw IdeException("Usage: git commit -m \"message\"")
+                if (all) git.stageAll(repo)
+                "Committed " + git.commit(repo, msg)
+            }
+            "push" -> git.push(repo)
+            "pull" -> git.pull(repo)
+            "fetch" -> git.fetch(repo)
+            "log" -> git.log(repo, 20).joinToString("\n") { "${it.id}  ${it.message}" }.ifEmpty { "No commits yet" }
+            "branch" -> {
+                if (rest.isEmpty()) git.branches(repo).filter { !it.remote }.joinToString("\n") { (if (it.current) "* " else "  ") + it.name }
+                else if (rest[0] == "-d" && rest.size > 1) { git.deleteBranch(repo, rest[1]); "Deleted ${rest[1]}" }
+                else { git.createBranch(repo, rest[0], false); "Created ${rest[0]}" }
+            }
+            "checkout", "switch" -> {
+                if (rest.firstOrNull() == "-b" || rest.firstOrNull() == "-c") {
+                    val n = rest.getOrNull(1) ?: throw IdeException("Usage: git checkout -b <name>")
+                    git.createBranch(repo, n, true); "Switched to new branch $n"
+                } else {
+                    val n = rest.firstOrNull() ?: throw IdeException("Usage: git checkout <branch>")
+                    git.checkout(repo, n); "Switched to $n"
+                }
+            }
+            "remote" -> {
+                if (rest.size >= 3 && rest[0] == "add") { git.setRemote(repo, rest[2]); "Remote set" }
+                else git.status(repo).remoteUrl ?: "No remote. Use: git remote add origin <url>"
+            }
+            "diff" -> {
+                val st = git.status(repo)
+                val only = rest.firstOrNull { !it.startsWith("-") }?.let { rel(it) }
+                val list = st.changes.filter { !it.staged && (only == null || it.path == only) }
+                if (list.isEmpty()) "No changes" else list.joinToString("\n") { git.diff(repo, it) }
+            }
+            else -> throw IdeException("git $sub is not supported here")
+        }
+    }
+
+    // ---- helpers ----------------------------------------------------------------------------------------------
+
+    private fun which(name: String): File? =
+        listOf(bin.absolutePath, "/system/bin", "/system/xbin", "/vendor/bin").map { File(it, name) }.firstOrNull { it.isFile && it.canExecute() }
+
+    private fun pidOf(p: Process): Int = try {
+        if (Build.VERSION.SDK_INT >= 33) p.pid().toInt()
+        else { val f = p.javaClass.getDeclaredField("pid"); f.isAccessible = true; f.getInt(p) }
+    } catch (_: Throwable) { -1 }
+
+    private fun descendants(root: Int): List<Int> {
+        val children = HashMap<Int, MutableList<Int>>()
+        File("/proc").listFiles()?.forEach { d ->
+            val n = d.name.toIntOrNull() ?: return@forEach
+            try {
+                val stat = File(d, "stat").readText()
+                val ppid = stat.substringAfterLast(')').trim().split(' ').getOrNull(1)?.toIntOrNull() ?: return@forEach
+                children.getOrPut(ppid) { ArrayList() }.add(n)
+            } catch (_: Exception) {}
+        }
+        val out = ArrayList<Int>()
+        val queue = ArrayDeque<Int>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val p = queue.removeFirst()
+            children[p]?.forEach { out.add(it); queue.add(it) }
+        }
+        return out
+    }
+
+    private fun splitArgs(s: String): List<String> {
+        val out = ArrayList<String>()
+        val sb = StringBuilder()
+        var quote = '\u0000'
+        var has = false
+        for (ch in s) {
+            when {
+                quote != '\u0000' -> if (ch == quote) quote = '\u0000' else sb.append(ch)
+                ch == '"' || ch == '\'' -> { quote = ch; has = true }
+                ch.isWhitespace() -> if (has || sb.isNotEmpty()) { out.add(sb.toString()); sb.setLength(0); has = false }
+                else -> sb.append(ch)
+            }
+        }
+        if (has || sb.isNotEmpty()) out.add(sb.toString())
+        return out
+    }
+
+    private fun stripAnsi(s: String): String =
+        if (s.indexOf('\u001B') < 0) s else s.replace(ANSI, "")
+
+    companion object {
+        private const val MAX_LINES = 4000
+        private val ANSI = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007")
+        private val NEEDS_TERMUX = setOf(
+            "node", "npm", "npx", "yarn", "pnpm", "python", "python3", "pip", "pip3", "pkg", "apt",
+            "nano", "vim", "vi", "gcc", "clang", "go", "cargo", "java", "ruby", "php",
+        )
+    }
+}

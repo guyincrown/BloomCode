@@ -37,6 +37,8 @@ val Accents = listOf(
     Accent("Coral", Color(0xFFFF8A78), Color(0xFFC0432F)),
     Accent("Violet", Color(0xFFB79CFF), Color(0xFF6A47D6)),
     Accent("Teal", Color(0xFF5FD3C4), Color(0xFF0E7C70)),
+    Accent("Pink", Color(0xFFFF9EC4), Color(0xFFC2255C)),
+    Accent("Sky", Color(0xFF7CD4FF), Color(0xFF0B7BB5)),
 )
 
 val Inter = FontFamily(
@@ -67,6 +69,11 @@ private val DarkBloom = BloomColors(
     scrim = Color.Black.copy(alpha = 0.55f), success = Color(0xFF7FD68A), warning = Color(0xFFF2B35C),
     editorBg = Color(0xFF000000), gutter = Color(0xFF55555B), currentLine = Color.White.copy(alpha = 0.05f),
     selection = Color(0xFF3A4A6B), match = Color(0x66F2B35C), matchCurrent = Color(0xCCF2B35C), bracket = Color(0x558FB4FF),
+)
+/** Dark theme with a dark grey canvas instead of pure black (Settings > Black background off). */
+private val SoftDarkBloom = DarkBloom.copy(
+    field = Color(0xFF1A1A1D), fieldFocused = Color(0xFF242428), tile = Color(0xFF18181B), tileHigh = Color(0xFF242428),
+    divider = Color(0xFF2C2C30), chrome = Color(0xF21C1C1F), editorBg = Color(0xFF111113),
 )
 private val LightBloom = BloomColors(
     field = Color(0xFFF1F1F3), fieldFocused = Color(0xFFE8E8EB), tile = Color(0xFFEDEDEF), tileHigh = Color(0xFFE3E3E6),
@@ -149,16 +156,20 @@ private fun ColorScheme.animated(enabled: Boolean): ColorScheme {
 fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.themeMode) { 0 -> isSystemInDarkTheme(); 2 -> false; else -> true }
     val accent = Accents[settings.accent.coerceIn(0, Accents.lastIndex)]
+    val black = settings.amoled
+    val canvas = if (black) Color.Black else Color(0xFF111113)
     val target = if (dark) darkColorScheme(
         primary = accent.dark, onPrimary = Color.Black,
         primaryContainer = Color(0xFF2A2A2D), onPrimaryContainer = Color.White,
         secondary = Color(0xFFB0B0B0), onSecondary = Color.Black,
         secondaryContainer = Color(0xFF2C2C2C), onSecondaryContainer = Color.White,
-        background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White,
+        background = canvas, onBackground = Color.White, surface = canvas, onSurface = Color.White,
         surfaceVariant = Color(0xFF1A1A1A), onSurfaceVariant = Color(0xFF9A9AA0),
-        surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0E0E10), surfaceContainer = Color(0xFF141416),
-        surfaceContainerHigh = Color(0xFF1C1C1F), surfaceContainerHighest = Color(0xFF26262A),
-        outline = Color(0xFF3A3A3E), outlineVariant = Color(0xFF232326), surfaceTint = Color.Black, error = Color(0xFFFF7A70),
+        surfaceContainerLowest = canvas, surfaceContainerLow = if (black) Color(0xFF0E0E10) else Color(0xFF161619),
+        surfaceContainer = if (black) Color(0xFF141416) else Color(0xFF1A1A1D),
+        surfaceContainerHigh = if (black) Color(0xFF1C1C1F) else Color(0xFF222226),
+        surfaceContainerHighest = if (black) Color(0xFF26262A) else Color(0xFF2A2A2F),
+        outline = Color(0xFF3A3A3E), outlineVariant = Color(0xFF232326), surfaceTint = canvas, error = Color(0xFFFF7A70),
     ) else lightColorScheme(
         primary = accent.light, onPrimary = Color.White,
         primaryContainer = Color(0xFFE4E4E7), onPrimaryContainer = Color.Black,
@@ -178,7 +189,10 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         c.isAppearanceLightStatusBars = !dark
         c.isAppearanceLightNavigationBars = !dark
     }
-    CompositionLocalProvider(LocalSettings provides settings, LocalIsDark provides dark, LocalBloomColors provides if (dark) DarkBloom else LightBloom) {
+    val accentColor = if (dark) accent.dark else accent.light
+    val base = if (dark) (if (black) DarkBloom else SoftDarkBloom) else LightBloom
+    val bloom = base.copy(selection = accentColor.copy(alpha = 0.32f), bracket = accentColor.copy(alpha = 0.30f))
+    CompositionLocalProvider(LocalSettings provides settings, LocalIsDark provides dark, LocalBloomColors provides bloom) {
         MaterialTheme(colorScheme = scheme, typography = BloomType, shapes = BloomShapes) {
             // Screens are drawn directly on the app canvas (not inside Surface), so provide
             // the correct foreground explicitly. This prevents default black text/icons in dark mode.

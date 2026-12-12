@@ -1,6 +1,6 @@
 # BloomCode
 
-A modern Android mobile IDE designed for coding on the go. Featuring a powerful code editor, integrated terminal, multi-language support, Node.js and Discord.js development, GitHub integration, and Discord Rich Presence — all wrapped in a smooth, polished interface. Built with Kotlin and Jetpack Compose.
+A modern Android mobile IDE designed for coding on the go. Featuring a powerful code editor, built-in terminal, multi-language support, Node.js and Discord.js development, GitHub integration, and Discord Rich Presence — all wrapped in a smooth, polished interface. Built with Kotlin and Jetpack Compose.
 
 Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
 
@@ -23,16 +23,19 @@ Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSd
   Kotlin, C, C++, Go, Rust, PHP, Ruby, Dart, Swift, Lua, Shell, SQL, JSON, YAML, XML, Discord bot, package.json, .env,
   .gitignore, Dockerfile and more), with optional starter code and folder creation.
 * **Projects:** create/rename/delete, files and folders create/rename/move/delete, ZIP and folder import/export.
-* **Run code:** JavaScript runs with Node.js through Termux (see `docs/RUNTIME.md`). HTML opens in a preview.
+* **Terminal:** BloomCode's own terminal. Android `sh` with toybox tools, project folder as working directory, `cd` and `export`
+  carry over between commands, Ctrl+C, history, and a built-in `git` (JGit). Node, npm and Python are not part of Android: the
+  terminal offers to run those in Termux (see `docs/RUNTIME.md`).
+* **Run code:** JavaScript runs with Node through Termux. HTML opens in a preview.
 * **Git:** init, clone, status, diff, stage/unstage, commit, push, pull, fetch, branches, history, GitHub token (JGit).
 * **Discord Rich Presence** with central privacy enforcement.
-* **Look:** dark/light themes and 7 accent colours.
+* **Look:** system/dark/light, optional pure-black background, 9 accent colours that colour buttons, switches, chips, caret and selection.
 
 ### Languages: what each really does
 
 | Language | Highlighting | Completion | Execution |
 |---|---|---|---|
-| JavaScript | yes | yes | **runs with Node.js in Termux** |
+| JavaScript | yes | yes | **runs with Node in Termux** |
 | HTML | yes | yes | **preview only** (WebView) |
 | CSS, TypeScript, Python, Java, C, C++, Kotlin | yes | yes (keywords/words) | **no runtime** (edit only). TypeScript can be compiled with `npx tsc`. |
 | JSON, Markdown | yes | no | none |

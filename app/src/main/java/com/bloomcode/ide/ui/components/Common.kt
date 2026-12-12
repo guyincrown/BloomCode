@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bloomcode.ide.R
+import com.bloomcode.ide.editor.Language
 import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.BloomShape
 import com.bloomcode.ide.ui.theme.LocalSettings
@@ -126,7 +129,7 @@ fun LoadingState(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { delay(220); show = true }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(show, enter = fadeIn(tween(240))) {
-            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.onSurface)
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -136,8 +139,8 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val interaction = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
-    val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.onSurface }
-    val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.surface }
+    val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
+    val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
     Button(
         onClick = {
             if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -157,8 +160,8 @@ fun BloomChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val interaction = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else Bloom.colors.field, tween(200), label = "chipBg")
-    val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
+    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Bloom.colors.field, tween(200), label = "chipBg")
+    val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
     Row(
         modifier.pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(bg)
             .clickable(interaction, ripple(), role = Role.Tab) {
@@ -193,7 +196,7 @@ fun BloomTextField(
         shape = if (singleLine) BloomShape.pill else BloomShape.card,
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent, focusedContainerColor = container, unfocusedContainerColor = container, errorContainerColor = container,
+            errorIndicatorColor = Color.Transparent, cursorColor = MaterialTheme.colorScheme.primary, focusedContainerColor = container, unfocusedContainerColor = container, errorContainerColor = container,
         ),
         keyboardOptions = KeyboardOptions(imeAction = imeAction, keyboardType = if (secret) KeyboardType.Password else keyboardType, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onDone = { onImeAction() }, onSearch = { onImeAction() }, onGo = { onImeAction() }, onNext = { onImeAction() }),
@@ -274,7 +277,7 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
+fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null) {
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
     Row(
@@ -286,8 +289,9 @@ fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onCl
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+        if (leading != null) leading()
+        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -308,7 +312,7 @@ fun BloomSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean 
             onChange(it)
         }, enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.surface, checkedTrackColor = MaterialTheme.colorScheme.onSurface,
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = Bloom.colors.muted, uncheckedTrackColor = Bloom.colors.tileHigh, uncheckedBorderColor = Color.Transparent,
         ),
     )
@@ -322,4 +326,13 @@ fun SwitchRow(icon: ImageVector, title: String, subtitle: String? = null, checke
 @Composable
 fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Bloom.colors.muted) {
     Text(text, modifier.clip(RoundedCornerShape(8.dp)).background(Bloom.colors.tileHigh).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = color)
+}
+
+/** Small coloured mark for a language (HT, JS, PY...). Replaces the generic code icon so languages are recognisable. */
+@Composable
+fun LangBadge(lang: Language, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+    val fg = if (lang == Language.JAVASCRIPT) Color(0xFF1A1A1A) else Color.White
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(lang.badgeColor)), contentAlignment = Alignment.Center) {
+        Text(lang.badge, color = fg, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }

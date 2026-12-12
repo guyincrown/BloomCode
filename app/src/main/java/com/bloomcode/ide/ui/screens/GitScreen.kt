@@ -1,6 +1,7 @@
 package com.bloomcode.ide.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,10 +36,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     val project = vm.current
     var showClone by remember { mutableStateOf(false) }
     if (project == null) {
-        Column(Modifier.fillMaxSize()) {
-            BloomTopBar("Git")
-            EmptyState(Icons.Rounded.AccountTree, "No project open", "Open a project to use Git, or clone a repository from GitHub.", actionLabel = "Clone a repository", onAction = { showClone = true })
-        }
+        NoProject(vm, bottomInset) { showClone = true }
         if (showClone) CloneDialog(vm) { showClone = false }
         return
     }
@@ -74,58 +72,77 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         }
     }
 
+    val appSettings by vm.settings.collectAsState()
+    val identityOk = appSettings.gitName.isNotBlank() && appSettings.gitEmail.isNotBlank()
+    val ready = hasToken && status?.hasRemote == true && identityOk
+
     Column(Modifier.fillMaxSize()) {
-        BloomTopBar("Git", subtitle = working ?: status?.branch ?: project.name, actions = {
+        BloomTopBar("Git", subtitle = working ?: project.name, actions = {
             if (isRepo) BloomIconButton(Icons.Rounded.AccountTree, "Branches", { run("Loading", block = { git.branches(dir) }) { branches = it; sheet = "branches" } })
             BloomIconButton(Icons.Rounded.MoreVert, "More", { sheet = "more" })
         })
         if (!isRepo) {
-            EmptyState(Icons.Rounded.AccountTree, "Not a Git repository", "Initialize Git in this project to track changes, then add a GitHub remote to push.", actionLabel = "Initialize repository",
+            EmptyState(Icons.Rounded.AccountTree, "Not a repository", "Initialize Git to track changes.", actionLabel = "Initialize",
                 onAction = { run("Initializing", block = { git.init(dir) }) { RpcManager.post(IdeEvent.Git(GitAction.Init)); vm.refreshTree() } })
         } else {
             val st = status
-            if (st == null) LoadingState() else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { QuickPushCard(vm, project) }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BloomChip("Pull", false, { run("Pulling", JobKind.GitPull, { git.pull(dir) }) { vm.toast(it); vm.refreshTree() } }, leading = Icons.Rounded.South)
-                            BloomChip("Push", false, { if (!hasToken) sheet = "token" else run("Pushing", JobKind.GitPush, { git.push(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.North)
-                            BloomChip("Fetch", false, { run("Fetching", JobKind.GitFetch, { git.fetch(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.Sync)
-                            BloomChip("History", false, { run("Loading", block = { git.log(dir) }) { commits = it; sheet = "log" } }, leading = Icons.Rounded.History)
-                        }
-                        if (st.ahead > 0 || st.behind > 0) Text("${st.ahead} to push · ${st.behind} to pull", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-                        if (!st.hasRemote) Text("No remote yet. Add a GitHub URL under More > Remote.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.warning)
-                        BloomTextField(message, { message = it }, placeholder = "Commit message", singleLine = false)
-                        BloomButton("Commit", {
-                            val staged = st.changes.any { it.staged }
-                            if (message.isBlank()) vm.toast("Write a commit message")
-                            else run("Committing", JobKind.GitCommit, { if (!staged) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
-                        }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = st.changes.isNotEmpty())
-                        BloomButton("Commit & push", {
-                            if (!hasToken || !st.hasRemote || vm.c.settings.gitName.isBlank() || vm.c.settings.gitEmail.isBlank()) sheet = "setup"
-                            else if (working == null) {
-                                val m = message
-                                scope.launch { vm.saveAllBlocking(); run("Pushing", JobKind.GitPush, { commitAndPush(git, dir, m) }) { vm.toast(it); message = ""; vm.refreshTree() } }
+            if (st == null) LoadingState() else {
+                val staged = st.changes.filter { it.staged }
+                val unstaged = st.changes.filter { !it.staged }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "head") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.AccountTree, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(st.branch ?: "detached", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                if (st.ahead > 0) Tag("${st.ahead} to push")
+                                if (st.behind > 0) Tag("${st.behind} to pull")
                             }
-                        }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Changes (${st.changes.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
-                            if (st.changes.isNotEmpty()) TextButton({ run("Staging", block = { git.stageAll(dir) }) {} }) { Text("Stage all") }
+                            Text(st.remoteUrl?.removePrefix("https://")?.removeSuffix(".git") ?: "No remote", style = MaterialTheme.typography.labelMedium, color = if (st.hasRemote) Bloom.colors.muted else Bloom.colors.warning, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BloomChip("Pull", false, { run("Pulling", JobKind.GitPull, { git.pull(dir) }) { vm.toast(it); vm.refreshTree() } }, leading = Icons.Rounded.South)
+                                BloomChip("Push", false, { if (!hasToken) sheet = "setup" else run("Pushing", JobKind.GitPush, { git.push(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.North)
+                                BloomChip("Fetch", false, { run("Fetching", JobKind.GitFetch, { git.fetch(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.Sync)
+                                BloomChip("History", false, { run("Loading", block = { git.log(dir) }) { commits = it; sheet = "log" } }, leading = Icons.Rounded.History)
+                            }
                         }
-                        if (st.changes.isEmpty()) Text("Working tree clean.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
                     }
-                }
-                items(st.changes, key = { it.path + it.staged }) { ch ->
-                    Row(Modifier.fillMaxWidth().clip(BloomShape.tile).background(Bloom.colors.tile).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(when (ch.kind) { ChangeKind.Added -> "A"; ChangeKind.Modified -> "M"; ChangeKind.Removed -> "D"; ChangeKind.Untracked -> "U"; ChangeKind.Conflict -> "!"; ChangeKind.Missing -> "D" },
-                            color = if (ch.staged) Bloom.colors.success else Bloom.colors.warning, fontFamily = FontFamily.Monospace)
-                        Text(ch.path, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        BloomIconButton(Icons.Rounded.Difference, "Diff ${ch.path}", { run("Diff", block = { git.diff(dir, ch) }) { diffText = ch.path to it.ifBlank { "(no textual changes)" } } }, filled = false)
-                        BloomIconButton(if (ch.staged) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline, if (ch.staged) "Unstage" else "Stage", {
-                            run("Updating", block = { if (ch.staged) git.unstage(dir, listOf(ch.path)) else git.stage(dir, listOf(ch.path)) }) {}
-                        }, filled = false)
-                        if (!ch.staged) BloomIconButton(Icons.Rounded.Undo, "Discard", { discard = ch }, filled = false)
+                    if (!ready) item(key = "connect") {
+                        SettingsCard {
+                            val missing = listOfNotNull(
+                                if (st.hasRemote) null else "repository",
+                                if (hasToken) null else "token",
+                                if (identityOk) null else "name and email",
+                            )
+                            SettingsRow(Icons.Rounded.Key, "Connect GitHub", "Needs " + missing.joinToString(", "), onClick = { sheet = "setup" })
+                        }
+                    }
+                    item(key = "commit") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BloomTextField(message, { message = it }, placeholder = "Commit message", singleLine = false)
+                            BloomButton("Commit", {
+                                if (message.isBlank()) vm.toast("Write a commit message")
+                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty()) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
+                            }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = st.changes.isNotEmpty() && working == null)
+                            BloomButton("Commit & push", {
+                                if (!ready) sheet = "setup"
+                                else if (working == null) {
+                                    val m = message
+                                    scope.launch { vm.saveAllBlocking(); run("Pushing", JobKind.GitPush, { commitAndPush(git, dir, m) }) { vm.toast(it); message = ""; vm.refreshTree() } }
+                                }
+                            }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
+                        }
+                    }
+                    if (st.changes.isEmpty()) item(key = "clean") {
+                        Text("Nothing to commit.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
+                    }
+                    if (staged.isNotEmpty()) {
+                        item(key = "h-staged") { ChangeHeader("Staged (${staged.size})", "Unstage all") { run("Updating", block = { git.unstage(dir, staged.map { it.path }) }) {} } }
+                        items(staged, key = { "s:" + it.path }) { ch -> ChangeRow(ch, { run("Diff", block = { git.diff(dir, ch) }) { diffText = ch.path to it.ifBlank { "(no textual changes)" } } }, { run("Updating", block = { git.unstage(dir, listOf(ch.path)) }) {} }, null) }
+                    }
+                    if (unstaged.isNotEmpty()) {
+                        item(key = "h-changes") { ChangeHeader("Changes (${unstaged.size})", "Stage all") { run("Staging", block = { git.stageAll(dir) }) {} } }
+                        items(unstaged, key = { "u:" + it.path }) { ch -> ChangeRow(ch, { run("Diff", block = { git.diff(dir, ch) }) { diffText = ch.path to it.ifBlank { "(no textual changes)" } } }, { run("Updating", block = { git.stage(dir, listOf(ch.path)) }) {} }, { discard = ch }) }
                     }
                 }
             }
@@ -156,7 +173,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
             }
         }
         "token" -> InputDialog("GitHub access token", "", "Save", { vm.c.secrets.setGitToken(it); hasToken = true; sheet = null }, { sheet = null }, placeholder = "ghp_… or github_pat_…", secret = true,
-            message = "Create a fine-grained token with Contents: read and write for your repository at github.com/settings/tokens. It is stored encrypted on this device and is never logged.")
+            message = "Fine-grained token with Contents: read and write. Stored encrypted on this phone.")
         "remote" -> InputDialog("Remote URL (origin)", status?.remoteUrl.orEmpty(), "Save", { u -> sheet = null; run("Saving", block = { git.setRemote(dir, u) }) {} }, { sheet = null }, placeholder = "https://github.com/user/repo.git", validate = { if (!it.startsWith("https://")) "Use an https:// URL" else null })
         "setup" -> GitSetupSheet(vm, dir, { sheet = null }) { hasToken = vm.c.secrets.gitToken() != null; refresh() }
         "identity" -> IdentitySheet(vm) { sheet = null }
@@ -164,11 +181,11 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         "more" -> BloomSheet({ sheet = null }) {
             Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                 if (isRepo) SettingsRow(Icons.Rounded.Link, "Remote", status?.remoteUrl ?: "Not set", onClick = { sheet = "remote" })
-                SettingsRow(Icons.Rounded.Tune, "GitHub setup", "Repository URL, token, name and email in one place", onClick = { sheet = "setup" })
-                SettingsRow(Icons.Rounded.Key, "GitHub token", if (hasToken) "Saved (encrypted)" else "Needed to push and clone private repos", onClick = { sheet = "token" },
+                SettingsRow(Icons.Rounded.Tune, "GitHub setup", "Repository, token, name, email", onClick = { sheet = "setup" })
+                SettingsRow(Icons.Rounded.Key, "GitHub token", if (hasToken) "Saved, encrypted" else "Not set", onClick = { sheet = "token" },
                     trailing = if (hasToken) ({ TextButton({ vm.c.secrets.setGitToken(null); hasToken = false; sheet = null }) { Text("Remove", color = MaterialTheme.colorScheme.error) } }) else null)
-                SettingsRow(Icons.Rounded.Person, "Commit identity", "Name and email on your commits", onClick = { sheet = "identity" })
-                SettingsRow(Icons.Rounded.CloudDownload, "Clone a repository", "Creates a new project", onClick = { sheet = "clone" })
+                SettingsRow(Icons.Rounded.Person, "Commit identity", null, onClick = { sheet = "identity" })
+                SettingsRow(Icons.Rounded.CloudDownload, "Clone a repository", null, onClick = { sheet = "clone" })
             }
         }
     }
@@ -214,4 +231,54 @@ fun CloneDialog(vm: IdeViewModel, onDismiss: () -> Unit) {
         onDismiss(); vm.cloneInto(u, name) {}
     }, onDismiss, placeholder = "https://github.com/user/repo.git", message = "Private repositories need a GitHub token (Git > More).",
         validate = { if (!it.startsWith("https://")) "Use an https:// URL" else null })
+}
+
+@Composable
+private fun NoProject(vm: IdeViewModel, bottomInset: Dp, onClone: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        BloomTopBar("Git", subtitle = vm.busy, actions = { BloomIconButton(Icons.Rounded.CloudDownload, "Clone", onClone) })
+        if (vm.projects.isEmpty()) {
+            EmptyState(Icons.Rounded.AccountTree, "No projects", "Clone a repository to start.", actionLabel = "Clone repository", onAction = onClone)
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { BloomButton("Clone repository", onClone, Modifier.fillMaxWidth(), Icons.Rounded.CloudDownload) }
+                item { Text("Open a project", Modifier.padding(start = 8.dp, top = 12.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted) }
+                items(vm.projects, key = { it.id }) { p ->
+                    Row(Modifier.fillMaxWidth().clip(BloomShape.tile).background(Bloom.colors.tile).clickable { vm.openProject(p) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                        Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeHeader(title: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+        TextButton(onAction) { Text(action) }
+    }
+}
+
+@Composable
+private fun ChangeRow(ch: FileChange, onDiff: () -> Unit, onToggle: () -> Unit, onDiscard: (() -> Unit)?) {
+    val name = ch.path.substringAfterLast('/')
+    val folder = ch.path.substringBeforeLast('/', "")
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.tile).background(Bloom.colors.tile).clickable(onClick = onDiff).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            when (ch.kind) { ChangeKind.Added -> "A"; ChangeKind.Modified -> "M"; ChangeKind.Removed -> "D"; ChangeKind.Untracked -> "U"; ChangeKind.Conflict -> "!"; ChangeKind.Missing -> "D" },
+            color = if (ch.staged) Bloom.colors.success else Bloom.colors.warning, fontFamily = FontFamily.Monospace,
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (folder.isNotEmpty()) Text(folder, style = MaterialTheme.typography.labelSmall, color = Bloom.colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        BloomIconButton(if (ch.staged) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline, if (ch.staged) "Unstage" else "Stage", onToggle, filled = false)
+        if (onDiscard != null) BloomIconButton(Icons.Rounded.Undo, "Discard", onDiscard, filled = false)
+    }
 }

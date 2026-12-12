@@ -62,75 +62,6 @@ fun commitAndPush(git: GitManager, dir: File, message: String): String {
     return parts.joinToString(" · ")
 }
 
-/** One-tap GitHub card for the Bot screen: shows what changed, commits everything and pushes. */
-@Composable
-fun QuickPushCard(vm: IdeViewModel, project: Project) {
-    val dir = remember(project.id) { vm.c.projects.dir(project) }
-    val git = vm.c.git
-    val scope = rememberCoroutineScope()
-    val s by vm.settings.collectAsState()
-    var isRepo by remember(project.id) { mutableStateOf(false) }
-    var status by remember(project.id) { mutableStateOf<GitStatus?>(null) }
-    var working by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf("") }
-    var setup by remember { mutableStateOf(false) }
-    var tokenTick by remember { mutableIntStateOf(0) }
-
-    fun refresh() { scope.launch {
-        isRepo = withContext(Dispatchers.IO) { git.isRepo(dir) }
-        status = if (isRepo) try { withContext(Dispatchers.IO) { git.status(dir) } } catch (e: Exception) { null } else null
-    } }
-    LaunchedEffect(project.id) { refresh() }
-
-    val hasToken = remember(tokenTick, setup) { vm.c.secrets.gitToken() != null }
-    val identityOk = s.gitName.isNotBlank() && s.gitEmail.isNotBlank()
-    val ready = isRepo && status?.hasRemote == true && hasToken && identityOk
-
-    fun act(label: String, job: JobKind, onOk: () -> Unit = {}, block: () -> String) {
-        if (working != null) return
-        working = label
-        val id = "git-${System.nanoTime()}"
-        RpcManager.post(IdeEvent.JobStarted(id, job))
-        scope.launch {
-            var ok = false
-            try {
-                vm.saveAllBlocking()
-                val r = withContext(Dispatchers.IO) { block() }
-                ok = true; vm.toast(r); onOk()
-            } catch (e: Exception) { vm.toast(e.message ?: "Git error") }
-            finally { RpcManager.post(IdeEvent.JobFinished(id, ok)); working = null; refresh() }
-        }
-    }
-
-    SettingsCard {
-        val st = status
-        SettingsRow(
-            Icons.Rounded.CloudUpload, "GitHub",
-            when {
-                !ready && !isRepo -> "Not connected yet"
-                !ready -> "Needs a repository URL, token, name and email"
-                st == null -> "Checking…"
-                else -> "${st.branch ?: "detached"} · ${st.changes.size} changed · ${st.ahead} to push · ${st.behind} to pull"
-            },
-        )
-        Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (ready) BloomTextField(message, { message = it }, placeholder = "Commit message (optional)")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (!ready) BloomButton("Set up GitHub", { setup = true }, Modifier.weight(1f), Icons.Rounded.Link)
-                else {
-                    BloomButton(working ?: "Commit & push", {
-                        val m = message
-                        act("Pushing…", JobKind.GitPush, onOk = { message = "" }) { commitAndPush(git, dir, m) }
-                    }, Modifier.weight(1f), Icons.Rounded.North, enabled = working == null)
-                    BloomButton("Pull", { act("Pulling…", JobKind.GitPull, onOk = { vm.refreshTree() }) { git.pull(dir) } }, Modifier.weight(1f), Icons.Rounded.South, secondary = true, enabled = working == null)
-                }
-            }
-            if (ready) Text("Your bot token and other variables stay encrypted on this phone and are never pushed. .env and node_modules are kept out of commits.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-        }
-    }
-    if (setup) GitSetupSheet(vm, dir, { setup = false }) { tokenTick++; refresh() }
-}
-
 /** Everything needed to push, in one place: repository URL, GitHub token, commit name and email. */
 @Composable
 fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: () -> Unit) {
@@ -150,10 +81,9 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
     BloomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("GitHub setup", style = MaterialTheme.typography.titleLarge)
-            Text("Fill this in once, then Commit & push works in one tap.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
             BloomTextField(remote, { remote = it; error = null }, placeholder = "https://github.com/you/your-bot.git", label = "Repository URL", monospace = true)
             BloomTextField(token, { token = it; error = null }, placeholder = if (hasToken) "Saved. Leave empty to keep it" else "ghp_… or github_pat_…", label = "GitHub access token", secret = true, monospace = true)
-            Text("Create a fine-grained token with Contents: read and write for this repository at github.com/settings/tokens. It is stored encrypted on this device.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+            Text("Fine-grained token with Contents: read and write. Stored encrypted on this phone.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
             BloomTextField(name, { name = it; error = null }, placeholder = "Your name", label = "Commit name")
             BloomTextField(email, { email = it; error = null }, placeholder = "you@example.com", label = "Commit email", keyboardType = androidx.compose.ui.text.input.KeyboardType.Email)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
