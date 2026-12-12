@@ -88,7 +88,7 @@ abstract class NodeHostService : Service() {
             send(reply, NodeProtocol.MSG_EXIT, code, 1)
             Thread.sleep(250)
             Process.killProcess(Process.myPid())
-        }, "node-main").apply { stackSize = 8L * 1024 * 1024; start() }
+        }, "node-main").apply { isDaemon = true; start() }
     }
 }
 

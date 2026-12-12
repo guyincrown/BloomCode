@@ -112,7 +112,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                     Row(Modifier.fillMaxWidth().clip(BloomShape.tile).background(Bloom.colors.tile).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(when (ch.kind) { ChangeKind.Added -> "A"; ChangeKind.Modified -> "M"; ChangeKind.Removed -> "D"; ChangeKind.Untracked -> "U"; ChangeKind.Conflict -> "!"; ChangeKind.Missing -> "D" },
                             color = if (ch.staged) Bloom.colors.success else Bloom.colors.warning, fontFamily = FontFamily.Monospace)
-                        Text(ch.path, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis)
+                        Text(ch.path, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         BloomIconButton(Icons.Rounded.Difference, "Diff ${ch.path}", { run("Diff", block = { git.diff(dir, ch) }) { diffText = ch.path to it.ifBlank { "(no textual changes)" } } }, filled = false)
                         BloomIconButton(if (ch.staged) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.AddCircleOutline, if (ch.staged) "Unstage" else "Stage", {
                             run("Updating", block = { if (ch.staged) git.unstage(dir, listOf(ch.path)) else git.stage(dir, listOf(ch.path)) }) {}

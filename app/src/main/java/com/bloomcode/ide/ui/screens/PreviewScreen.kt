@@ -30,7 +30,7 @@ fun PreviewScreen(projectDir: File, relPath: String, onClose: () -> Unit) {
     DisposableEffect(Unit) { onDispose { web?.destroy(); web = null } }
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Preview", subtitle = relPath, onBack = onClose, actions = { BloomIconButton(Icons.Rounded.Refresh, "Reload", { web?.reload() }) })
-        AndroidView(Modifier.weight(1f).fillMaxWidth(), factory = { ctx ->
+        AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { ctx ->
             val loader = WebViewAssetLoader.Builder().setDomain("appassets.androidplatform.net")
                 .addPathHandler("/p/", WebViewAssetLoader.InternalStoragePathHandler(ctx, projectDir)).build()
             WebView(ctx).apply {

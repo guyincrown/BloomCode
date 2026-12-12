@@ -1,6 +1,5 @@
 package com.bloomcode.ide.runtime
 
-import android.os.Build
 import android.os.Process
 import java.io.File
 import java.io.InputStreamReader
@@ -8,8 +7,7 @@ import java.io.InputStreamReader
 class ShellHandle(private val proc: java.lang.Process) {
     @Volatile var stopRequested = false
     private fun pid(): Int? = try {
-        if (Build.VERSION.SDK_INT >= 33) proc.pid().toInt()
-        else proc.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(proc)
+        proc.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(proc)
     } catch (_: Throwable) { null }
 
     fun stop() {

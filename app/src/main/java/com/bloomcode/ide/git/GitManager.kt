@@ -54,7 +54,6 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
             override fun update(c: Int) { done += c; if (total > 0) onProgress(title, (done * 100L / total).toInt().coerceIn(0, 100)) }
             override fun endTask() {}
             override fun isCancelled() = false
-            override fun showDuration(enabled: Boolean) {}
         }
         Git.cloneRepository().setURI(url).setDirectory(dir).setCredentialsProvider(creds()).setProgressMonitor(pm).call().close()
     }

@@ -86,7 +86,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             BloomTextField(input, { input = it }, Modifier.weight(1f), placeholder = if (term.running) "Running…" else "command", imeAction = androidx.compose.ui.text.input.ImeAction.Send, monospace = true,
                 onImeAction = { if (input.isNotBlank()) { term.submit(input); input = ""; histPos = -1 } })
             if (term.running) BloomIconButton(Icons.Rounded.Stop, "Stop", { term.stop() }, tint = MaterialTheme.colorScheme.error)
-            else BloomIconButton(Icons.AutoMirrored.Rounded.Send, "Run", { if (input.isNotBlank()) { term.submit(input); input = ""; histPos = -1 } })
+            else BloomIconButton(Icons.Rounded.Send, "Run", { if (input.isNotBlank()) { term.submit(input); input = ""; histPos = -1 } })
         }
     }
 }

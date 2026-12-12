@@ -166,8 +166,6 @@ private fun TabsRow(vm: IdeViewModel) {
 }
 
 @Composable
-
-@Composable
 private fun StatusRow(of: OpenFile, wrap: Boolean, onLanguage: () -> Unit) {
     val v = of.value
     val (line, col) = remember(v.selection.start, of.rev) {
