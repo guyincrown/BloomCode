@@ -241,6 +241,7 @@ private fun LanguageSheet(of: OpenFile, vm: IdeViewModel, onDismiss: () -> Unit)
 // ---- explorer ---------------------------------------------------------------------------------------------------
 
 /** The project file list: a bottom sheet when [onDismiss] is given, otherwise drawn in place. */
+@Composable
 private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: (File) -> Unit) {
     val f = vm.files ?: return
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
