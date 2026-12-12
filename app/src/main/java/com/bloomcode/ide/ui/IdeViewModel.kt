@@ -2,6 +2,7 @@ package com.bloomcode.ide.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -30,6 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import androidx.core.content.FileProvider
 
 class UnsavedPrompt(val title: String, val proceed: () -> Unit)
 
@@ -71,6 +75,63 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissUpdate() { showUpdate = false }
     fun skipUpdate() { update?.let { updatePrefs.edit().putString("skipped", it.version).apply() }; showUpdate = false; update = null }
+
+    /** Downloads the verified GitHub release APK into app-private storage and opens Android's package installer. */
+    fun downloadAndInstall(info: UpdateInfo) {
+        val app = getApplication<Application>()
+        val apkUrl = info.apkUrl
+        val trustedPrefix = "https://github.com/${Updates.REPO}/releases/download/"
+        if (apkUrl == null || !apkUrl.startsWith(trustedPrefix)) {
+            toast("No verified APK is attached to this release.")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !app.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                app.startActivity(
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { toast("Allow BloomCode to install updates in Android settings.") }
+            toast("Allow installs from BloomCode, then tap Update now again.")
+            return
+        }
+        viewModelScope.launch {
+            toast("Downloading BloomCode ${info.version}…")
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(app.cacheDir, "updates").apply { mkdirs() }
+                    val target = File(dir, "BloomCode-${info.version}.apk")
+                    val connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "BloomCode-Android")
+                    }
+                    try {
+                        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                            throw java.io.IOException("Download failed: HTTP ${connection.responseCode}")
+                        }
+                        connection.inputStream.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                    } finally {
+                        connection.disconnect()
+                    }
+                    if (!target.isFile || target.length() < 1024L) throw java.io.IOException("Downloaded APK is incomplete")
+                    target
+                }
+            }
+            result.onSuccess { apk ->
+                runCatching {
+                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", apk)
+                    val install = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    app.startActivity(install)
+                    dismissUpdate()
+                }.onFailure { toast("Downloaded the APK, but Android could not open the installer: ${it.message}") }
+            }.onFailure { toast("Update download failed: ${it.message ?: "Check your connection"}") }
+        }
+    }
 
     // ---- projects ---------------------------------------------------------------------------------------------
     var projects by mutableStateOf<List<Project>>(emptyList()); private set

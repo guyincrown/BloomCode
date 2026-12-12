@@ -107,6 +107,17 @@ Java_com_bloomcode_ide_rpc_DiscordNative_update(JNIEnv* env, jobject, jstring de
         }
         activity.SetAssets(assets);
 
+        // Standard BloomCode links shown as Discord Rich Presence buttons.
+        discordpp::ActivityButton websiteButton;
+        websiteButton.SetLabel("Website");
+        websiteButton.SetUrl("https://guyincrown.github.io/BloomCode/");
+        activity.AddButton(std::move(websiteButton));
+
+        discordpp::ActivityButton discordButton;
+        discordButton.SetLabel("Discord");
+        discordButton.SetUrl("https://discord.gg/a5MYaZCCdk");
+        activity.AddButton(std::move(discordButton));
+
         gLastResult.store(0);
         c->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
             if (result.Successful()) {

@@ -64,10 +64,15 @@ fun BloomIconButton(
     enabled: Boolean = true, filled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 40.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val settings = LocalSettings.current
     Box(
         modifier.size(size).pressBounce(interaction, 0.86f).clip(CircleShape)
             .background(if (filled) Bloom.colors.field else Color.Transparent)
-            .clickable(interaction, ripple(bounded = true), enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(interaction, ripple(bounded = true), enabled = enabled, role = Role.Button) {
+                if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription, Modifier.size(size * 0.5f), tint = if (enabled) tint else tint.copy(alpha = 0.38f)) }
 }
@@ -129,10 +134,15 @@ fun LoadingState(modifier: Modifier = Modifier) {
 @Composable
 fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, secondary: Boolean = false, destructive: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val settings = LocalSettings.current
     val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.onSurface }
     val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.surface }
     Button(
-        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        onClick = {
+            if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }, enabled = enabled, interactionSource = interaction,
         modifier = modifier.heightIn(min = 48.dp).pressBounce(interaction, 0.94f), shape = BloomShape.pill,
         colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg, disabledContainerColor = Bloom.colors.field, disabledContentColor = Bloom.colors.placeholder),
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
@@ -145,11 +155,16 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun BloomChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: ImageVector? = null) {
     val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val settings = LocalSettings.current
     val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else Bloom.colors.field, tween(200), label = "chipBg")
     val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
     Row(
         modifier.pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(bg)
-            .clickable(interaction, ripple(), role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+            .clickable(interaction, ripple(), role = Role.Tab) {
+                if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }.padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { Icon(leading, null, Modifier.size(16.dp), tint = fg); Spacer(Modifier.width(6.dp)) }
@@ -260,9 +275,14 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
 
 @Composable
 fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
+    val haptic = LocalHapticFeedback.current
+    val settings = LocalSettings.current
     Row(
         modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(22.dp))
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button) {
+                if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            } else Modifier)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -280,8 +300,13 @@ fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onCl
 
 @Composable
 fun BloomSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val haptic = LocalHapticFeedback.current
+    val settings = LocalSettings.current
     Switch(
-        checked = checked, onCheckedChange = onChange, enabled = enabled,
+        checked = checked, onCheckedChange = {
+            if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onChange(it)
+        }, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = MaterialTheme.colorScheme.surface, checkedTrackColor = MaterialTheme.colorScheme.onSurface,
             uncheckedThumbColor = Bloom.colors.muted, uncheckedTrackColor = Bloom.colors.tileHigh, uncheckedBorderColor = Color.Transparent,
