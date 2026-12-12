@@ -2,7 +2,7 @@ package com.bloomcode.ide.editor
 
 /** What BloomCode can really do for a language. Shown in the UI exactly as declared here. */
 enum class RunSupport(val label: String) {
-    /** Executed by the bundled Node.js runtime. */
+    /** Executed by the Node.js in Termux. */
     Node("Runs with Node.js"),
     /** Rendered in the in-app preview (not executed as a program). */
     Preview("Preview only"),

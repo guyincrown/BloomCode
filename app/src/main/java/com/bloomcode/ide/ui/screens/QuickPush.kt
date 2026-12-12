@@ -182,18 +182,3 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
         }
     }
 }
-
-/** Parses KEY=value lines (comments, `export`, quotes allowed). Keys are upper-cased like the editor does. */
-internal fun parseEnvText(text: String): List<Pair<String, String>> =
-    text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.mapNotNull { line ->
-        val l = line.removePrefix("export ").trim()
-        val i = l.indexOf('=')
-        if (i <= 0) null else {
-            val k = l.substring(0, i).trim().uppercase().filter { it.isLetterOrDigit() || it == '_' }
-            var v = l.substring(i + 1).trim()
-            if (v.length >= 2 && ((v.first() == '"' && v.last() == '"') || (v.first() == '\'' && v.last() == '\''))) v = v.substring(1, v.length - 1)
-            if (k.isEmpty()) null else k to v
-        }
-    }.toList()
-
-internal fun looksSecret(key: String) = listOf("TOKEN", "SECRET", "KEY", "PASSWORD", "PASS", "WEBHOOK").any { key.contains(it) }

@@ -1,6 +1,6 @@
 # BloomCode
 
-A mobile IDE for Android: code editor, project manager, terminal, Node.js and npm, Discord.js bot workflow, Git/GitHub and Discord Rich Presence.
+A mobile IDE for Android: code editor, project manager, Termux integration for Node.js, npm and Discord.js bots, Git/GitHub and Discord Rich Presence.
 Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35.
 
 > **Honest status (read this first).** This code base was written in an environment with no Android SDK and no network, so
@@ -18,9 +18,7 @@ Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSd
 | Editor: highlighting, line numbers, tabs, autocomplete (keywords, snippets, words, discord.js names), auto-indent, bracket match, auto-close, find/replace (regex), undo/redo, format, font/size/tab/wrap settings, save indicators, unsaved prompts | written; core logic tested |
 | **Code folding** | **not implemented** |
 | Projects in app-private storage; create/rename/delete; files and folders create/rename/move/delete; ZIP and folder import/export via the Storage Access Framework (no storage permission) | written; file logic tested |
-| Terminal with history, stop, exit codes, working directory; `node`, `npm`, `npx` on the bundled Node.js; other commands via Android's `/system/bin/sh` | written, not run |
-| Node.js runtime (nodejs-mobile `libnode.so`) and npm | **not bundled in the repo**: `scripts/fetch-node-runtime.sh` downloads them (CI does this). Without them the app says "not bundled". |
-| Discord.js bot workflow: template, install, encrypted env vars, run/stop/restart, debug, logs, optional crash restart, foreground service | written, not run |
+| Running code | through Termux, see `docs/RUNTIME.md` | written, not run |
 | Git: init, clone, status, diff, stage/unstage, commit, push, pull, fetch, branches, history, GitHub token (JGit) | written, not run |
 | Discord Rich Presence with central privacy enforcement | logic tested; native Discord SDK path not run |
 | Settings (all controls are wired to real behaviour) | written, not run |
@@ -29,7 +27,7 @@ Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSd
 
 | Language | Highlighting | Completion | Execution |
 |---|---|---|---|
-| JavaScript | yes | yes | **runs with Node.js** (once libnode is bundled) |
+| JavaScript | yes | yes | **runs with Node.js in Termux** |
 | HTML | yes | yes | **preview only** (WebView), not executed as a program |
 | CSS, TypeScript, Python, Java, C, C++, Kotlin | yes | yes (keywords/words) | **no runtime** (edit only). TypeScript can be compiled by you with `npx tsc`. |
 | JSON, Markdown | yes | no | none |
@@ -41,7 +39,6 @@ No Python, Java, C/C++ or Kotlin runtime is shipped, and the UI never claims oth
 Requirements: JDK 17, Android SDK platform 35 + build-tools, NDK `27.2.12479018`, CMake `3.22.1`.
 
 ```bash
-./scripts/fetch-node-runtime.sh                       # optional but needed for Node.js/npm
 DISCORD_APPLICATION_ID=<your app id> ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -52,25 +49,15 @@ DISCORD_APPLICATION_ID=<your app id> ./gradlew assembleDebug
 GitHub Actions (`.github/workflows/android.yml`) does all of the above and uploads the debug APK. Set the repository variable
 `DISCORD_APPLICATION_ID` to enable Rich Presence.
 
-## Background execution
-
-Running jobs hold a foreground service with a notification ("Stop all" included). Optionally hold a CPU wake lock (Settings).
-Android may still kill it (battery saver, vendor battery managers, memory pressure). BloomCode is not a hosting service: a
-phone sleeps, changes networks and reboots. The Bot tab explains this and links to battery optimization settings.
-
 ## Security
 
-* Bot tokens and other env vars are stored AES-256-GCM encrypted with an Android Keystore key, outside the project folder, so
-  they are not committed, exported or shown in project files. The GitHub token is stored the same way.
+* Bot tokens live in `.env` inside Termux. The GitHub token is stored AES-256-GCM encrypted with an Android Keystore key.
 * Output is redacted (registered secrets, Discord token shapes, GitHub token shapes, `KEY=value` secrets) before it reaches
   the terminal, bot console or Rich Presence. Rich Presence never shows command text, env values or sensitive file names.
-* npm install scripts are off by default.
 
 ## Known limitations
 
 * Not compiled or device-tested (see top).
-* Node.js: one Node job per process; up to 4 simultaneous jobs. No shell pipelines or `&&` with node commands.
-* npm scripts are run directly only when they are plain `node …` commands.
 * Files over 2 MB and binary files are not opened in the editor; highlighting is skipped above 200k characters.
 * No code folding. No debugger. No LSP.
 

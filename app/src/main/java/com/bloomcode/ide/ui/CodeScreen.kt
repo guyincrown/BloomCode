@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.bloomcode.ide.ui
 
@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -65,6 +66,8 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         return
     }
 
+    LaunchedEffect(project.id) { vm.refreshTree() }
+
     Column(Modifier.fillMaxSize().imePadding()) {
         BloomTopBar(
             title = of?.name ?: project.name,
@@ -75,7 +78,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
                     BloomIconButton(Icons.Rounded.Redo, "Redo", { vm.redo(of) }, enabled = of.undo.canRedo)
                     BloomIconButton(Icons.Rounded.Search, "Find and replace", { if (vm.find.visible) vm.closeFind() else vm.openFind() })
                 }
-                BloomIconButton(Icons.Rounded.FolderOpen, "Files", { vm.refreshTree(); showExplorer = true })
+                if (of != null) BloomIconButton(Icons.Rounded.FolderOpen, "Files", { vm.refreshTree(); showExplorer = true })
                 if (of != null) BloomIconButton(Icons.Rounded.MoreVert, "More", { showMore = true })
             },
         )
@@ -84,7 +87,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (of == null) {
-                EmptyState(Icons.Rounded.Description, "No file open", "Choose a file from the project to edit it.", actionLabel = "Browse files", onAction = { vm.refreshTree(); showExplorer = true })
+                Explorer(vm, onOpen = { vm.openFile(it) })
             } else {
                 key(of) { CodeEditor(of, vm, settings, focus) }
             }
@@ -108,13 +111,13 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
             extra = { TextButton(onClick = { vm.resolveUnsaved(false) }) { Text("Discard changes", color = MaterialTheme.colorScheme.error) } })
     }
 
-    if (showExplorer) ExplorerSheet(vm, onDismiss = { showExplorer = false }, onOpen = { vm.openFile(it); showExplorer = false })
+    if (showExplorer) Explorer(vm, onDismiss = { showExplorer = false }, onOpen = { vm.openFile(it); showExplorer = false })
     if (showLanguages && of != null) LanguageSheet(of, vm) { showLanguages = false }
     if (showMore && of != null) {
         BloomSheet(onDismiss = { showMore = false }) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 val lang = of.language
-                if (lang.run == RunSupport.Node) SheetItem(Icons.Rounded.PlayArrow, "Run with Node.js", "Saves, then runs ${of.name} in the terminal") { showMore = false; onRun(of) }
+                if (lang.run == RunSupport.Node) SheetItem(Icons.Rounded.PlayArrow, "Run with Node.js", "Saves, then runs ${of.name} in Termux") { showMore = false; onRun(of) }
                 if (lang.run == RunSupport.Preview) SheetItem(Icons.Rounded.Public, "Preview", "Open ${of.name} in the in-app preview") { showMore = false; onPreview(of) }
                 SheetItem(Icons.Rounded.Save, "Save", if (of.dirty) "Write changes to ${of.name}" else "No changes") { showMore = false; vm.save(of) }
                 SheetItem(Icons.Rounded.SaveAs, "Save all", "${vm.tabs.count { it.dirty }} unsaved") { showMore = false; vm.saveAll() }
@@ -237,32 +240,44 @@ private fun LanguageSheet(of: OpenFile, vm: IdeViewModel, onDismiss: () -> Unit)
 
 // ---- explorer ---------------------------------------------------------------------------------------------------
 
-@Composable
-private fun ExplorerSheet(vm: IdeViewModel, onDismiss: () -> Unit, onOpen: (File) -> Unit) {
+/** The project file list: a bottom sheet when [onDismiss] is given, otherwise drawn in place. */
+private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: (File) -> Unit) {
     val f = vm.files ?: return
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     var menuFor by remember { mutableStateOf<TreeRow?>(null) }
     val settings by vm.settings.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var addInto by remember { mutableStateOf(f.root) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { vm.addFiles(it, addInto) }
+    fun addFiles(dir: File) { addInto = dir; picker.launch(arrayOf("*/*")) }
+    val results by produceState(emptyList<TreeRow>(), query, vm.tree) {
+        value = if (query.isBlank()) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { f.search(query.trim()) }
+    }
 
-    BloomSheet(onDismiss) {
+    val list: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(vm.current?.name ?: "Files", style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 Text("Project folder", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
             }
-            BloomIconButton(Icons.Rounded.NoteAdd, "New file", { dialog = FileDialog.NewFile(f.root) })
-            Spacer(Modifier.width(8.dp))
-            BloomIconButton(Icons.Rounded.CreateNewFolder, "New folder", { dialog = FileDialog.NewFolder(f.root) })
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BloomChip("New file", false, { dialog = FileDialog.NewFile(f.root) }, leading = Icons.Rounded.NoteAdd)
+            BloomChip("Folder", false, { dialog = FileDialog.NewFolder(f.root) }, leading = Icons.Rounded.CreateNewFolder)
+            BloomChip("Add", false, { addFiles(f.root) }, leading = Icons.Rounded.UploadFile)
+        }
+        BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), placeholder = "Search files", leading = Icons.Rounded.Search)
         if (vm.tree.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Text("This project is empty", color = Bloom.colors.muted) }
         }
-        LazyColumn(Modifier.heightIn(max = 560.dp).padding(bottom = 24.dp)) {
-            items(vm.tree, key = { it.file.path }) { row ->
+        LazyColumn((if (onDismiss != null) Modifier.heightIn(max = 560.dp) else Modifier.fillMaxSize()).padding(bottom = 24.dp)) {
+            items(if (query.isBlank()) vm.tree else results, key = { it.file.path }) { row ->
                 val interaction = remember { MutableInteractionSource() }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
-                        .clickable { if (row.isDir) vm.toggleFolder(row) else onOpen(row.file) }
+                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir) vm.toggleFolder(row) else onOpen(row.file) }
                         .padding(start = (12 + row.depth * 18).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -272,8 +287,9 @@ private fun ExplorerSheet(vm: IdeViewModel, onDismiss: () -> Unit, onOpen: (File
                         Modifier.size(20.dp), tint = if (row.isDir) MaterialTheme.colorScheme.primary.copy(alpha = dim) else Bloom.colors.muted.copy(alpha = dim),
                     )
                     Spacer(Modifier.width(12.dp))
-                    Text(row.file.name, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = dim)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (query.isBlank()) row.file.name else f.rel(row.file), Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = dim)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!row.isDir && vm.tabs.any { it.file.path == row.file.path && it.dirty }) Tag("unsaved")
+                    if (row.isDir) IconButton(onClick = { dialog = FileDialog.NewFile(row.file) }) { Icon(Icons.Rounded.Add, "New file in ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                     IconButton(onClick = { menuFor = row }) { Icon(Icons.Rounded.MoreVert, "Actions for ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                 }
             }
@@ -285,6 +301,7 @@ private fun ExplorerSheet(vm: IdeViewModel, onDismiss: () -> Unit, onOpen: (File
             }
         }
     }
+    if (onDismiss != null) BloomSheet(onDismiss) { list() } else Column(Modifier.fillMaxSize()) { list() }
 
     menuFor?.let { row ->
         BloomSheet({ menuFor = null }) {
@@ -292,9 +309,11 @@ private fun ExplorerSheet(vm: IdeViewModel, onDismiss: () -> Unit, onOpen: (File
             Column(Modifier.padding(bottom = 24.dp)) {
                 if (row.isDir) {
                     SheetItem(Icons.Rounded.NoteAdd, "New file here", null) { menuFor = null; dialog = FileDialog.NewFile(row.file) }
+                    SheetItem(Icons.Rounded.UploadFile, "Add files here", "Pick from your phone") { menuFor = null; addFiles(row.file) }
                     SheetItem(Icons.Rounded.CreateNewFolder, "New folder here", null) { menuFor = null; dialog = FileDialog.NewFolder(row.file) }
                 }
                 SheetItem(Icons.Rounded.DriveFileRenameOutline, "Rename", null) { menuFor = null; dialog = FileDialog.Rename(row.file) }
+                SheetItem(Icons.Rounded.ContentCopy, "Duplicate", null) { menuFor = null; vm.duplicate(row.file) }
                 SheetItem(Icons.Rounded.DriveFileMove, "Move to…", null) { menuFor = null; dialog = FileDialog.Move(row.file) }
                 SheetItem(Icons.Rounded.Delete, "Delete", "Cannot be undone", destructive = true) { menuFor = null; dialog = FileDialog.Delete(row.file) }
             }
@@ -302,7 +321,7 @@ private fun ExplorerSheet(vm: IdeViewModel, onDismiss: () -> Unit, onOpen: (File
     }
 
     when (val d = dialog) {
-        is FileDialog.NewFile -> InputDialog("New file", "", "Create", { vm.createFile(d.parent, it); dialog = null }, { dialog = null }, placeholder = "index.js")
+        is FileDialog.NewFile -> InputDialog("New file", "", "Create", { vm.createFile(d.parent, it); dialog = null }, { dialog = null }, placeholder = "index.js or src/db.js")
         is FileDialog.NewFolder -> InputDialog("New folder", "", "Create", { vm.createFolder(d.parent, it); dialog = null }, { dialog = null }, placeholder = "src")
         is FileDialog.Rename -> InputDialog("Rename", d.target.name, "Rename", { vm.rename(d.target, it); dialog = null }, { dialog = null })
         is FileDialog.Delete -> ConfirmDialog("Delete ${d.target.name}?", if (d.target.isDirectory) "The folder and everything in it will be deleted." else "The file will be deleted.", "Delete", { vm.delete(d.target); dialog = null }, { dialog = null }, destructive = true)

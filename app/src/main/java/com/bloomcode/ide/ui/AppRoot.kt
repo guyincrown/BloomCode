@@ -35,15 +35,14 @@ import com.bloomcode.ide.ui.theme.LocalMessage
 private val Tabs = listOf(
     NavTab("projects", "Projects", Icons.Outlined.Folder, Icons.Rounded.Folder),
     NavTab("code", "Code", Icons.Outlined.Code, Icons.Rounded.Code),
-    NavTab("terminal", "Terminal", Icons.Outlined.Terminal, Icons.Rounded.Terminal),
-    NavTab("bot", "Bot", Icons.Outlined.SmartToy, Icons.Rounded.SmartToy),
+    NavTab("terminal", "Termux", Icons.Outlined.Terminal, Icons.Rounded.Terminal),
     NavTab("git", "Git", Icons.Outlined.AccountTree, Icons.Rounded.AccountTree),
     NavTab("settings", "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 )
 
 private fun sectionOf(key: String) = when (key) {
     "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal
-    "bot" -> Section.Bot; "git" -> Section.Git; else -> Section.Settings
+    "git" -> Section.Git; else -> Section.Settings
 }
 
 @Composable
@@ -75,15 +74,14 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                                     val p = vm.current
                                     if (p != null) {
                                         vm.save(of)
-                                        pendingCommand = "node ${of.rel}"
+                                        pendingCommand = "node '" + of.rel.replace("'", "'\\''") + "'"
                                         select("terminal")
                                     }
                                 },
                                 onPreview = { of -> vm.save(of); previewPath = of.rel },
                                 onOpenProjects = { select("projects") },
                             )
-                            "terminal" -> TerminalScreen(vm, inset, pendingCommand) { pendingCommand = null }
-                            "bot" -> BotScreen(vm, inset)
+                            "terminal" -> TermuxScreen(vm, inset, pendingCommand) { pendingCommand = null }
                             "git" -> GitScreen(vm, inset)
                             else -> SettingsScreen(vm, inset)
                         }

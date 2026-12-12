@@ -85,6 +85,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         } else {
             val st = status
             if (st == null) LoadingState() else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { QuickPushCard(vm, project) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -30,12 +30,7 @@ data class AppSettings(
     val highlightLine: Boolean = true,
     val symbolBar: Boolean = true,
     // runtime
-    val npmRegistry: String = "https://registry.npmjs.org/",
-    val npmRunScripts: Boolean = false,
-    val foregroundService: Boolean = true,
-    val wakeLock: Boolean = false,
     val showHiddenFiles: Boolean = false,
-    val terminalFontSize: Int = 12,
     // git identity
     val gitName: String = "",
     val gitEmail: String = "",
@@ -62,12 +57,7 @@ object Keys {
     val autoSave = booleanPreferencesKey("auto_save")
     val highlightLine = booleanPreferencesKey("highlight_line")
     val symbolBar = booleanPreferencesKey("symbol_bar")
-    val npmRegistry = stringPreferencesKey("npm_registry")
-    val npmRunScripts = booleanPreferencesKey("npm_scripts")
-    val foregroundService = booleanPreferencesKey("fg_service")
-    val wakeLock = booleanPreferencesKey("wake_lock")
     val showHiddenFiles = booleanPreferencesKey("show_hidden")
-    val terminalFontSize = intPreferencesKey("terminal_font_size")
     val gitName = stringPreferencesKey("git_name")
     val gitEmail = stringPreferencesKey("git_email")
     // rpc
@@ -104,12 +94,7 @@ class SettingsRepository(private val context: Context) {
             autoSave = p[Keys.autoSave] ?: d.autoSave,
             highlightLine = p[Keys.highlightLine] ?: d.highlightLine,
             symbolBar = p[Keys.symbolBar] ?: d.symbolBar,
-            npmRegistry = p[Keys.npmRegistry] ?: d.npmRegistry,
-            npmRunScripts = p[Keys.npmRunScripts] ?: d.npmRunScripts,
-            foregroundService = p[Keys.foregroundService] ?: d.foregroundService,
-            wakeLock = p[Keys.wakeLock] ?: d.wakeLock,
             showHiddenFiles = p[Keys.showHiddenFiles] ?: d.showHiddenFiles,
-            terminalFontSize = (p[Keys.terminalFontSize] ?: d.terminalFontSize).coerceIn(9, 20),
             gitName = p[Keys.gitName] ?: "",
             gitEmail = p[Keys.gitEmail] ?: "",
             rpc = RpcSettings(

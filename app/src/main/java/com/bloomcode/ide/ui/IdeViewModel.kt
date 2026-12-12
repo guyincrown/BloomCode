@@ -91,7 +91,6 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     fun createProject(name: String, template: String, onDone: (Project) -> Unit = {}) {
         io("Creating project", { c.projects.create(name, template) }) { p ->
             reloadProjects(); rpc(IdeEvent.Project(ProjectAction.Created, p.name))
-            if (template == "discordbot") rpc(IdeEvent.Bot(BotAction.ProjectCreated))
             openProject(p, announce = false); onDone(p)
         }
     }
@@ -114,13 +113,6 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun reloadProjectsSoon() { viewModelScope.launch { delay(300); reloadProjects() } }
 
-    fun closeProject() {
-        guardUnsaved("Close project") {
-            if (current != null) rpc(IdeEvent.Project(ProjectAction.Closed, null))
-            tabs.clear(); active = -1; current = null; files = null; tree = emptyList()
-        }
-    }
-
     fun renameProject(p: Project, name: String) = io("Renaming", { c.projects.rename(p.id, name) }) {
         if (current?.id == p.id) current = p.copy(name = name.trim())
         reloadProjects()
@@ -128,7 +120,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteProject(p: Project) {
         val doDelete = {
-            io("Deleting", { c.forget(p); c.secrets.deleteProject(p.id); c.projects.delete(p.id) }) { reloadProjects() }
+            io("Deleting", { c.projects.delete(p.id) }) { reloadProjects() }
         }
         if (current?.id == p.id) { tabs.clear(); active = -1; current = null; files = null; tree = emptyList() }
         doDelete()
@@ -193,15 +185,10 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         refreshTree()
     }
 
-    private fun fileOp(label: String, block: (ProjectFiles) -> Unit, after: () -> Unit = {}) {
-        val f = files ?: return
-        io(label, { block(f) }) { refreshTree(); after() }
-    }
-
     fun createFile(parent: File, name: String) {
         val f = files ?: return
         io("Creating file", { f.createFile(parent, name) }) { file ->
-            if (parent != f.root) expanded = expanded + f.rel(parent)
+            generateSequence(file.parentFile) { it.parentFile }.takeWhile { it != f.root }.forEach { expanded = expanded + f.rel(it) }
             refreshTree(); rpc(IdeEvent.File(FileAction.Created, file.name, Language.fromFileName(file.name)))
             openFile(file)
         }
@@ -243,6 +230,28 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             if (tabs.isEmpty()) active = -1
             refreshTree(); rpc(IdeEvent.File(FileAction.Deleted, target.name, isFolder = isDir))
         }
+    }
+
+    fun duplicate(target: File) {
+        val f = files ?: return
+        io("Duplicating", { f.duplicate(target) }) { refreshTree() }
+    }
+
+    /** Copies files picked from the phone into [dir] without overwriting anything. */
+    fun addFiles(uris: List<Uri>, dir: File) {
+        val f = files ?: return
+        if (uris.isEmpty()) return
+        io("Adding files", {
+            val app = getApplication<Application>()
+            uris.forEach { uri ->
+                val picked = androidx.documentfile.provider.DocumentFile.fromSingleUri(app, uri)?.name
+                val name = File(picked ?: "file").name.takeUnless { it == "." || it == ".." } ?: "file"
+                val target = f.freeName(dir, name)
+                if (!f.inside(target)) throw IdeException("Outside the project")
+                (app.contentResolver.openInputStream(uri) ?: throw IdeException("Could not read $name"))
+                    .use { input -> target.outputStream().use { input.copyTo(it) } }
+            }
+        }) { if (dir != f.root) expanded = expanded + f.rel(dir); refreshTree(); toast("Added ${uris.size} file(s)") }
     }
 
     fun folders(): List<File> = files?.folders().orEmpty()
@@ -309,7 +318,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         val old = of.value
         if (new.text == old.text) {
             of.value = new
-            rpc(IdeEvent.CursorMoved(lineForOffset(new.text, new.selection.start)))
+            cursorMoved(new.text, new.selection.start)
             return
         }
         val s = _settings.value
@@ -326,18 +335,18 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         afterChange(of)
     }
 
-    private fun lineForOffset(text: String, offset: Int): Int {
+    private fun cursorMoved(text: String, offset: Int) {
         val end = offset.coerceIn(0, text.length)
-        var line = 1
-        for (i in 0 until end) if (text[i] == '\n') line++
-        return line
+        var line = 1; var lineStart = 0
+        for (i in 0 until end) if (text[i] == '\n') { line++; lineStart = i + 1 }
+        rpc(IdeEvent.CursorMoved(line, end - lineStart + 1))
     }
 
     private fun afterChange(of: OpenFile) {
         of.rev++
         of.dirty = of.value.text != of.savedText
         rpc(IdeEvent.File(FileAction.Edited, of.name, of.language))
-        rpc(IdeEvent.CursorMoved(lineForOffset(of.value.text, of.value.selection.start)))
+        cursorMoved(of.value.text, of.value.selection.start)
         if (find.visible) recomputeFind()
         if (_settings.value.autoSave && of.dirty) {
             autosaveJob?.cancel()
@@ -409,12 +418,6 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         if (find.matches.isEmpty()) return
         find.index = (find.index + if (forward) 1 else -1 + find.matches.size) % find.matches.size
         val m = find.matches[find.index]
-        of.value = of.value.copy(selection = TextRange(m.first, m.last + 1)); of.revealTick++
-    }
-
-    fun selectMatch() {
-        val of = activeFile ?: return
-        val m = find.matches.getOrNull(find.index) ?: return
         of.value = of.value.copy(selection = TextRange(m.first, m.last + 1)); of.revealTick++
     }
 

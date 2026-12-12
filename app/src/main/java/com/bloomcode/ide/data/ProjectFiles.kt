@@ -43,13 +43,35 @@ class ProjectFiles(val root: File) {
         return out
     }
 
-    fun createFile(parent: File, name: String): File {
-        val f = File(parent, checkName(name))
+    /** [path] may include folders, e.g. "src/utils/db.js"; missing folders are created. */
+    fun createFile(parent: File, path: String): File {
+        val parts = path.trim().trim('/').split('/').map(::checkName)
+        val f = parts.fold(parent) { dir, part -> File(dir, part) }
         if (!inside(f)) throw IdeException("Outside the project")
         if (f.exists()) throw IdeException("\"${f.name}\" already exists")
         f.parentFile?.mkdirs(); if (!f.createNewFile()) throw IdeException("Could not create the file")
         return f
     }
+
+    /** A free name in [dir]: "a.js", then "a 2.js", "a 3.js"… */
+    fun freeName(dir: File, name: String): File {
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        var f = File(dir, name); var i = 2
+        while (f.exists()) f = File(dir, name.substring(0, dot) + " ${i++}" + name.substring(dot))
+        return f
+    }
+
+    fun duplicate(f: File): File {
+        if (f == root || !inside(f)) throw IdeException("Cannot duplicate this")
+        val t = freeName(f.parentFile ?: root, f.name)
+        f.copyRecursively(t)
+        return t
+    }
+
+    fun search(query: String): List<TreeRow> = root.walkTopDown()
+        .onEnter { it.name != "node_modules" && it.name != ".git" }
+        .filter { it.isFile && it.name.contains(query, ignoreCase = true) }
+        .take(100).map { TreeRow(it, 0, false, false, false) }.toList()
 
     fun createFolder(parent: File, name: String): File {
         val f = File(parent, checkName(name))

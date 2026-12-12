@@ -54,13 +54,6 @@ import com.bloomcode.ide.ui.theme.LocalSettings
 import kotlinx.coroutines.delay
 
 @Composable
-fun rememberHaptic(): () -> Unit {
-    val haptic = LocalHapticFeedback.current
-    val enabled = LocalSettings.current.haptics
-    return remember(haptic, enabled) { { if (enabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
-}
-
-@Composable
 fun BloomLogo(size: Dp, modifier: Modifier = Modifier) {
     Image(painterResource(R.drawable.bloom_logo), "BloomCode", modifier.size(size).clip(RoundedCornerShape(size * 0.28f)))
 }
@@ -305,5 +298,3 @@ fun SwitchRow(icon: ImageVector, title: String, subtitle: String? = null, checke
 fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Bloom.colors.muted) {
     Text(text, modifier.clip(RoundedCornerShape(8.dp)).background(Bloom.colors.tileHigh).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = color)
 }
-
-fun Modifier.a11y(description: String): Modifier = semantics { contentDescription = description }

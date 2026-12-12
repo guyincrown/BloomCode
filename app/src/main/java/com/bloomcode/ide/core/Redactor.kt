@@ -20,7 +20,6 @@ object Redactor {
     )
 
     fun register(value: String) { if (value.length >= 6) registered += value }
-    fun unregister(value: String) { registered -= value }
     fun replaceAll(values: Collection<String>) { registered.clear(); values.forEach { register(it) } }
     fun clear() = registered.clear()
 

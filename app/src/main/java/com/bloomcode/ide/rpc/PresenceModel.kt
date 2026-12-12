@@ -41,6 +41,7 @@ data class PresenceState(
     val lastEventAt: Long = 0,
     val botDebug: Boolean = false,
     val cursorLine: Int = 1,
+    val cursorColumn: Int = 1,
 )
 
 object PresenceModel {
@@ -76,7 +77,7 @@ object PresenceModel {
                     .let { if (!e.isFolder && e.name == s.file) it.copy(file = null, editing = false) else it }
             }
             is IdeEvent.LanguageChanged -> flash(FlashKind.LanguageSwitched, e.lang.label).copy(lang = e.lang)
-            is IdeEvent.CursorMoved -> base.copy(cursorLine = e.line.coerceAtLeast(1), flash = null)
+            is IdeEvent.CursorMoved -> base.copy(cursorLine = e.line.coerceAtLeast(1), cursorColumn = e.column.coerceAtLeast(1), flash = null)
             IdeEvent.SearchStarted -> flash(FlashKind.Searching)
             IdeEvent.Replaced -> flash(FlashKind.Replacing)
             IdeEvent.Formatted -> flash(FlashKind.Formatting)

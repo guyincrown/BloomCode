@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.bloomcode.ide.BuildConfig
 import com.bloomcode.ide.data.AppSettings
 import com.bloomcode.ide.data.Keys
 import com.bloomcode.ide.editor.Language
@@ -116,17 +115,9 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                 SwitchRow(Icons.Rounded.Keyboard, "Symbol bar", "Quick keys above the keyboard", s.symbolBar, { vm.set(Keys.symbolBar, it) })
                 SettingsRow(Icons.Rounded.Code, "Language support", "What each language can really do", onClick = { page = "languages" })
             }
-            SectionLabel("Runtime")
+            SectionLabel("Files")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow(Icons.Rounded.Memory, "Node.js", if (BuildConfig.NODE_BUNDLED) "Bundled runtime available" else "Not bundled in this build. Node commands will report this.")
-                SwitchRow(Icons.Rounded.Notifications, "Foreground service", "Notification that keeps jobs alive in the background", s.foregroundService, { vm.set(Keys.foregroundService, it) })
-                SwitchRow(Icons.Rounded.Lock, "Keep CPU awake while running", "Uses a wake lock. Drains battery.", s.wakeLock, { vm.set(Keys.wakeLock, it) }, enabled = s.foregroundService)
-                SwitchRow(Icons.Rounded.Warning, "Allow npm install scripts", "Off by default: install scripts often need native tools that Android lacks", s.npmRunScripts, { vm.set(Keys.npmRunScripts, it) })
-                StepperRow(Icons.Rounded.TextFields, "Terminal font size", s.terminalFontSize, 9..20) { vm.set(Keys.terminalFontSize, it) }
                 SwitchRow(Icons.Rounded.VisibilityOff, "Show hidden files", "In the file explorer", s.showHiddenFiles, { vm.set(Keys.showHiddenFiles, it) })
-                var regDialog by remember { mutableStateOf(false) }
-                SettingsRow(Icons.Rounded.Dns, "npm registry", s.npmRegistry, onClick = { regDialog = true })
-                if (regDialog) InputDialog("npm registry", s.npmRegistry, "Save", { vm.set(Keys.npmRegistry, if (it.endsWith("/")) it else "$it/"); regDialog = false }, { regDialog = false }, placeholder = "https://registry.npmjs.org/", validate = { if (!it.startsWith("https://") && !it.startsWith("http://")) "Enter a URL" else null })
             }
             SectionLabel("Discord")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
@@ -189,7 +180,6 @@ private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: 
         val on = s.rpc.enabled && !s.rpc.privateMode
         SwitchRow(Icons.Rounded.Edit, "Editing", null, s.rpc.shareEditing, { vm.set(Keys.rpcEditing, it) }, enabled = on)
         SwitchRow(Icons.Rounded.Terminal, "Terminal and scripts", null, s.rpc.shareTerminal, { vm.set(Keys.rpcTerminal, it) }, enabled = on)
-        SwitchRow(Icons.Rounded.SmartToy, "Discord bot work", null, s.rpc.shareBot, { vm.set(Keys.rpcBot, it) }, enabled = on)
         SwitchRow(Icons.Rounded.AccountTree, "Git", null, s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = on)
         SwitchRow(Icons.Rounded.Build, "Builds and tests", null, s.rpc.shareBuild, { vm.set(Keys.rpcBuild, it) }, enabled = on)
     }
@@ -202,7 +192,7 @@ private fun LanguagesPage() {
     SettingsCard {
         Language.entries.filter { it != Language.PLAIN }.forEach { l -> SettingsRow(Icons.Rounded.Code, l.label, l.capabilityLine()) }
     }
-    Text("TypeScript can be compiled by you: install typescript with npm in the Terminal and run npx tsc, then run the resulting JavaScript. Code folding is not implemented.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+    Text("TypeScript can be compiled by you: install typescript with npm in Termux and run npx tsc, then run the resulting JavaScript. Code folding is not implemented.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }
 
 @Composable
@@ -213,6 +203,6 @@ private fun AboutPage() {
     }
     SettingsCard {
         SettingsRow(Icons.Rounded.Code, "Source", "github.com/guyincrown/BloomCode")
-        SettingsRow(Icons.Rounded.Description, "Open source components", "Inter (SIL OFL 1.1), JGit (EDL), AndroidX and Jetpack Compose (Apache 2.0), Node.js (MIT), Discord Social SDK")
+        SettingsRow(Icons.Rounded.Description, "Open source components", "Inter (SIL OFL 1.1), JGit (EDL), AndroidX and Jetpack Compose (Apache 2.0), Discord Social SDK")
     }
 }

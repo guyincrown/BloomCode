@@ -58,7 +58,7 @@ rest.put(route, { body: commands })
 """.trimStart()
 
     val all: List<Template> = listOf(
-        Template("discordbot", "Discord.js bot", "discord.js v14 slash-command bot. Runs with the bundled Node.js.", true, mapOf(
+        Template("discordbot", "Discord.js bot", "discord.js v14 slash-command bot starter files.", true, mapOf(
             "package.json" to """{
   "name": "discord-bot",
   "version": "1.0.0",
@@ -88,12 +88,12 @@ rest.put(route, { body: commands })
             "style.css" to "body {\n  font-family: system-ui, sans-serif;\n  margin: 2rem;\n}\n\nbutton {\n  padding: 0.6rem 1rem;\n  border-radius: 999px;\n}\n",
             "script.js" to "document.getElementById('btn').addEventListener('click', () => {\n  alert('Hello from JavaScript');\n});\n",
         )),
-        Template("typescript", "TypeScript", "Editing only. Install typescript with npm and compile with npx tsc in the terminal.", false, mapOf(
+        Template("typescript", "TypeScript", "Editing only. Install typescript with npm and compile with npx tsc in Termux.", false, mapOf(
             "index.ts" to "const greet = (name: string): string => `Hello, \${name}`;\nconsole.log(greet('world'));\n",
             "tsconfig.json" to "{\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"module\": \"commonjs\",\n    \"outDir\": \"dist\",\n    \"strict\": true\n  }\n}\n",
             "package.json" to "{\n  \"name\": \"ts-app\",\n  \"version\": \"1.0.0\",\n  \"private\": true\n}\n",
         )),
-        Template("python", "Python", "Editing only: no Python runtime is bundled.", false, mapOf("main.py" to "def main():\n    print('Hello, world')\n\n\nif __name__ == '__main__':\n    main()\n")),
+        Template("python", "Python", "Runs with Python in Termux.", false, mapOf("main.py" to "def main():\n    print('Hello, world')\n\n\nif __name__ == '__main__':\n    main()\n")),
         Template("java", "Java", "Editing only: no JDK is bundled.", false, mapOf("Main.java" to "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, world\");\n    }\n}\n")),
         Template("c", "C", "Editing only: no compiler is bundled.", false, mapOf("main.c" to "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello, world\\n\");\n    return 0;\n}\n")),
         Template("cpp", "C++", "Editing only: no compiler is bundled.", false, mapOf("main.cpp" to "#include <iostream>\n\nint main() {\n    std::cout << \"Hello, world\" << std::endl;\n    return 0;\n}\n")),

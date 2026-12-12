@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.bloomcode.ide.core.Redactor
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.KeyStore
@@ -14,10 +13,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class EnvVar(val key: String, val value: String, val secret: Boolean)
-
 /**
- * Secrets (per-project environment variables, GitHub token) live ONLY here: AES-256-GCM with a key that never leaves
+ * The GitHub token live ONLY here: AES-256-GCM with a key that never leaves
  * the Android Keystore. They are never written into project folders, so they cannot be committed or exported.
  */
 class SecretStore(context: Context) {
@@ -63,22 +60,6 @@ class SecretStore(context: Context) {
         syncRedactor()
     }
 
-    @Synchronized fun env(projectId: String): List<EnvVar> {
-        val arr = load().optJSONObject("env")?.optJSONArray(projectId) ?: return emptyList()
-        return (0 until arr.length()).map { val o = arr.getJSONObject(it); EnvVar(o.getString("k"), o.getString("v"), o.optBoolean("s", true)) }
-    }
-
-    @Synchronized fun setEnv(projectId: String, vars: List<EnvVar>) {
-        val obj = load()
-        val all = obj.optJSONObject("env") ?: JSONObject().also { obj.put("env", it) }
-        all.put(projectId, JSONArray().also { a -> vars.forEach { a.put(JSONObject().put("k", it.key).put("v", it.value).put("s", it.secret)) } })
-        save(obj)
-    }
-
-    @Synchronized fun deleteProject(projectId: String) {
-        val obj = load(); obj.optJSONObject("env")?.remove(projectId); save(obj)
-    }
-
     @Synchronized fun gitToken(): String? = load().optString("git_token").ifEmpty { null }
     @Synchronized fun setGitToken(token: String?) {
         val obj = load(); if (token.isNullOrEmpty()) obj.remove("git_token") else obj.put("git_token", token); save(obj)
@@ -88,11 +69,6 @@ class SecretStore(context: Context) {
     @Synchronized fun syncRedactor() {
         val values = ArrayList<String>()
         load().optString("git_token").takeIf { it.isNotEmpty() }?.let { values += it }
-        val env = load().optJSONObject("env")
-        env?.keys()?.forEach { id ->
-            val a = env.getJSONArray(id)
-            for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (o.optBoolean("s", true)) values += o.getString("v") }
-        }
         Redactor.replaceAll(values)
     }
 }

@@ -25,7 +25,7 @@ sealed interface IdeEvent {
     data class Project(val action: ProjectAction, val name: String?) : IdeEvent
     data class File(val action: FileAction, val name: String?, val lang: Language? = null, val isFolder: Boolean = false) : IdeEvent
     data class LanguageChanged(val lang: Language) : IdeEvent
-    data class CursorMoved(val line: Int) : IdeEvent
+    data class CursorMoved(val line: Int, val column: Int = 1) : IdeEvent
     data object SearchStarted : IdeEvent
     data object Replaced : IdeEvent
     data object Formatted : IdeEvent

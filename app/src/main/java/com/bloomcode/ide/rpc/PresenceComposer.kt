@@ -118,6 +118,9 @@ object PresenceComposer {
 
     private fun join(vararg parts: String?): String? = parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
+    private fun position(project: String?, st: PresenceState) =
+        listOfNotNull(project, "Ln${st.cursorLine},Col${st.cursorColumn}").joinToString(" • ")
+
     private fun generic(cat: Category, st: PresenceState, v: Vis) = Line(
         if (v.hiddenCategory || cat == Category.App) "Working in BloomCode" else "Working in BloomCode", null, cat, null, null,
     )
@@ -140,7 +143,7 @@ object PresenceComposer {
                     v.lang != null -> "Writing ${v.lang.label}"
                     else -> "Writing code"
                 }
-                Line(details, join(v.project, if (v.file != null) v.lang?.label else null, "Line ${st.cursorLine}"), cat, v.lang, start)
+                Line(details, position(v.project, st), cat, v.lang, start)
             } else Line("Browsing project files", join(v.project), cat, v.lang, start)
             Section.Projects -> Line("Browsing projects", join(v.project), cat, v.lang, start)
             Section.Terminal -> Line("Using the terminal", join(v.project), cat, v.lang, start)
@@ -237,11 +240,14 @@ object PresenceComposer {
 
     private fun finish(l: Line, st: PresenceState, s: RpcSettings): RpcActivity {
         val lang = l.lang.takeIf { !s.privateMode && s.showLanguage }
+        val inEditor = !s.privateMode && s.shareEditing && st.jobs.isEmpty() && l.category == Category.Editing &&
+            st.section == Section.Code && st.editing && st.file != null
+        val state = if (inEditor) position(Vis(s, st, Category.Editing).project, st) else l.state
         val small = lang?.let { RpcAssets.smallKey(it) }
         fun safe(t: String?) = t?.let { Redactor.redact(it).filter { c -> !c.isISOControl() }.take(128) }?.takeIf { it.length >= 2 }
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
-            state = safe(l.state),
+            state = safe(state),
             largeKey = RpcAssets.LARGE,
             largeText = "BloomCode",
             smallKey = small,

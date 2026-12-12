@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,10 +28,11 @@ import com.bloomcode.ide.ui.theme.BloomShape
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onOpened: () -> Unit) {
     var showNew by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Project?>(null) }
     var renameFor by remember { mutableStateOf<Project?>(null) }
@@ -54,12 +56,13 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects yet", "Create a project from a template, or import a ZIP or a folder.", actionLabel = "New project", onAction = { showNew = true })
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(vm.projects, key = { it.id }) { p ->
+                if (vm.projects.size > 3) item { BloomTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search projects", leading = Icons.Rounded.Search) }
+                items(vm.projects.filter { vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true) }, key = { it.id }) { p ->
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }
                     Row(
                         Modifier.fillMaxWidth().pressBounce(src, 0.97f).clip(BloomShape.card).background(Bloom.colors.tile)
-                            .clickable(src, androidx.compose.material3.ripple()) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                            .combinedClickable(src, androidx.compose.material3.ripple(), onLongClick = { menuFor = p }) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -109,7 +112,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
 @Composable
 private fun NewProjectSheet(vm: IdeViewModel, onDismiss: () -> Unit, onCreated: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    var template by remember { mutableStateOf("discordbot") }
+    var template by remember { mutableStateOf("node") }
     var error by remember { mutableStateOf<String?>(null) }
     BloomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

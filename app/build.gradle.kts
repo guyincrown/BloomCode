@@ -7,7 +7,6 @@ plugins {
 base { archivesName.set("BloomCode") }
 
 val keystorePath: String? = System.getenv("BLOOM_KEYSTORE_PATH")
-val nodeBundled = file("src/main/jniLibs/arm64-v8a/libnode.so").exists()
 val discordAppId: String = (System.getenv("DISCORD_APPLICATION_ID")
     ?: (project.findProperty("DISCORD_APPLICATION_ID") as String?) ?: "1581243410042454161").trim().ifEmpty { "1581243410042454161" }
 
@@ -36,7 +35,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("boolean", "NODE_BUNDLED", "$nodeBundled")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
         buildConfigField("String", "RPC_ASSET_BASE_URL", "\"${rpcAssetBaseUrl}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -129,5 +127,4 @@ dependencies {
     }
     implementation("org.slf4j:slf4j-nop:1.7.36")
 
-    testImplementation("junit:junit:4.13.2")
 }
