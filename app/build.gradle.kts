@@ -34,7 +34,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
         buildConfigField("String", "RPC_ASSET_BASE_URL", "\"${rpcAssetBaseUrl}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -59,10 +59,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false // R8 is untested with JGit and the Discord SDK
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            // CI always signs with the real release key (BLOOM_KEYSTORE_PATH). Without it (a local build) fall back to the
+            // debug key so the APK is still installable; never publish a build made that way.
+            signingConfig = if (keystorePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 

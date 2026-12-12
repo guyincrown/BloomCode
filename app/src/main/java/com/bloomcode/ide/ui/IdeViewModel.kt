@@ -185,9 +185,9 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         refreshTree()
     }
 
-    fun createFile(parent: File, name: String) {
+    fun createFile(parent: File, name: String, content: String = "") {
         val f = files ?: return
-        io("Creating file", { f.createFile(parent, name) }) { file ->
+        io("Creating file", { f.createFile(parent, name).also { if (content.isNotEmpty()) it.writeText(content) } }) { file ->
             generateSequence(file.parentFile) { it.parentFile }.takeWhile { it != f.root }.forEach { expanded = expanded + f.rel(it) }
             refreshTree(); rpc(IdeEvent.File(FileAction.Created, file.name, Language.fromFileName(file.name)))
             openFile(file)

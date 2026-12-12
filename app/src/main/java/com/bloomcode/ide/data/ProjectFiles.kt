@@ -74,7 +74,7 @@ class ProjectFiles(val root: File) {
         .take(100).map { TreeRow(it, 0, false, false, false) }.toList()
 
     fun createFolder(parent: File, name: String): File {
-        val f = File(parent, checkName(name))
+        val f = name.trim().trim('/').split('/').map(::checkName).fold(parent) { dir, part -> File(dir, part) }
         if (!inside(f)) throw IdeException("Outside the project")
         if (f.exists()) throw IdeException("\"${f.name}\" already exists")
         if (!f.mkdirs()) throw IdeException("Could not create the folder")

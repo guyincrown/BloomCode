@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -125,7 +126,8 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             }
             SectionLabel("About")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow(Icons.Rounded.Info, "About BloomCode", "Version 0.1.0", onClick = { page = "about" })
+                SettingsRow(Icons.Rounded.Info, "About BloomCode", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
+                DiscordRow()
             }
         }
     }
@@ -195,11 +197,34 @@ private fun LanguagesPage() {
     Text("TypeScript can be compiled by you: install typescript with npm in Termux and run npx tsc, then run the resulting JavaScript. Code folding is not implemented.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }
 
+private const val DEVELOPER = "guyincrown"
+private const val DISCORD_INVITE = "https://discord.gg/a5MYaZCCdk"
+
+@Composable
+private fun DiscordRow() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    SettingsRow(Icons.Rounded.Forum, "Join our Discord", "Community, help and updates", onClick = { runCatching { links.openUri(DISCORD_INVITE) } })
+}
+
 @Composable
 private fun AboutPage() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         BloomLogo(64.dp)
-        Column { Text("BloomCode", style = MaterialTheme.typography.headlineSmall); Text("Version 0.1.0", color = Bloom.colors.muted, style = MaterialTheme.typography.labelMedium) }
+        Column { Text("BloomCode", style = MaterialTheme.typography.headlineSmall); Text("Version ${BuildConfig.VERSION_NAME}", color = Bloom.colors.muted, style = MaterialTheme.typography.labelMedium) }
+    }
+    SettingsCard {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.bloomcode.ide.R.drawable.developer), "Developer",
+                Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(DEVELOPER, style = MaterialTheme.typography.titleMedium)
+                Text("Developer of BloomCode", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+            }
+        }
+        DiscordRow()
     }
     SettingsCard {
         SettingsRow(Icons.Rounded.Code, "Source", "github.com/guyincrown/BloomCode")

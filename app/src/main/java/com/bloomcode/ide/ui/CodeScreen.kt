@@ -283,10 +283,8 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val dim = if (row.dimmed) 0.5f else 1f
-                    Icon(
-                        if (row.isDir) (if (row.expanded) Icons.Rounded.FolderOpen else Icons.Rounded.Folder) else Icons.Rounded.Description, null,
-                        Modifier.size(20.dp), tint = if (row.isDir) MaterialTheme.colorScheme.primary.copy(alpha = dim) else Bloom.colors.muted.copy(alpha = dim),
-                    )
+                    if (row.isDir) Icon(if (row.expanded) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = dim))
+                    else FileBadge(row.file.name, 22.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(if (query.isBlank()) row.file.name else f.rel(row.file), Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = dim)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!row.isDir && vm.tabs.any { it.file.path == row.file.path && it.dirty }) Tag("unsaved")
@@ -322,7 +320,11 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
     }
 
     when (val d = dialog) {
-        is FileDialog.NewFile -> InputDialog("New file", "", "Create", { vm.createFile(d.parent, it); dialog = null }, { dialog = null }, placeholder = "index.js or src/db.js")
+        is FileDialog.NewFile -> NewFileSheet(
+            folder = if (d.parent == f.root) "project root" else f.rel(d.parent),
+            onDismiss = { dialog = null },
+            onCreateFolder = { vm.createFolder(d.parent, it); dialog = null },
+        ) { name, content -> vm.createFile(d.parent, name, content); dialog = null }
         is FileDialog.NewFolder -> InputDialog("New folder", "", "Create", { vm.createFolder(d.parent, it); dialog = null }, { dialog = null }, placeholder = "src")
         is FileDialog.Rename -> InputDialog("Rename", d.target.name, "Rename", { vm.rename(d.target, it); dialog = null }, { dialog = null })
         is FileDialog.Delete -> ConfirmDialog("Delete ${d.target.name}?", if (d.target.isDirectory) "The folder and everything in it will be deleted." else "The file will be deleted.", "Delete", { vm.delete(d.target); dialog = null }, { dialog = null }, destructive = true)
