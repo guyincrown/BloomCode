@@ -1,77 +1,314 @@
-# BloomCode
+# 👑 Crown Bot
 
-A mobile IDE for Android: code editor, project manager, Termux integration for Node.js, npm and Discord.js bots, Git/GitHub and Discord Rich Presence.
+A premium all-in-one Discord management bot built with **Discord.js v14**, **TypeScript**, and **MongoDB**.
 
-Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
+> Moderation · Tickets · Reaction Roles · Suggestions · Scheduled Messages · RP/Fun · Leveling · AutoMod
 
-**[Join the Discord community](https://discord.gg/a5MYaZCCdk)** · Developer: **guyincrown**
+---
 
-## Install
+## ✨ Features
 
-1. Download `BloomCode-<version>.apk` from the [Releases](../../releases) page.
-2. Open it and allow "Install unknown apps" for your browser or file manager when Android asks.
-3. If Google Play Protect shows "App not scanned" or "Unknown developer", tap **More details → Install anyway**.
-   BloomCode is distributed outside the Play Store, and Play Protect shows this notice for every app from a developer it
-   has not seen before. It is not a virus report. The APK is signed with the project's own release key, so future updates
-   install over the top without uninstalling.
+| Category | Commands / Features |
+|---|---|
+| **Moderation** | ban, unban, kick, timeout, untimeout, warn, warnings, clear, lock, unlock, slowmode, softban, hackban, nuke, announce |
+| **Tickets** | Panel setup, open, close, claim, transcript, stats |
+| **Reaction Roles** | Button panels, exclusive mode, multi-role per panel |
+| **Suggestions** | Submit, upvote/downvote, approve/reject/consider |
+| **Scheduled Messages** | Recurring messages with intervals (30m → 1w), pause/resume |
+| **Config** | Per-server: log channels, welcome, auto-role, automod, blocked words |
+| **AutoMod** | Anti-spam, anti-flood, anti-invite, anti-links, anti-mention spam, anti-caps, blocked words |
+| **Fun** | 8ball, coinflip, dice, joke, meme, rps, choose, quote, cat, dog, reverse, say |
+| **RP / OwO** | hug, kiss, pat, crownslap, slap, kill, cry, dance, bite, poke, cuddle, ship — all with GIFs |
+| **Leveling** | XP per message, rank, leaderboard |
+| **Games** | Trivia, math quiz, hangman |
+| **Utility** | ping, serverinfo, userinfo, avatar, roleinfo, membercount, channelinfo, botinfo, uptime, invite, poll, embed, snipe |
+| **Admin** | status (diagnostics), stats, sync (re-register commands) |
+| **Prefix (>)** | All RP/fun/leveling/AI commands via `>` prefix |
 
-## Features
+**53 slash commands · 7 event handlers · Full MongoDB persistence**
 
-* **Editor:** syntax highlighting, line numbers, tabs, autocomplete (keywords, snippets, words, discord.js names), auto-indent,
-  bracket match, auto-close, find/replace (regex), undo/redo, format, font/size/tab/wrap settings.
-* **New file picker:** choose the file type from a searchable, icon-based menu (JavaScript, TypeScript, HTML, CSS, Python, Java,
-  Kotlin, C, C++, Go, Rust, PHP, Ruby, Dart, Swift, Lua, Shell, SQL, JSON, YAML, XML, Discord bot, package.json, .env,
-  .gitignore, Dockerfile and more), with optional starter code and folder creation.
-* **Projects:** create/rename/delete, files and folders create/rename/move/delete, ZIP and folder import/export.
-* **Run code:** JavaScript runs with Node.js through Termux (see `docs/RUNTIME.md`). HTML opens in a preview.
-* **Git:** init, clone, status, diff, stage/unstage, commit, push, pull, fetch, branches, history, GitHub token (JGit).
-* **Discord Rich Presence** with central privacy enforcement.
-* **Look:** dark/light themes and 7 accent colours.
+---
 
-### Languages: what each really does
+## 🚀 Quick Start
 
-| Language | Highlighting | Completion | Execution |
-|---|---|---|---|
-| JavaScript | yes | yes | **runs with Node.js in Termux** |
-| HTML | yes | yes | **preview only** (WebView) |
-| CSS, TypeScript, Python, Java, C, C++, Kotlin | yes | yes (keywords/words) | **no runtime** (edit only). TypeScript can be compiled with `npx tsc`. |
-| JSON, Markdown | yes | no | none |
-
-Other file types (Go, Rust, PHP, YAML, ...) can be created and edited as plain text. No Python, Java, C/C++ or Kotlin runtime is
-shipped, and the UI never claims otherwise.
-
-## Build
-
-Requirements: JDK 17, Android SDK platform 35 + build-tools, NDK `27.2.12479018`, CMake `3.22.1`.
+### 1. Clone & Install
 
 ```bash
-DISCORD_APPLICATION_ID=<your app id> ./gradlew assembleRelease
-# APK: app/build/outputs/apk/release/BloomCode-release.apk
+git clone https://github.com/your-username/crown-bot.git
+cd crown-bot
+pnpm install
 ```
 
-Without signing variables a local release build is signed with your debug key, which is fine for testing but should not be
-published. `DISCORD_APPLICATION_ID` can also be set in `gradle.properties`. If it is `0` the app builds and works; Rich Presence
-reports "not configured". **Do not reuse another app's ID**: create your own, see `docs/DISCORD_RPC.md`.
+### 2. Configure Environment
 
-### Releasing (GitHub Actions)
+```bash
+cp artifacts/api-server/.env.example .env
+# Edit .env and fill in all required values
+```
 
-1. Run `scripts/setup-signing.sh` once in Termux. It creates your key and stores it as repository secrets.
-   **Back up `bloomcode.jks` and its password; without them you can never update the app.**
-2. Push a tag such as `v1.0.0`. The workflow builds `BloomCode-1.0.0.apk` and publishes it to Releases.
-3. Optional: set the repository variable `DISCORD_APPLICATION_ID` and the secret `DISCORD_WEBHOOK_URL`.
+### 3. Run (Development)
 
-## Security
+```bash
+pnpm --filter @workspace/api-server run dev
+```
 
-* Bot tokens live in `.env` inside Termux. The GitHub token is stored AES-256-GCM encrypted with an Android Keystore key.
-* Output is redacted (registered secrets, Discord token shapes, GitHub token shapes, `KEY=value` secrets) before it reaches
-  the terminal, bot console or Rich Presence. Rich Presence never shows command text, env values or sensitive file names.
-* Shared-storage access is only used so Termux can read your project files.
+### 4. Run (Production)
 
-## Known limitations
+```bash
+pnpm --filter @workspace/api-server run build
+pnpm --filter @workspace/api-server run start
+```
 
-* Files over 2 MB and binary files are not opened in the editor; highlighting is skipped above 200k characters.
-* No code folding. No debugger. No LSP.
+---
 
-## Docs
+## 🔑 Environment Variables
 
-`docs/DISCORD_RPC.md` · `docs/RUNTIME.md` · `docs/TESTING.md` · `THIRD_PARTY_LICENSES.md`
+Copy `artifacts/api-server/.env.example` and fill in the values:
+
+| Variable | Required | Description |
+|---|---|---|
+| `DISCORD_TOKEN` | ✅ | Bot token from [Discord Developer Portal](https://discord.com/developers/applications) |
+| `DISCORD_CLIENT_ID` | ✅ | Application ID from Discord Developer Portal |
+| `MONGODB_URI` | ✅* | MongoDB connection string (`mongodb+srv://...`) |
+| `PORT` | ✅ | HTTP port (Railway sets this automatically) |
+| `SESSION_SECRET` | ✅ | Random secret for session signing |
+| `OWNER_IDS` | Optional | Comma-separated Discord user IDs for `/admin sync` |
+| `REMINDER_CHANNEL_ID` | Optional | Channel ID for English-only auto-reminder |
+
+> `*` Without `MONGODB_URI`, tickets/reaction roles/suggestions/config degrade gracefully with a clear error message. All other commands work normally.
+
+---
+
+## 🗃️ MongoDB Setup (Free)
+
+1. Go to [cloud.mongodb.com](https://cloud.mongodb.com) → Create free cluster
+2. Create a database user
+3. Get connection string → copy to `MONGODB_URI`
+4. Format: `mongodb+srv://user:password@cluster.mongodb.net/crownbot?retryWrites=true&w=majority`
+
+---
+
+## 🚂 Railway Deployment
+
+### One-click deploy
+
+[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/new/template)
+
+### Manual steps
+
+1. Push this repo to GitHub
+2. Go to [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub repo**
+3. Select your repository
+4. Add environment variables in Railway's **Variables** tab:
+   - `DISCORD_TOKEN`
+   - `DISCORD_CLIENT_ID`
+   - `MONGODB_URI`
+   - `SESSION_SECRET`
+   - `OWNER_IDS` (optional)
+5. Railway will auto-detect `railway.json` and deploy
+
+The `railway.json` is already configured:
+```json
+{
+  "build": { "builder": "NIXPACKS" },
+  "deploy": {
+    "startCommand": "cd artifacts/api-server && pnpm run build && pnpm run start",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  }
+}
+```
+
+---
+
+## 📂 Project Structure
+
+```
+crown-bot/
+├── artifacts/
+│   ├── api-server/                    # Bot + Express API (main process)
+│   │   ├── src/
+│   │   │   ├── bot/
+│   │   │   │   ├── commands/
+│   │   │   │   │   ├── admin/         # /admin status, stats, sync
+│   │   │   │   │   ├── config/        # /config, /schedule
+│   │   │   │   │   ├── fun/           # /8ball, /coinflip, etc.
+│   │   │   │   │   ├── games/         # /trivia, /math, /hangman
+│   │   │   │   │   ├── moderation/    # /ban, /kick, /warn, etc.
+│   │   │   │   │   ├── roles/         # /reactionrole
+│   │   │   │   │   ├── suggestions/   # /suggest, /suggestion
+│   │   │   │   │   ├── tickets/       # /ticket-setup, /ticket
+│   │   │   │   │   ├── timeout/       # /timeouts, /timeoutinfo
+│   │   │   │   │   └── utility/       # /ping, /serverinfo, etc.
+│   │   │   │   ├── database/
+│   │   │   │   │   ├── connection.ts  # Mongoose connect/disconnect
+│   │   │   │   │   └── models/        # GuildConfig, Ticket, ReactionRole, Suggestion, ScheduledMessage
+│   │   │   │   ├── events/            # ready, interactionCreate, messageCreate, guildMember*
+│   │   │   │   ├── handlers/          # commandHandler, eventHandler, registerCommands
+│   │   │   │   ├── prefix/            # > prefix system: fun, RP, leveling, AI, automod
+│   │   │   │   ├── services/          # TicketService, SchedulerService
+│   │   │   │   ├── tasks/             # englishReminder
+│   │   │   │   └── utils/             # embeds helpers
+│   │   │   ├── routes/                # REST API routes
+│   │   │   ├── app.ts
+│   │   │   └── index.ts
+│   │   ├── .env.example
+│   │   └── package.json
+│   └── discord-bot/                   # React dashboard (optional)
+├── railway.json                       # Railway deployment config
+├── Procfile                           # Heroku/Railway fallback
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+└── README.md
+```
+
+---
+
+## ⚙️ Slash Commands Reference
+
+### 🔨 Moderation
+| Command | Description |
+|---|---|
+| `/ban @user [reason]` | Ban a member |
+| `/unban user-id [reason]` | Unban by ID |
+| `/kick @user [reason]` | Kick a member |
+| `/timeout @user duration [reason]` | Timeout (mute) |
+| `/untimeout @user` | Remove timeout |
+| `/warn @user reason` | Issue a warning |
+| `/warnings @user` | View warning history |
+| `/clear amount` | Bulk-delete messages |
+| `/lock [channel]` | Lock a channel |
+| `/unlock [channel]` | Unlock a channel |
+| `/slowmode seconds` | Set slowmode |
+| `/softban @user [reason]` | Kick + delete messages |
+| `/hackban user-id` | Ban by ID (not in server) |
+| `/nuke` | Clone + delete channel |
+| `/announce #channel message` | Send announcement embed |
+
+### 🎫 Tickets
+| Command | Description |
+|---|---|
+| `/ticket-setup #channel title description` | Create button panel |
+| `/ticket close [reason]` | Close current ticket |
+| `/ticket claim` | Claim current ticket |
+| `/ticket transcript` | Export transcript as .txt |
+| `/ticket stats` | Server ticket statistics |
+
+### 🎭 Reaction Roles
+| Command | Description |
+|---|---|
+| `/reactionrole create #channel title` | Create empty panel |
+| `/reactionrole add-role message-id @role label` | Add button to panel |
+| `/reactionrole delete message-id` | Remove panel |
+
+### 💡 Suggestions
+| Command | Description |
+|---|---|
+| `/suggest suggestion` | Submit a suggestion |
+| `/suggestion approve message-id` | Approve (mods only) |
+| `/suggestion reject message-id` | Reject (mods only) |
+| `/suggestion consider message-id` | Mark as considering (mods only) |
+
+### 📅 Scheduled Messages
+| Command | Description |
+|---|---|
+| `/schedule create label #channel interval` | Create recurring message |
+| `/schedule list` | List all schedules |
+| `/schedule pause label` | Pause a schedule |
+| `/schedule resume label` | Resume a schedule |
+| `/schedule delete label` | Delete a schedule |
+
+### ⚙️ Config
+| Command | Description |
+|---|---|
+| `/config view` | View all settings |
+| `/config mod-log #channel` | Set mod log channel |
+| `/config message-log #channel` | Set message log channel |
+| `/config member-log #channel` | Set member log channel |
+| `/config welcome-channel #channel [message]` | Welcome channel + message |
+| `/config goodbye-channel #channel` | Goodbye channel |
+| `/config auto-role @role` | Auto-assign role on join |
+| `/config suggestion-channel #channel` | Set suggestion channel |
+| `/config ticket-log #channel` | Set ticket log channel |
+| `/config automod-toggle enabled` | Enable/disable automod |
+| `/config automod-setting feature enabled` | Toggle specific automod feature |
+| `/config blocked-word add/remove word` | Manage blocked word list |
+
+### 🔧 Admin
+| Command | Description |
+|---|---|
+| `/admin status` | Health check (DB, memory, ping) |
+| `/admin stats` | Global bot statistics |
+| `/admin sync` | Re-register slash commands (owner only) |
+
+### 🎮 Prefix Commands (`>`)
+All RP/fun commands work with the `>` prefix:
+
+```
+>hug @user    >kiss @user   >pat @user   >crownslap @user
+>bite @user   >poke @user   >cuddle @user >ship @user1 @user2
+>slap @user   >kill @user   >cry          >dance
+>8ball        >joke         >meme         >roll         >coinflip
+>rank         >leaderboard  >daily        >ai <message>
+```
+
+---
+
+## 🎫 Ticket System Setup
+
+1. Create a support category in Discord
+2. Run: `/ticket-setup channel: #support title: "Support" description: "Click to open a ticket" category: [category]`
+3. Optionally set a log channel: `/config ticket-log #ticket-logs`
+4. Users click the button → private channel created → support team notified
+
+---
+
+## 🎭 Reaction Roles Setup
+
+1. Create the panel: `/reactionrole create channel: #roles title: "Pick Your Roles"`
+2. Add roles: `/reactionrole add-role message-id: [id] role: @Gaming label: "🎮 Gaming" style: success`
+3. Repeat for each role (up to 25 buttons per panel)
+
+---
+
+## 💡 Suggestions Setup
+
+1. Set the channel: `/config suggestion-channel #suggestions`
+2. Users can now run `/suggest` in any channel
+3. Mods review with `/suggestion approve|reject|consider`
+
+---
+
+## 🛡️ AutoMod Setup
+
+1. Enable: `/config automod-toggle enabled: true`
+2. Toggle features: `/config automod-setting feature: anti-spam enabled: true`
+3. Add blocked words: `/config blocked-word action: add word: badword`
+
+Available features: `anti-spam`, `anti-flood`, `anti-invite`, `anti-links`, `anti-mention-spam`, `anti-caps`, `anti-duplicate`
+
+---
+
+## 🏗️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Node.js 24 |
+| Language | TypeScript 5.9 |
+| Discord | Discord.js v14 |
+| Database | MongoDB + Mongoose |
+| Package Manager | pnpm workspaces |
+| Build | esbuild (CJS bundle) |
+| HTTP Server | Express 5 |
+| Logging | Pino |
+| Dashboard | React + Vite + Tailwind v4 |
+
+---
+
+## 📜 License
+
+MIT — feel free to fork, modify, and deploy.
+
+---
+
+*Crown Bot 👑 | Built with love*
