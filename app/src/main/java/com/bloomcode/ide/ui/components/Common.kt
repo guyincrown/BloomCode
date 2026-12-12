@@ -68,7 +68,7 @@ fun BloomLogo(size: Dp, modifier: Modifier = Modifier) {
 @Composable
 fun BloomIconButton(
     icon: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean = true, filled: Boolean = true, tint: Color = LocalContentColor.current, size: Dp = 40.dp,
+    enabled: Boolean = true, filled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 40.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -93,7 +93,7 @@ fun BloomTopBar(
         if (onBack != null) { BloomIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
         else { BloomLogo(30.dp); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 AnimatedContent(subtitle, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "subtitle") { s ->
                     Text(s, style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

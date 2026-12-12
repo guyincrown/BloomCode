@@ -179,6 +179,12 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         c.isAppearanceLightNavigationBars = !dark
     }
     CompositionLocalProvider(LocalSettings provides settings, LocalIsDark provides dark, LocalBloomColors provides if (dark) DarkBloom else LightBloom) {
-        MaterialTheme(colorScheme = scheme, typography = BloomType, shapes = BloomShapes) { ProvideTextStyle(BloomType.bodyLarge, content) }
+        MaterialTheme(colorScheme = scheme, typography = BloomType, shapes = BloomShapes) {
+            // Screens are drawn directly on the app canvas (not inside Surface), so provide
+            // the correct foreground explicitly. This prevents default black text/icons in dark mode.
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
+                ProvideTextStyle(BloomType.bodyLarge, content)
+            }
+        }
     }
 }
