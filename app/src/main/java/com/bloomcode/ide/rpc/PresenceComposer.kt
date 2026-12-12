@@ -192,33 +192,43 @@ object PresenceComposer {
         val file = v.file
         val d: String; var state: String? = join(proj)
         when (f.kind) {
-            FlashKind.ProjectCreated -> { d = "Creating a project"; state = join(proj) }
+            FlashKind.AppLaunched -> { d = "BloomCode just spawned"; state = "Developer mode: activated" }
+            FlashKind.ProjectCreated -> { d = "Creating a project"; state = join(proj, "New project, zero bugs (hopefully)") }
             FlashKind.ProjectOpened -> { d = "Opening a project"; state = join(proj) }
-            FlashKind.ProjectClosed -> d = "Closing a project"
+            FlashKind.ProjectClosed -> { d = "Closing a project"; state = "Nothing to see here" }
             FlashKind.ProjectSwitched -> { d = "Switching projects"; state = join(proj) }
             FlashKind.ProjectImported -> { d = "Importing a project"; state = join(if (s.showProject && !s.privateMode) subj else null) }
             FlashKind.ProjectExported -> { d = "Exporting a project"; state = join(if (s.showProject && !s.privateMode) subj else null) }
+            FlashKind.SectionProjects -> d = "Looking for the next big idea"
+            FlashKind.SectionCode -> d = "Entering the code dimension"
+            FlashKind.SectionTerminal -> d = "Summoning the command line"
+            FlashKind.SectionBot -> d = "Teaching robots new tricks"
+            FlashKind.SectionGit -> d = "Negotiating with Git"
+            FlashKind.SectionSettings -> d = "Changing the laws of BloomCode"
+            FlashKind.FileOpened -> { d = if (file != null) "Opened $file" else "Opened a file"; state = join(proj, "Let's cook") }
+            FlashKind.FileSwitched -> { d = if (file != null) "Switched to $file" else "Switched files"; state = join(proj, "New tab, new problems") }
             FlashKind.FileCreated -> d = if (file != null) "Creating $file" else "Creating a file"
-            FlashKind.FileSaved -> d = if (file != null) "Saving $file" else "Saving a file"
+            FlashKind.FileSaved -> { d = if (file != null) "Saved $file" else "Saved a file"; state = join(proj, "Ctrl + S = happiness") }
             FlashKind.FileRenamed -> d = if (file != null) "Renaming to $file" else "Renaming a file"
             FlashKind.FileDeleted -> d = "Deleting a file"
             FlashKind.FolderCreated -> d = "Creating a folder"
             FlashKind.FolderRenamed -> d = "Renaming a folder"
             FlashKind.FolderDeleted -> d = "Deleting a folder"
-            FlashKind.Searching -> d = "Searching code"
-            FlashKind.Replacing -> d = "Replacing text"
-            FlashKind.Formatting -> d = "Formatting code"
+            FlashKind.Searching -> { d = "Searching for the bug"; state = join(proj, "The bug is hiding") }
+            FlashKind.Replacing -> { d = "Replacing text"; state = join(proj, "Ctrl + H did its thing") }
+            FlashKind.Formatting -> { d = "Formatting code"; state = join(proj, "Clean code, clean mind") }
             FlashKind.LanguageSwitched -> { d = if (v.lang != null) "Switching to ${v.lang.label}" else "Switching language"; state = join(proj) }
             FlashKind.TerminalOpened -> d = "Opening the terminal"
             FlashKind.ProcessStopped -> d = "Stopped a process"
             FlashKind.CommandOk -> d = "Command finished"
-            FlashKind.CommandFailed -> d = "Command failed"
+            FlashKind.CommandFailed -> { d = "Command failed"; state = join(proj, "It works on my machine") }
             FlashKind.BotProjectCreated -> d = "Creating a Discord bot project"
             FlashKind.BotConfigured -> d = "Configuring a Discord bot"
             FlashKind.BotRestarted -> d = "Restarting a Discord bot"
-            FlashKind.BotDebugging -> d = "Debugging a Discord bot"
+            FlashKind.BotDebugging -> { d = "Debugging a Discord bot"; state = join(proj, "The bot is under investigation") }
+            FlashKind.BotDebugOff -> { d = "Stopped bot debugging"; state = join(proj, "Case closed (probably)") }
             FlashKind.BotStopped -> d = "Stopped a Discord bot"
-            FlashKind.BotCrashed -> d = "Discord bot stopped with an error"
+            FlashKind.BotCrashed -> { d = "Discord bot stopped with an error"; state = join(proj, "The bot rage quit") }
             FlashKind.BotInstalled -> d = "Installed discord.js"
             FlashKind.BotInstallFailed -> d = "discord.js install failed"
             FlashKind.GitInit -> d = "Initializing a Git repository"
@@ -228,11 +238,11 @@ object PresenceComposer {
                 JobKind.GitClone.name -> "Cloned a repository"; JobKind.GitCommit.name -> "Committed changes"
                 JobKind.GitPush.name -> "Pushed to GitHub"; JobKind.GitPull.name -> "Pulled changes"; else -> "Fetched changes"
             }
-            FlashKind.GitFailed -> d = "Git operation failed"
-            FlashKind.BuildOk -> d = "Build succeeded"
-            FlashKind.BuildFailed -> d = "Build failed"
-            FlashKind.TestsOk -> d = "Tests passed"
-            FlashKind.TestsFailed -> d = "Tests failed"
+            FlashKind.GitFailed -> { d = "Git operation failed"; state = join(proj, "Git said no") }
+            FlashKind.BuildOk -> { d = "Build succeeded"; state = join(proj, "It compiled. That's suspicious.") }
+            FlashKind.BuildFailed -> { d = "Build failed"; state = join(proj, "Compiler woke up angry") }
+            FlashKind.TestsOk -> { d = "Tests passed"; state = join(proj, "We take those") }
+            FlashKind.TestsFailed -> { d = "Tests failed"; state = join(proj, "The tests have opinions") }
         }
         val lang = when (f.kind.category) { Category.Bot -> Language.JAVASCRIPT.takeIf { v.lang != null }; else -> v.lang }
         return Line(d, state, f.kind.category, lang, start)

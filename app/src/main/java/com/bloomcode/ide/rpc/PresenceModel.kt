@@ -7,11 +7,13 @@ enum class Category { App, Editing, Terminal, Bot, Git, Build }
 enum class FlashKind(val category: Category) {
     ProjectCreated(Category.Editing), ProjectOpened(Category.Editing), ProjectClosed(Category.Editing), ProjectSwitched(Category.Editing),
     ProjectImported(Category.Editing), ProjectExported(Category.Editing),
-    FileCreated(Category.Editing), FileSaved(Category.Editing), FileRenamed(Category.Editing), FileDeleted(Category.Editing),
+    AppLaunched(Category.App),
+    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionSettings(Category.App),
+    FileOpened(Category.Editing), FileSwitched(Category.Editing), FileCreated(Category.Editing), FileSaved(Category.Editing), FileRenamed(Category.Editing), FileDeleted(Category.Editing),
     FolderCreated(Category.Editing), FolderRenamed(Category.Editing), FolderDeleted(Category.Editing),
     Searching(Category.Editing), Replacing(Category.Editing), Formatting(Category.Editing), LanguageSwitched(Category.Editing),
     TerminalOpened(Category.Terminal), ProcessStopped(Category.Terminal), CommandOk(Category.Terminal), CommandFailed(Category.Terminal),
-    BotProjectCreated(Category.Bot), BotConfigured(Category.Bot), BotRestarted(Category.Bot), BotDebugging(Category.Bot),
+    BotProjectCreated(Category.Bot), BotConfigured(Category.Bot), BotRestarted(Category.Bot), BotDebugging(Category.Bot), BotDebugOff(Category.Bot),
     BotStopped(Category.Bot), BotCrashed(Category.Bot), BotInstalled(Category.Bot), BotInstallFailed(Category.Bot),
     GitInit(Category.Git), GitBranchCreated(Category.Git), GitBranchSwitched(Category.Git), GitDone(Category.Git), GitFailed(Category.Git),
     BuildOk(Category.Build), BuildFailed(Category.Build), TestsOk(Category.Build), TestsFailed(Category.Build),
@@ -54,10 +56,22 @@ object PresenceModel {
         val base = s.copy(lastEventAt = if (e is IdeEvent.JobProgress) s.lastEventAt else now)
         fun flash(k: FlashKind, subject: String? = null) = base.copy(flash = Flash(k, subject, now + FLASH_MS))
         return when (e) {
-            IdeEvent.AppOpened -> base.copy(sessionStart = if (s.sessionStart == 0L) now else s.sessionStart)
+            IdeEvent.AppOpened -> base.copy(sessionStart = if (s.sessionStart == 0L) now else s.sessionStart,
+                flash = Flash(FlashKind.AppLaunched, null, now + FLASH_MS))
             IdeEvent.AppResumed -> base.copy(sessionStart = if (s.sessionStart == 0L) now else s.sessionStart)
             IdeEvent.AppBackgrounded -> base
-            is IdeEvent.SectionChanged -> base.copy(section = e.section, editing = e.section == Section.Code && s.file != null, flash = null)
+            is IdeEvent.SectionChanged -> {
+                val k = when (e.section) {
+                    Section.Projects -> FlashKind.SectionProjects
+                    Section.Code -> FlashKind.SectionCode
+                    Section.Terminal -> FlashKind.SectionTerminal
+                    Section.Bot -> FlashKind.SectionBot
+                    Section.Git -> FlashKind.SectionGit
+                    Section.Settings -> FlashKind.SectionSettings
+                }
+                base.copy(section = e.section, editing = e.section == Section.Code && s.file != null,
+                    flash = Flash(k, null, now + FLASH_MS))
+            }
             is IdeEvent.Project -> when (e.action) {
                 ProjectAction.Created -> flash(FlashKind.ProjectCreated, e.name).copy(project = e.name, file = null, lang = null, editing = false, projectStart = now)
                 ProjectAction.Opened -> flash(FlashKind.ProjectOpened, e.name).copy(project = e.name, file = null, lang = null, editing = false, projectStart = now)
@@ -67,8 +81,9 @@ object PresenceModel {
                 ProjectAction.Exported -> flash(FlashKind.ProjectExported, e.name)
             }
             is IdeEvent.File -> when (e.action) {
-                FileAction.Opened, FileAction.Switched, FileAction.Edited ->
-                    base.copy(file = e.name, lang = e.lang ?: s.lang, editing = true, section = if (e.action == FileAction.Edited) s.section else Section.Code)
+                FileAction.Opened -> flash(FlashKind.FileOpened, e.name).copy(file = e.name, lang = e.lang ?: s.lang, editing = true, section = Section.Code)
+                FileAction.Switched -> flash(FlashKind.FileSwitched, e.name).copy(file = e.name, lang = e.lang ?: s.lang, editing = true, section = Section.Code)
+                FileAction.Edited -> base.copy(file = e.name, lang = e.lang ?: s.lang, editing = true)
                 FileAction.Created -> (if (e.isFolder) flash(FlashKind.FolderCreated, e.name) else flash(FlashKind.FileCreated, e.name))
                 FileAction.Saved -> flash(FlashKind.FileSaved, e.name)
                 FileAction.Renamed -> (if (e.isFolder) flash(FlashKind.FolderRenamed, e.name) else flash(FlashKind.FileRenamed, e.name))
@@ -110,7 +125,7 @@ object PresenceModel {
                 BotAction.Configured -> flash(FlashKind.BotConfigured)
                 BotAction.Restarted -> flash(FlashKind.BotRestarted)
                 BotAction.DebugOn -> flash(FlashKind.BotDebugging).copy(botDebug = true)
-                BotAction.DebugOff -> base.copy(botDebug = false)
+                BotAction.DebugOff -> flash(FlashKind.BotDebugOff).copy(botDebug = false)
             }
             is IdeEvent.Git -> when (e.action) {
                 GitAction.Init -> flash(FlashKind.GitInit)

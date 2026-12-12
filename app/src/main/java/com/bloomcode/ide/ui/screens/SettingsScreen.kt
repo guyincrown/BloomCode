@@ -166,13 +166,49 @@ private fun statusLine(st: RpcStatus, s: AppSettings) = when {
 
 @Composable
 private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: RpcActivity?) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     SettingsCard {
         SwitchRow(Icons.Rounded.Forum, "Show activity on Discord", statusLine(status, s), s.rpc.enabled, { vm.set(Keys.rpcEnabled, it) })
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = { runCatching { links.openUri("https://guyincrown.github.io/BloomCode/") } },
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("Website")
+            }
+            Button(
+                onClick = { runCatching { links.openUri("https://discord.gg/a5MYaZCCdk") } },
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Rounded.Forum, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("Discord")
+            }
+        }
     }
     if (RpcManager.sdkFailed) Text("The Discord SDK could not be loaded on this device. BloomCode works normally without it.", color = Bloom.colors.warning, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp))
     if (shown != null && s.rpc.enabled) {
-        SectionLabel("Currently shown")
-        SettingsCard { SettingsRow(Icons.Rounded.Visibility, shown.details, shown.state) }
+        SectionLabel("Live Discord activity")
+        SettingsCard {
+            SettingsRow(Icons.Rounded.Visibility, shown.details, shown.state ?: "BloomCode is active")
+            SettingsRow(Icons.Rounded.Image, "Large artwork", "BloomCode logo")
+            if (shown.smallText != null) SettingsRow(Icons.Rounded.Code, "Language", shown.smallText)
+            if (shown.startMillis != null) SettingsRow(Icons.Rounded.Timer, "Session timer", "Elapsed time is shared")
+        }
+    }
+    SectionLabel("What Rich Presence tracks")
+    SettingsCard {
+        SettingsRow(Icons.Rounded.Edit, "Live coding", "Current file, project and programming language")
+        SettingsRow(Icons.Rounded.Terminal, "Terminal activity", "Commands, scripts and dependency installs")
+        SettingsRow(Icons.Rounded.SmartToy, "Bot development", "Discord bot setup, runs and debugging")
+        SettingsRow(Icons.Rounded.AccountTree, "Git workflow", "Cloning, commits, pushes, pulls and branches")
+        SettingsRow(Icons.Rounded.Build, "Builds and tests", "Build progress and test results")
+        SettingsRow(Icons.Rounded.Timer, "Automatic updates", "Presence changes as your IDE activity changes")
     }
     SectionLabel("Privacy")
     SettingsCard {
