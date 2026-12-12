@@ -90,7 +90,7 @@ object EditorEngine {
         val c = t[pos]
         val o = OPEN.indexOf(c); val cl = CLOSE.indexOf(c)
         if (o < 0 && cl < 0) return -1
-        val limit = 200_000
+        val limit = 20_000
         if (o >= 0) {
             var depth = 0; var i = pos
             val end = minOf(t.length, pos + limit)

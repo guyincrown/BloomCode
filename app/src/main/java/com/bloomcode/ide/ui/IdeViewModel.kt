@@ -367,6 +367,8 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(of: OpenFile) { viewModelScope.launch { if (saveNow(of)) toast("Saved ${of.name}") } }
     private suspend fun saveAllNow() { tabs.filter { it.dirty }.forEach { saveNow(it) } }
+    /** Saves every modified tab and returns when the files are written (used before commit & push). */
+    suspend fun saveAllBlocking() { saveAllNow() }
     fun saveAll() { viewModelScope.launch { val n = tabs.count { it.dirty }; saveAllNow(); if (n > 0) toast("Saved $n file${if (n == 1) "" else "s"}") } }
 
     fun setLanguage(of: OpenFile, lang: Language) {

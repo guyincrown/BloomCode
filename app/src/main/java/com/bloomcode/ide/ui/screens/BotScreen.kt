@@ -83,6 +83,7 @@ fun BotScreen(vm: IdeViewModel, bottomInset: Dp) {
                     }
                 }
             }
+            QuickPushCard(vm, project)
             SettingsCard {
                 SwitchRow(Icons.Rounded.BugReport, "Debug mode", "Sets DEBUG=* and verbose logging on the next start", bot.debug, { bot.updateDebug(it) })
                 SwitchRow(Icons.Rounded.Autorenew, "Restart after a crash", "Up to a few attempts with a delay; not a hosting service", bot.autoRestart, { bot.autoRestart = it })
@@ -94,7 +95,7 @@ fun BotScreen(vm: IdeViewModel, bottomInset: Dp) {
             else LogView(bot.log, settings.terminalFontSize, Modifier.fillMaxSize())
         }
     }
-    if (showConfig) EnvSheet(vm, project.id, "Bot configuration", onDone = { bot.onConfigured() }, onDismiss = { showConfig = false })
+    if (showConfig) EnvSheet(vm, project.id, "Bot configuration", onDone = { bot.onConfigured() }, onDismiss = { showConfig = false }, dir = vm.c.projects.dir(project))
     if (showBackground) BloomSheet({ showBackground = false }) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Running in the background", style = MaterialTheme.typography.titleLarge)
@@ -116,11 +117,22 @@ private fun formatUptime(ms: Long): String {
 
 /** Environment variable editor. Secret values are masked and stored encrypted, never in the project folder. */
 @Composable
-fun EnvSheet(vm: IdeViewModel, projectId: String, title: String, onDone: () -> Unit, onDismiss: () -> Unit) {
+fun EnvSheet(vm: IdeViewModel, projectId: String, title: String, onDone: () -> Unit, onDismiss: () -> Unit, dir: java.io.File? = null) {
     var vars by remember { mutableStateOf(vm.c.secrets.env(projectId).toMutableList().also { list ->
         if (list.none { it.key == "DISCORD_TOKEN" }) list.add(0, EnvVar("DISCORD_TOKEN", "", true))
     }.toList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val example = remember(dir) { dir?.let { d -> listOf(".env.example", ".env.sample", "example.env").map { java.io.File(d, it) }.firstOrNull { it.isFile } } }
+    fun merge(entries: List<Pair<String, String>>, overwrite: Boolean): Int {
+        val cur = vars.toMutableList(); var n = 0
+        for ((k, v) in entries) {
+            val idx = cur.indexOfFirst { it.key == k }
+            if (idx >= 0) { if (overwrite && v.isNotEmpty() && cur[idx].value != v) { cur[idx] = cur[idx].copy(value = v); n++ } }
+            else { cur.add(EnvVar(k, v, looksSecret(k))); n++ }
+        }
+        vars = cur.toList(); return n
+    }
     BloomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -138,6 +150,16 @@ fun EnvSheet(vm: IdeViewModel, projectId: String, title: String, onDone: () -> U
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (example != null) BloomButton("From ${example.name}", {
+                    val n = try { merge(parseEnvText(example.readText()), false) } catch (e: Exception) { -1 }
+                    vm.toast(if (n < 0) "Could not read ${example.name}" else if (n == 0) "Nothing new to add" else "Added $n variable${if (n == 1) "" else "s"}")
+                }, Modifier.weight(1f), Icons.Rounded.FileDownload, secondary = true)
+                BloomButton("Paste .env", {
+                    val n = merge(parseEnvText(clipboard.getText()?.text.orEmpty()), true)
+                    vm.toast(if (n == 0) "Copy KEY=value lines first" else "Filled $n variable${if (n == 1) "" else "s"}")
+                }, Modifier.weight(1f), Icons.Rounded.ContentPaste, secondary = true)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 BloomButton("Add variable", { vars = vars + EnvVar("", "", false) }, Modifier.weight(1f), Icons.Rounded.Add, secondary = true)
                 BloomButton("Save", {

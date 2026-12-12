@@ -101,6 +101,13 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             if (message.isBlank()) vm.toast("Write a commit message")
                             else run("Committing", JobKind.GitCommit, { if (!staged) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
                         }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = st.changes.isNotEmpty())
+                        BloomButton("Commit & push", {
+                            if (!hasToken || !st.hasRemote || vm.c.settings.gitName.isBlank() || vm.c.settings.gitEmail.isBlank()) sheet = "setup"
+                            else if (working == null) {
+                                val m = message
+                                scope.launch { vm.saveAllBlocking(); run("Pushing", JobKind.GitPush, { commitAndPush(git, dir, m) }) { vm.toast(it); message = ""; vm.refreshTree() } }
+                            }
+                        }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Changes (${st.changes.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                             if (st.changes.isNotEmpty()) TextButton({ run("Staging", block = { git.stageAll(dir) }) {} }) { Text("Stage all") }
@@ -150,11 +157,13 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         "token" -> InputDialog("GitHub access token", "", "Save", { vm.c.secrets.setGitToken(it); hasToken = true; sheet = null }, { sheet = null }, placeholder = "ghp_… or github_pat_…", secret = true,
             message = "Create a fine-grained token with Contents: read and write for your repository at github.com/settings/tokens. It is stored encrypted on this device and is never logged.")
         "remote" -> InputDialog("Remote URL (origin)", status?.remoteUrl.orEmpty(), "Save", { u -> sheet = null; run("Saving", block = { git.setRemote(dir, u) }) {} }, { sheet = null }, placeholder = "https://github.com/user/repo.git", validate = { if (!it.startsWith("https://")) "Use an https:// URL" else null })
+        "setup" -> GitSetupSheet(vm, dir, { sheet = null }) { hasToken = vm.c.secrets.gitToken() != null; refresh() }
         "identity" -> IdentitySheet(vm) { sheet = null }
         "clone" -> CloneDialog(vm) { sheet = null }
         "more" -> BloomSheet({ sheet = null }) {
             Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                 if (isRepo) SettingsRow(Icons.Rounded.Link, "Remote", status?.remoteUrl ?: "Not set", onClick = { sheet = "remote" })
+                SettingsRow(Icons.Rounded.Tune, "GitHub setup", "Repository URL, token, name and email in one place", onClick = { sheet = "setup" })
                 SettingsRow(Icons.Rounded.Key, "GitHub token", if (hasToken) "Saved (encrypted)" else "Needed to push and clone private repos", onClick = { sheet = "token" },
                     trailing = if (hasToken) ({ TextButton({ vm.c.secrets.setGitToken(null); hasToken = false; sheet = null }) { Text("Remove", color = MaterialTheme.colorScheme.error) } }) else null)
                 SettingsRow(Icons.Rounded.Person, "Commit identity", "Name and email on your commits", onClick = { sheet = "identity" })
