@@ -147,7 +147,6 @@ fun CodeEditor(of: OpenFile, vm: IdeViewModel, settings: AppSettings, focus: Foc
                     textStyle = style,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     visualTransformation = if (tooLarge || !of.language.highlighted) VisualTransformation.None else transformation,
-                    softWrap = settings.wordWrap,
                     onTextLayout = { layout = it },
                     modifier = Modifier.widthIn(min = (viewportWidthDp - gutterWidth).coerceAtLeast(0.dp)).heightIn(min = viewportDp)
                         .padding(start = 4.dp, end = 12.dp)
