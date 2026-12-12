@@ -61,7 +61,6 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 1. Run `scripts/setup-signing.sh` once in Termux. It creates your key and stores it as repository secrets.
    **Back up `bloomcode.jks` and its password; without them you can never update the app.**
 2. Push a tag such as `v1.0.0`. The workflow builds `BloomCode-1.0.0.apk` and publishes it to Releases.
-3. Optional: set the repository variable `DISCORD_APPLICATION_ID` and the secret `DISCORD_WEBHOOK_URL`.
 
 ## Security
 

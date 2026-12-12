@@ -1,7 +1,6 @@
 package com.bloomcode.ide.terminal
 
 import android.app.Application
-import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -434,8 +433,9 @@ class TerminalController(
         listOf(bin.absolutePath, "/system/bin", "/system/xbin", "/vendor/bin").map { File(it, name) }.firstOrNull { it.isFile && it.canExecute() }
 
     private fun pidOf(p: Process): Int = try {
-        if (Build.VERSION.SDK_INT >= 33) p.pid().toInt()
-        else { val f = p.javaClass.getDeclaredField("pid"); f.isAccessible = true; f.getInt(p) }
+        val field = p.javaClass.getDeclaredField("pid")
+        field.isAccessible = true
+        field.getInt(p)
     } catch (_: Throwable) { -1 }
 
     private fun descendants(root: Int): List<Int> {
