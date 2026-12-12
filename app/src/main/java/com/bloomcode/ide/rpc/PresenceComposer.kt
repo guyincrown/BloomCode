@@ -19,6 +19,36 @@ object RpcAssets {
     const val LARGE = "bloomcode_logo"
     fun smallKey(lang: Language): String? = lang.rpcKey?.let { "lang_$it" }
     val allSmallKeys: List<Pair<String, Language>> = Language.entries.mapNotNull { l -> smallKey(l)?.let { it to l } }
+
+    private const val GITHUB_RAW = "https://raw.githubusercontent.com/guyincrown/BloomCodeassets/main/"
+
+    /** Asset key -> file name in github.com/guyincrown/BloomCodeassets (see docs/DISCORD_RPC.md). */
+    private val githubFiles = mapOf(
+        "bloomcode_logo" to "IMG_20261211_193218.jpg",
+        "lang_html" to "5968267.png",
+        "lang_typescript" to "images (16).png",
+        "lang_javascript" to "images (18).png",
+        "lang_python" to "images (19).png",
+        "lang_java" to "images (20).png",
+        "lang_cpp" to "images (21).png",
+        "lang_c" to "images (40).jpeg",
+        "lang_kotlin" to "images (41).jpeg",
+    )
+
+    /**
+     * Discord accepts an uploaded asset key or a public https image URL. Default: load the images from the GitHub assets
+     * repo. RPC_ASSET_BASE_URL=keys uses Developer Portal asset keys instead; any other value is a folder holding
+     * <key>.png files.
+     */
+    fun resolve(key: String): String {
+        if (key.isEmpty() || key.startsWith("http")) return key
+        val base = com.bloomcode.ide.BuildConfig.RPC_ASSET_BASE_URL.trim().trimEnd('/')
+        return when {
+            base == "keys" -> key
+            base.isNotEmpty() -> "$base/$key.png"
+            else -> githubFiles[key]?.let { GITHUB_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: key
+        }
+    }
 }
 
 /**

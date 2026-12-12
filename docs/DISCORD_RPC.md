@@ -40,3 +40,10 @@ background (unless a job or bot is running), and retried with backoff. Failures 
 Settings → Rich Presence: enable/disable, private mode (generic text), hide project, file names, language, elapsed time, and
 per-category sharing (editing, terminal, bot, Git, builds). Command text, env values, tokens and sensitive files (`.env*`,
 `*.pem`, `*.key`…) are never shown. Changing a setting re-composes the current activity immediately.
+
+## Images not showing?
+1. Keys must match exactly (lowercase) and be uploaded under the **same application** whose ID the app was built with.
+2. Wait a few minutes after uploading; then toggle Rich Presence off/on in Settings.
+3. By default images load from `raw.githubusercontent.com/guyincrown/BloomCodeassets/main/` (repo must be public, branch `main`).
+   Build with `RPC_ASSET_BASE_URL=keys` to use Portal asset keys instead. Another option: host square PNGs named `<key>.png` (e.g. `bloomcode_logo.png`, `lang_kotlin.png`) at a
+   public https folder and build with `RPC_ASSET_BASE_URL=https://your.host/folder` (env var or `gradle.properties`).

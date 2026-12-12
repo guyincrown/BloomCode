@@ -47,8 +47,8 @@ object RpcManager {
         override val discordMissing: Boolean get() = safeInt { DiscordNative.discordInstalled() } == 0
         override fun update(activity: RpcActivity): Boolean = safe {
             DiscordNative.update(
-                activity.details, activity.state.orEmpty(), activity.largeKey, activity.largeText,
-                activity.smallKey.orEmpty(), activity.smallText.orEmpty(), activity.startMillis ?: 0L,
+                activity.details, activity.state.orEmpty(), RpcAssets.resolve(activity.largeKey), activity.largeText,
+                RpcAssets.resolve(activity.smallKey.orEmpty()), activity.smallText.orEmpty(), activity.startMillis ?: 0L,
             )
         }
         override fun clear() { if (initialized) safe { DiscordNative.clear() } }

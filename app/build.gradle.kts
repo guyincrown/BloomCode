@@ -11,6 +11,10 @@ val nodeBundled = file("src/main/jniLibs/arm64-v8a/libnode.so").exists()
 val discordAppId: String = (System.getenv("DISCORD_APPLICATION_ID")
     ?: (project.findProperty("DISCORD_APPLICATION_ID") as String?) ?: "1581243410042454161").trim().ifEmpty { "1581243410042454161" }
 
+// Optional: public https folder holding <asset_key>.png files (e.g. bloomcode_logo.png, lang_kotlin.png). Empty = use
+// asset keys uploaded in the Discord Developer Portal.
+val rpcAssetBaseUrl: String = (System.getenv("RPC_ASSET_BASE_URL") ?: (project.findProperty("RPC_ASSET_BASE_URL") as String?) ?: "").trim()
+
 // The Discord Social SDK AAR ships headers and native libraries under prefab/ and jni/. Extract them once so the
 // CMake bridge can link against them directly instead of relying on Prefab resolution of a local file AAR.
 val discordSdkDir = layout.buildDirectory.dir("discord-sdk")
@@ -34,6 +38,7 @@ android {
         versionName = "0.1.0"
         buildConfigField("boolean", "NODE_BUNDLED", "$nodeBundled")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
+        buildConfigField("String", "RPC_ASSET_BASE_URL", "\"${rpcAssetBaseUrl}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake {

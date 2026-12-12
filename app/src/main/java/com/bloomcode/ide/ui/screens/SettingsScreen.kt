@@ -20,13 +20,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bloomcode.ide.BuildConfig
 import com.bloomcode.ide.data.AppSettings
 import com.bloomcode.ide.data.Keys
 import com.bloomcode.ide.editor.Language
 import com.bloomcode.ide.rpc.RpcActivity
 import com.bloomcode.ide.rpc.RpcManager
 import com.bloomcode.ide.rpc.RpcStatus
-import com.bloomcode.ide.runtime.NodeNative
 import com.bloomcode.ide.ui.IdeViewModel
 import com.bloomcode.ide.ui.components.*
 import com.bloomcode.ide.ui.theme.Accents
@@ -118,7 +118,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             }
             SectionLabel("Runtime")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow(Icons.Rounded.Memory, "Node.js", if (NodeNative.isBundled()) "Bundled runtime available" else "Not bundled in this build. Node commands will report this.")
+                SettingsRow(Icons.Rounded.Memory, "Node.js", if (BuildConfig.NODE_BUNDLED) "Bundled runtime available" else "Not bundled in this build. Node commands will report this.")
                 SwitchRow(Icons.Rounded.Notifications, "Foreground service", "Notification that keeps jobs alive in the background", s.foregroundService, { vm.set(Keys.foregroundService, it) })
                 SwitchRow(Icons.Rounded.Lock, "Keep CPU awake while running", "Uses a wake lock. Drains battery.", s.wakeLock, { vm.set(Keys.wakeLock, it) }, enabled = s.foregroundService)
                 SwitchRow(Icons.Rounded.Warning, "Allow npm install scripts", "Off by default: install scripts often need native tools that Android lacks", s.npmRunScripts, { vm.set(Keys.npmRunScripts, it) })
