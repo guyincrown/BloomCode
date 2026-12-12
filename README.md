@@ -1,6 +1,6 @@
 # BloomCode
 
-A modern Android mobile IDE designed for coding on the go. Featuring a powerful code editor, integrated terminal, multi-language support, Node.js and Discord.js development, GitHub integration, and Discord Rich Presence — all wrapped in a smooth, polished interface. Built with Kotlin and Jetpack Compose by IsDivReal.
+A modern Android mobile IDE designed for coding on the go. Featuring a powerful code editor, integrated terminal, multi-language support, Node.js and Discord.js development, GitHub integration, and Discord Rich Presence — all wrapped in a smooth, polished interface. Built with Kotlin and Jetpack Compose.
 
 Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
 
