@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BloomCode: a code editor and IDE for Android</title>
+<meta name="description" content="BloomCode is a modern Android IDE for coding on the go. Code editor, Node.js and Discord.js through Termux, Git and GitHub, and Discord Rich Presence.">
+<meta property="og:title" content="BloomCode">
+<meta property="og:description" content="A modern Android IDE for coding on the go.">
+<meta property="og:image" content="logo.png">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap">
+<style>
+:root{--bg:#000;--ink:#f5f5f7;--muted:#9a9aa0;--line:#232326;--panel:#101012;--btn:#f5f5f7;--btn-ink:#000;--link:#6aa6ff}
+@media (prefers-color-scheme:light){:root{--bg:#fff;--ink:#111113;--muted:#5f5f66;--line:#e2e2e5;--panel:#f4f4f6;--btn:#111113;--btn-ink:#fff;--link:#1a5fd0}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--link)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);text-decoration:none}
+.brand img{width:32px;height:32px;border-radius:8px}
+nav .links{display:flex;gap:22px;flex-wrap:wrap}
+nav .links a{color:var(--muted);text-decoration:none;font-size:15px}
+nav .links a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:48px;padding:56px 0 88px}
+h1{font-size:clamp(40px,6.4vw,76px);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:0 0 22px}
+.lead{font-size:20px;color:var(--muted);max-width:34em;margin:0 0 32px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 26px;border-radius:999px;font-weight:600;text-decoration:none;font-size:16px;border:1.5px solid var(--ink);color:var(--ink)}
+.btn.primary{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.btn:hover{opacity:.88}
+.note{margin:16px 0 0;font-size:14px;color:var(--muted)}
+.mark{justify-self:center;width:min(100%,420px);aspect-ratio:1;border-radius:22%;overflow:hidden;background:#000}
+.mark img{width:100%;height:100%;display:block;animation:spin 90s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mark img{animation:none}}
+section{padding:72px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.025em;line-height:1.15;margin:0 0 12px;font-weight:600}
+.sub{color:var(--muted);margin:0 0 40px;max-width:36em}
+.feat{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
+.feat div{padding:22px 0;border-top:1px solid var(--line)}
+.feat h3{margin:0 0 6px;font-size:18px;font-weight:600}
+.feat p{margin:0;color:var(--muted);font-size:16px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:16px}
+th,td{text-align:left;padding:14px 16px 14px 0;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:14px}
+td:first-child{font-weight:600}
+td:last-child,th:last-child{padding-right:0}
+ol{margin:0;padding:0;list-style:none;counter-reset:s;max-width:44em}
+ol li{counter-increment:s;position:relative;padding:0 0 22px 52px}
+ol li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:600;font-size:15px}
+ol b{display:block}
+ol span{color:var(--muted)}
+.dev{display:flex;align-items:center;gap:18px;margin-top:36px}
+.dev img{width:72px;height:72px;border-radius:50%;object-fit:cover}
+.dev p{margin:0}
+.dev small{color:var(--muted);font-size:15px}
+footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--muted);font-size:15px}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
+footer div{display:flex;gap:20px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+@media (max-width:760px){
+ .hero{grid-template-columns:1fr;gap:32px;padding:24px 0 64px}
+ .mark{order:-1;width:200px;justify-self:start}
+ .feat{grid-template-columns:1fr}
+ nav .links a:nth-child(-n+2){display:none}
+ section{padding:56px 0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <nav>
+  <a class="brand" href="#top"><img src="logo.png" alt="">BloomCode</a>
+  <div class="links">
+   <a href="#features">Features</a><a href="#install">Install</a>
+   <a href="https://discord.gg/a5MYaZCCdk">Discord</a><a href="https://github.com/guyincrown/BloomCode">GitHub</a>
+  </div>
+ </nav>
+
+ <header class="hero" id="top">
+  <div>
+   <h1>A real code editor, in your pocket.</h1>
+   <p class="lead">BloomCode is an Android IDE for writing, running and shipping code from your phone. Node.js and Discord.js bots run through Termux, and Git and GitHub are built in.</p>
+   <div class="cta">
+    <a class="btn primary" id="dl" href="https://github.com/guyincrown/BloomCode/releases/latest">Download APK</a>
+    <a class="btn" href="https://discord.gg/a5MYaZCCdk">Join the Discord</a>
+   </div>
+   <p class="note">Free for Android 8.0 and newer. <span id="ver"></span></p>
+  </div>
+  <div class="mark"><img src="logo.png" alt="BloomCode logo: a flower of colourful petals around a code symbol" width="420" height="420"></div>
+ </header>
+
+ <section id="features">
+  <h2>Everything you need to code on the go</h2>
+  <p class="sub">An editor that behaves like a desktop one, with the tools around it kept in one app.</p>
+  <div class="feat">
+   <div><h3>Editor</h3><p>Syntax highlighting, autocomplete, find and replace with regex, undo and redo, auto-indent, bracket matching and a symbol bar for the keyboard.</p></div>
+   <div><h3>New file picker</h3><p>Choose from 30+ file types with language icons, search the list, and start from ready-made code. Discord bot, package.json and .env are included.</p></div>
+   <div><h3>Projects</h3><p>Create, rename and move files and folders. Import and export whole projects as ZIP files.</p></div>
+   <div><h3>Run with Termux</h3><p>Send JavaScript to Node.js in Termux, install packages with npm and run Discord.js bots.</p></div>
+   <div><h3>Git and GitHub</h3><p>Clone, stage, commit, push, pull, switch branches and read history. Your GitHub token is stored encrypted on the device.</p></div>
+   <div><h3>Discord Rich Presence</h3><p>Show what you are working on in Discord. Command text, secrets and sensitive file names are never shared.</p></div>
+   <div><h3>Made to look good</h3><p>Dark and light themes, seven accent colours and smooth animations you can turn off.</p></div>
+   <div><h3>Stays up to date</h3><p>BloomCode tells you when a new version is out and shows what changed.</p></div>
+  </div>
+ </section>
+
+ <section id="languages">
+  <h2>What each language can do</h2>
+  <p class="sub">BloomCode only runs what it can run. Everything else is a comfortable place to edit.</p>
+  <div class="tw">
+  <table>
+   <tr><th>Language</th><th>In the editor</th><th>Running it</th></tr>
+   <tr><td>JavaScript</td><td>Highlighting and autocomplete</td><td>Runs with Node.js in Termux</td></tr>
+   <tr><td>HTML</td><td>Highlighting and autocomplete</td><td>Preview inside the app</td></tr>
+   <tr><td>CSS, TypeScript, Python, Java, Kotlin, C, C++</td><td>Highlighting and autocomplete</td><td>Edit only, no runtime included</td></tr>
+   <tr><td>JSON, Markdown</td><td>Highlighting</td><td>Edit only</td></tr>
+   <tr><td>Go, Rust, PHP, YAML and other types</td><td>Plain text editing</td><td>Edit only</td></tr>
+  </table>
+  </div>
+ </section>
+
+ <section id="install">
+  <h2>Install BloomCode</h2>
+  <p class="sub">BloomCode is not on Google Play yet, so you install the APK yourself. It takes about a minute.</p>
+  <ol>
+   <li><b>Download the APK</b><span>Use the button above, or open the <a href="https://github.com/guyincrown/BloomCode/releases/latest">Releases page</a> and download the latest .apk file.</span></li>
+   <li><b>Allow the install</b><span>When Android asks, allow your browser or file manager to install unknown apps.</span></li>
+   <li><b>If Play Protect warns you</b><span>Tap More details, then Install anyway. Play Protect shows this notice for apps from developers it has not seen before. The APK is signed with the project’s own key, so later updates install over the top and keep your projects.</span></li>
+   <li><b>Add Termux to run code</b><span>Editing, Git and file tools work on their own. To run Node.js, install Termux and follow <a href="https://github.com/guyincrown/BloomCode/blob/main/docs/RUNTIME.md">the runtime guide</a>.</span></li>
+  </ol>
+ </section>
+
+ <section id="community">
+  <h2>Questions, bugs or ideas?</h2>
+  <p class="sub">Join the Discord community for help and updates, or open an issue on GitHub.</p>
+  <div class="cta">
+   <a class="btn primary" href="https://discord.gg/a5MYaZCCdk">Join the Discord</a>
+   <a class="btn" href="https://github.com/guyincrown/BloomCode/issues">Report an issue</a>
+  </div>
+  <div class="dev">
+   <img src="developer.jpg" alt="guyincrown" width="72" height="72">
+   <p><b>Built by guyincrown</b><br><small>Developer of BloomCode. Written in Kotlin with Jetpack Compose.</small></p>
+  </div>
+ </section>
+</div>
+
+<footer>
+ <div class="wrap">
+  <span>&copy; 2026 guyincrown</span>
+  <div>
+   <a href="https://github.com/guyincrown/BloomCode/releases">Releases</a>
+   <a href="https://github.com/guyincrown/BloomCode">Source code</a>
+   <a href="https://github.com/guyincrown/BloomCode/blob/main/THIRD_PARTY_LICENSES.md">Third-party licences</a>
+  </div>
+ </div>
+</footer>
+
+<script>
+fetch("https://api.github.com/repos/guyincrown/BloomCode/releases/latest")
+ .then(function(r){return r.ok?r.json():null})
+ .then(function(d){
+  if(!d)return;
+  var apk=(d.assets||[]).filter(function(a){return /\.apk$/i.test(a.name)})[0];
+  if(apk)document.getElementById("dl").href=apk.browser_download_url;
+  document.getElementById("ver").textContent="Latest version: "+d.tag_name+".";
+ }).catch(function(){});
+</script>
+</body>
+</html>
