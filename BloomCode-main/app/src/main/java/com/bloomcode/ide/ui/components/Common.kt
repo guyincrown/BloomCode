@@ -1,0 +1,309 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.bloomcode.ide.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.bloomcode.ide.R
+import com.bloomcode.ide.ui.theme.Bloom
+import com.bloomcode.ide.ui.theme.BloomShape
+import com.bloomcode.ide.ui.theme.LocalSettings
+import kotlinx.coroutines.delay
+
+@Composable
+fun rememberHaptic(): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    val enabled = LocalSettings.current.haptics
+    return remember(haptic, enabled) { { if (enabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
+}
+
+@Composable
+fun BloomLogo(size: Dp, modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.bloom_logo), "BloomCode", modifier.size(size).clip(RoundedCornerShape(size * 0.28f)))
+}
+
+@Composable
+fun BloomIconButton(
+    icon: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, filled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 40.dp,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier.size(size).pressBounce(interaction, 0.86f).clip(CircleShape)
+            .background(if (filled) Bloom.colors.field else Color.Transparent)
+            .clickable(interaction, ripple(bounded = true), enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription, Modifier.size(size * 0.5f), tint = if (enabled) tint else tint.copy(alpha = 0.38f)) }
+}
+
+/** Large editorial title with round actions; back is a round button (Folio TopBar). */
+@Composable
+fun BloomTopBar(
+    title: String, modifier: Modifier = Modifier, subtitle: String? = null, onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().statusBarsPadding()
+            .padding(start = if (onBack == null) 20.dp else 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 60.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) { BloomIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
+        else { BloomLogo(30.dp); Spacer(Modifier.width(12.dp)) }
+        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.Center) {
+            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) {
+                AnimatedContent(subtitle, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "subtitle") { s ->
+                    Text(s, style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
+    }
+}
+
+@Composable
+fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 36.dp).revealOnAppear(title),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(80.dp).clip(CircleShape).background(Bloom.colors.field), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(34.dp), tint = Bloom.colors.muted)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted, textAlign = TextAlign.Center)
+        if (actionLabel != null && onAction != null) { Spacer(Modifier.height(24.dp)); BloomButton(actionLabel, onAction) }
+    }
+}
+
+/** Spinner that only appears if loading takes longer than a moment, so fast loads never flash. */
+@Composable
+fun LoadingState(modifier: Modifier = Modifier) {
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(220); show = true }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AnimatedVisibility(show, enter = fadeIn(tween(240))) {
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, secondary: Boolean = false, destructive: Boolean = false) {
+    val interaction = remember { MutableInteractionSource() }
+    val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.onSurface }
+    val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.surface }
+    Button(
+        onClick = onClick, enabled = enabled, interactionSource = interaction,
+        modifier = modifier.heightIn(min = 48.dp).pressBounce(interaction, 0.94f), shape = BloomShape.pill,
+        colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg, disabledContainerColor = Bloom.colors.field, disabledContentColor = Bloom.colors.placeholder),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+    ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+@Composable
+fun BloomChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: ImageVector? = null) {
+    val interaction = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else Bloom.colors.field, tween(200), label = "chipBg")
+    val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
+    Row(
+        modifier.pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(bg)
+            .clickable(interaction, ripple(), role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) { Icon(leading, null, Modifier.size(16.dp), tint = fg); Spacer(Modifier.width(6.dp)) }
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+    }
+}
+
+@Composable
+fun BloomTextField(
+    value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", label: String? = null,
+    singleLine: Boolean = true, secret: Boolean = false, keyboardType: KeyboardType = KeyboardType.Text, imeAction: ImeAction = ImeAction.Done,
+    onImeAction: () -> Unit = {}, leading: ImageVector? = null, error: Boolean = false, minLines: Int = 1, focusRequester: FocusRequester? = null,
+    monospace: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val container by animateColorAsState(if (focused) Bloom.colors.fieldFocused else Bloom.colors.field, tween(200), label = "field")
+    TextField(
+        value = value, onValueChange = onValueChange, singleLine = singleLine, minLines = minLines,
+        label = label?.let { { Text(it) } },
+        placeholder = { Text(placeholder, color = Bloom.colors.placeholder) },
+        leadingIcon = leading?.let { { Icon(it, null, tint = Bloom.colors.muted) } },
+        isError = error,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        textStyle = if (monospace) MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else MaterialTheme.typography.bodyLarge,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).onFocusChanged { focused = it.isFocused }.let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
+        shape = if (singleLine) BloomShape.pill else BloomShape.card,
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent, focusedContainerColor = container, unfocusedContainerColor = container, errorContainerColor = container,
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = imeAction, keyboardType = if (secret) KeyboardType.Password else keyboardType, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onSearch = { onImeAction() }, onGo = { onImeAction() }, onNext = { onImeAction() }),
+    )
+}
+
+@Composable
+fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false, extra: (@Composable () -> Unit)? = null) {
+    AlertDialog(
+        onDismissRequest = onDismiss, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = { Column { Text(text, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted); extra?.invoke() } },
+        confirmButton = { TextButton(onClick = onConfirm, shape = BloomShape.pill) { Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) } },
+        dismissButton = { TextButton(onClick = onDismiss, shape = BloomShape.pill) { Text("Cancel", color = Bloom.colors.muted) } },
+    )
+}
+
+/** Three-way dialog for unsaved changes. */
+@Composable
+fun UnsavedDialog(name: String, onSave: () -> Unit, onDiscard: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text("Unsaved changes", style = MaterialTheme.typography.titleLarge) },
+        text = { Text("\"$name\" has changes that are not saved.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted) },
+        confirmButton = { TextButton(onClick = onSave, shape = BloomShape.pill) { Text("Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onCancel, shape = BloomShape.pill) { Text("Cancel", color = Bloom.colors.muted) }
+                TextButton(onClick = onDiscard, shape = BloomShape.pill) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+            }
+        },
+    )
+}
+
+/** Text prompt. [validate] returns an error message to keep the dialog open, or null to accept. */
+@Composable
+fun InputDialog(
+    title: String, initial: String, confirmLabel: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit,
+    placeholder: String = "Name", message: String? = null, secret: Boolean = false, validate: (String) -> String? = { null },
+) {
+    var text by remember { mutableStateOf(initial) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() { val e = validate(text.trim()); if (e == null) onConfirm(text.trim()) else error = e }
+    AlertDialog(
+        onDismissRequest = onDismiss, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                if (message != null) { Text(message, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted); Spacer(Modifier.height(12.dp)) }
+                BloomTextField(text, { text = it; error = null }, placeholder = placeholder, secret = secret, error = error != null, onImeAction = ::submit, focusRequester = focus)
+                AnimatedVisibility(error != null) { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = ::submit, shape = BloomShape.pill) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss, shape = BloomShape.pill) { Text("Cancel", color = Bloom.colors.muted) } },
+    )
+}
+
+@Composable
+fun BloomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, shape = BloomShape.sheet, containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(BloomShape.pill).background(Bloom.colors.placeholder.copy(alpha = 0.5f))) },
+        content = content,
+    )
+}
+
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+}
+
+@Composable
+fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(vertical = 6.dp), content = content)
+}
+
+@Composable
+fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(22.dp))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+        }
+        if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
+    }
+}
+
+@Composable
+fun BloomSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Switch(
+        checked = checked, onCheckedChange = onChange, enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.surface, checkedTrackColor = MaterialTheme.colorScheme.onSurface,
+            uncheckedThumbColor = Bloom.colors.muted, uncheckedTrackColor = Bloom.colors.tileHigh, uncheckedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
+@Composable
+fun SwitchRow(icon: ImageVector, title: String, subtitle: String? = null, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    SettingsRow(icon, title, subtitle, onClick = if (enabled) ({ onChange(!checked) }) else null, trailing = { BloomSwitch(checked, onChange, enabled) })
+}
+
+@Composable
+fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Bloom.colors.muted) {
+    Text(text, modifier.clip(RoundedCornerShape(8.dp)).background(Bloom.colors.tileHigh).padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = color)
+}
+
+fun Modifier.a11y(description: String): Modifier = semantics { contentDescription = description }

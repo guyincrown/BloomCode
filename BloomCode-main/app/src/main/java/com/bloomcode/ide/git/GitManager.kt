@@ -1,0 +1,230 @@
+package com.bloomcode.ide.git
+
+import com.bloomcode.ide.data.IdeException
+import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.api.MergeResult
+import org.eclipse.jgit.lib.ProgressMonitor
+import org.eclipse.jgit.transport.CredentialsProvider
+import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
+import org.eclipse.jgit.treewalk.CanonicalTreeParser
+import org.eclipse.jgit.treewalk.FileTreeIterator
+import org.eclipse.jgit.diff.DiffFormatter
+import org.eclipse.jgit.lib.Constants
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+enum class ChangeKind { Added, Modified, Removed, Untracked, Conflict, Missing }
+class FileChange(val path: String, val kind: ChangeKind, val staged: Boolean)
+class BranchInfo(val name: String, val current: Boolean, val remote: Boolean)
+class CommitInfo(val id: String, val message: String, val author: String, val time: Long)
+class GitStatus(val branch: String?, val changes: List<FileChange>, val ahead: Int, val behind: Int, val hasRemote: Boolean, val remoteUrl: String?, val detached: Boolean)
+
+/** Practical Git on top of JGit (pure Java; no git binary exists on Android). All calls block: run them off the main thread. */
+class GitManager(private val token: () -> String?, private val identity: () -> Pair<String, String>) {
+
+    private fun open(dir: File): Git {
+        if (!File(dir, ".git").exists()) throw IdeException("This project is not a Git repository yet")
+        return Git.open(dir)
+    }
+
+    private fun creds(): CredentialsProvider? = token()?.let { UsernamePasswordCredentialsProvider("x-access-token", it) }
+
+    private fun <T> guard(block: () -> T): T = try { block() } catch (e: IdeException) { throw e } catch (e: Exception) { throw IdeException(friendly(e)) }
+
+    private fun friendly(e: Exception): String {
+        val m = e.message.orEmpty()
+        return when {
+            "not authorized" in m || "Authentication is required" in m || "401" in m || "403" in m ->
+                "Authentication failed. Add a GitHub personal access token in Git > Account."
+            "UnknownHost" in e.toString() || "Unable to resolve" in m || "connect" in m.lowercase() && "timed out" in m.lowercase() -> "Network error: could not reach the remote."
+            "rejected" in m || "REJECTED" in m -> "Push rejected: pull the latest changes first."
+            else -> m.ifBlank { e.javaClass.simpleName }
+        }
+    }
+
+    fun isRepo(dir: File) = File(dir, ".git").exists()
+
+    fun init(dir: File) = guard { Git.init().setDirectory(dir).setInitialBranch("main").call().close() }
+
+    fun clone(url: String, dir: File, onProgress: (String, Int) -> Unit) = guard {
+        val pm = object : ProgressMonitor {
+            var total = 0; var done = 0; var title = ""
+            override fun start(totalTasks: Int) {}
+            override fun beginTask(t: String?, w: Int) { title = t.orEmpty(); total = w; done = 0; onProgress(title, 0) }
+            override fun update(c: Int) { done += c; if (total > 0) onProgress(title, (done * 100L / total).toInt().coerceIn(0, 100)) }
+            override fun endTask() {}
+            override fun isCancelled() = false
+        }
+        Git.cloneRepository().setURI(url).setDirectory(dir).setCredentialsProvider(creds()).setProgressMonitor(pm).call().close()
+    }
+
+    fun status(dir: File): GitStatus = guard {
+        open(dir).use { git ->
+            val repo = git.repository
+            val st = git.status().call()
+            val ch = ArrayList<FileChange>()
+            st.added.forEach { ch += FileChange(it, ChangeKind.Added, true) }
+            st.changed.forEach { ch += FileChange(it, ChangeKind.Modified, true) }
+            st.removed.forEach { ch += FileChange(it, ChangeKind.Removed, true) }
+            st.modified.forEach { ch += FileChange(it, ChangeKind.Modified, false) }
+            st.missing.forEach { ch += FileChange(it, ChangeKind.Missing, false) }
+            st.untracked.forEach { ch += FileChange(it, ChangeKind.Untracked, false) }
+            st.conflicting.forEach { ch += FileChange(it, ChangeKind.Conflict, false) }
+            val branch = repo.branch
+            val head = repo.resolve(Constants.HEAD)
+            val detached = head != null && repo.fullBranch?.startsWith("refs/heads/") != true
+            var ahead = 0; var behind = 0
+            try { org.eclipse.jgit.lib.BranchTrackingStatus.of(repo, repo.branch)?.let { ahead = it.aheadCount; behind = it.behindCount } } catch (_: Exception) {}
+            val url = repo.config.getString("remote", "origin", "url")
+            GitStatus(if (head == null && !detached) "$branch (no commits yet)" else branch, ch.sortedBy { it.path }, ahead, behind, url != null, url, detached)
+        }
+    }
+
+    fun stage(dir: File, paths: List<String>) = guard {
+        open(dir).use { git ->
+            for (p in paths) {
+                if (File(dir, p).exists()) git.add().addFilepattern(p).call()
+                else git.rm().addFilepattern(p).call()
+            }
+        }
+    }
+
+    fun stageAll(dir: File) = guard { open(dir).use { git -> git.add().addFilepattern(".").call(); git.add().setUpdate(true).addFilepattern(".").call() } }
+
+    fun unstage(dir: File, paths: List<String>) = guard {
+        open(dir).use { git ->
+            val hasHead = git.repository.resolve(Constants.HEAD) != null
+            if (hasHead) git.reset().setRef(Constants.HEAD).apply { paths.forEach { addPath(it) } }.call()
+            else git.rm().setCached(true).apply { paths.forEach { addFilepattern(it) } }.call()
+        }
+    }
+
+    /** Discards working-tree changes of tracked files; deletes untracked ones. */
+    fun discard(dir: File, change: FileChange) = guard {
+        open(dir).use { git ->
+            if (change.kind == ChangeKind.Untracked) File(dir, change.path).deleteRecursively()
+            else git.checkout().addPath(change.path).call()
+        }
+    }
+
+    fun commit(dir: File, message: String): String = guard {
+        if (message.isBlank()) throw IdeException("Enter a commit message")
+        val (name, email) = identity()
+        if (name.isBlank() || email.isBlank()) throw IdeException("Set your name and email in Settings > Git identity")
+        open(dir).use { git ->
+            val st = git.status().call()
+            if (st.added.isEmpty() && st.changed.isEmpty() && st.removed.isEmpty()) throw IdeException("Nothing is staged")
+            git.commit().setMessage(message.trim()).setAuthor(name, email).setCommitter(name, email).call().name.take(7)
+        }
+    }
+
+    fun diff(dir: File, change: FileChange): String = guard {
+        open(dir).use { git ->
+            val repo = git.repository
+            if (change.kind == ChangeKind.Untracked) {
+                val f = File(dir, change.path)
+                if (f.isFile && f.length() < 200_000) "new file: ${change.path}\n" + f.readLines().joinToString("\n") { "+$it" } else "new file: ${change.path}"
+            } else {
+                val out = ByteArrayOutputStream()
+                DiffFormatter(out).use { df ->
+                    df.setRepository(repo)
+                    df.setPathFilter(org.eclipse.jgit.treewalk.filter.PathFilter.create(change.path))
+                    val headTree = repo.resolve("HEAD^{tree}")
+                    val oldTree = CanonicalTreeParser()
+                    if (headTree != null) repo.newObjectReader().use { oldTree.reset(it, headTree) }
+                    if (change.staged) {
+                        val newTree = org.eclipse.jgit.dircache.DirCacheIterator(repo.readDirCache())
+                        df.format(if (headTree != null) oldTree else org.eclipse.jgit.treewalk.EmptyTreeIterator(), newTree)
+                    } else {
+                        val index = org.eclipse.jgit.dircache.DirCacheIterator(repo.readDirCache())
+                        df.format(index, FileTreeIterator(repo))
+                    }
+                }
+                out.toString("UTF-8").ifBlank { "No textual changes" }
+            }
+        }
+    }
+
+    fun branches(dir: File): List<BranchInfo> = guard {
+        open(dir).use { git ->
+            val cur = git.repository.branch
+            val local = git.branchList().call().map { BranchInfo(it.name.removePrefix("refs/heads/"), it.name.removePrefix("refs/heads/") == cur, false) }
+            val remote = git.branchList().setListMode(org.eclipse.jgit.api.ListBranchCommand.ListMode.REMOTE).call()
+                .map { it.name.removePrefix("refs/remotes/") }.filter { !it.endsWith("/HEAD") }.map { BranchInfo(it, false, true) }
+            local + remote
+        }
+    }
+
+    fun createBranch(dir: File, name: String, checkout: Boolean) = guard {
+        val n = name.trim()
+        if (n.isEmpty() || n.any { it.isWhitespace() || it in "~^:?*[\\" } || n.startsWith("-") || ".." in n) throw IdeException("Invalid branch name")
+        open(dir).use { git ->
+            if (git.repository.resolve(Constants.HEAD) == null) throw IdeException("Make a first commit before creating branches")
+            git.branchCreate().setName(n).call()
+            if (checkout) git.checkout().setName(n).call()
+        }
+    }
+
+    fun checkout(dir: File, name: String) = guard {
+        open(dir).use { git ->
+            if (name.contains('/') && git.branchList().call().none { it.name == "refs/heads/$name" }) {
+                val local = name.substringAfter('/')
+                git.checkout().setCreateBranch(true).setName(local).setStartPoint(name).call()
+            } else git.checkout().setName(name).call()
+        }
+    }
+
+    fun deleteBranch(dir: File, name: String) = guard { open(dir).use { it.branchDelete().setBranchNames(name).setForce(false).call() } }
+
+    fun log(dir: File, limit: Int = 50): List<CommitInfo> = guard {
+        open(dir).use { git ->
+            if (git.repository.resolve(Constants.HEAD) == null) emptyList()
+            else git.log().setMaxCount(limit).call().map { CommitInfo(it.name.take(7), it.shortMessage, it.authorIdent.name, it.commitTime * 1000L) }
+        }
+    }
+
+    fun setRemote(dir: File, url: String) = guard {
+        open(dir).use { git ->
+            val cfg = git.repository.config
+            cfg.setString("remote", "origin", "url", url.trim())
+            cfg.setString("remote", "origin", "fetch", "+refs/heads/*:refs/remotes/origin/*")
+            cfg.save()
+        }
+    }
+
+    fun fetch(dir: File): String = guard {
+        open(dir).use { git ->
+            val r = git.fetch().setCredentialsProvider(creds()).setRemoveDeletedRefs(true).call()
+            if (r.trackingRefUpdates.isEmpty()) "Already up to date" else "Fetched ${r.trackingRefUpdates.size} update(s)"
+        }
+    }
+
+    fun pull(dir: File): String = guard {
+        open(dir).use { git ->
+            if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured")
+            val r = git.pull().setCredentialsProvider(creds()).call()
+            if (!r.isSuccessful) {
+                val merge = r.mergeResult
+                if (merge?.mergeStatus == MergeResult.MergeStatus.CONFLICTING) throw IdeException("Merge conflicts in: ${merge.conflicts?.keys?.joinToString() ?: "files"}. Resolve them in the editor, stage, and commit.")
+                throw IdeException("Pull failed: ${r.toString().take(200)}")
+            }
+            if (r.mergeResult?.mergeStatus == MergeResult.MergeStatus.ALREADY_UP_TO_DATE) "Already up to date" else "Pulled changes"
+        }
+    }
+
+    fun push(dir: File): String = guard {
+        open(dir).use { git ->
+            if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured. Add one first.")
+            if (token() == null) throw IdeException("Add a GitHub personal access token in Git > Account to push.")
+            val branch = git.repository.branch
+            val results = git.push().setRemote("origin").add(branch).setCredentialsProvider(creds()).call()
+            val bad = results.flatMap { it.remoteUpdates }.firstOrNull { it.status.name !in setOf("OK", "UP_TO_DATE") }
+            if (bad != null) throw IdeException(when (bad.status.name) {
+                "REJECTED_NONFASTFORWARD", "REJECTED_REMOTE_CHANGED" -> "Push rejected: pull the latest changes first."
+                "REJECTED_OTHER_REASON" -> "Push rejected: ${bad.message ?: "the remote refused it"}"
+                else -> "Push failed: ${bad.status}"
+            })
+            "Pushed $branch to origin"
+        }
+    }
+}

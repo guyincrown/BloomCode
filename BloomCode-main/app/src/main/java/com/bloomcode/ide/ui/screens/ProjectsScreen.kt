@@ -1,0 +1,144 @@
+package com.bloomcode.ide.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.bloomcode.ide.data.Project
+import com.bloomcode.ide.data.Templates
+import com.bloomcode.ide.ui.IdeViewModel
+import com.bloomcode.ide.ui.components.*
+import com.bloomcode.ide.ui.theme.Bloom
+import com.bloomcode.ide.ui.theme.BloomShape
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onOpened: () -> Unit) {
+    var showNew by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<Project?>(null) }
+    var renameFor by remember { mutableStateOf<Project?>(null) }
+    var deleteFor by remember { mutableStateOf<Project?>(null) }
+    var exportFor by remember { mutableStateOf<Project?>(null) }
+
+    val zipIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importZip(uri, (uri.lastPathSegment ?: "project").substringAfterLast('/').substringAfterLast(':').removeSuffix(".zip").ifBlank { "project" })
+    }
+    val folderIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) vm.importFolder(uri) }
+    val zipOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> val p = exportFor; if (uri != null && p != null) vm.exportZip(p, uri); exportFor = null }
+    val folderOut = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> val p = exportFor; if (uri != null && p != null) vm.exportFolder(p, uri); exportFor = null }
+    var exportChoice by remember { mutableStateOf<Project?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        BloomTopBar("Projects", subtitle = vm.busy ?: vm.current?.let { "Open: ${it.name}" }, actions = {
+            BloomIconButton(Icons.Rounded.FileDownload, "Import", { showImport = true })
+            BloomIconButton(Icons.Rounded.Add, "New project", { showNew = true })
+        })
+        when {
+            !vm.projectsLoaded -> LoadingState()
+            vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects yet", "Create a project from a template, or import a ZIP or a folder.", actionLabel = "New project", onAction = { showNew = true })
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(vm.projects, key = { it.id }) { p ->
+                    val isCurrent = vm.current?.id == p.id
+                    val src = remember { MutableInteractionSource() }
+                    Row(
+                        Modifier.fillMaxWidth().pressBounce(src, 0.97f).clip(BloomShape.card).background(Bloom.colors.tile)
+                            .clickable(src, androidx.compose.material3.ripple()) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Spacer(Modifier.height(2.dp))
+                            Text("${Templates.byId(p.template).title} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                        }
+                        if (isCurrent) Tag("open")
+                        BloomIconButton(Icons.Rounded.MoreVert, "Project options", { menuFor = p }, filled = false)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNew) NewProjectSheet(vm, onDismiss = { showNew = false }, onCreated = { showNew = false; onOpened() })
+    if (showImport) BloomSheet({ showImport = false }) {
+        Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+            SettingsRow(Icons.Rounded.FolderZip, "Import a ZIP", "Extracts into a new project", onClick = { showImport = false; zipIn.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) })
+            SettingsRow(Icons.Rounded.Folder, "Import a folder", "Pick a folder with the system file picker", onClick = { showImport = false; folderIn.launch(null) })
+            SettingsRow(Icons.Rounded.CloudDownload, "Clone from GitHub", "Use the Git tab", onClick = { showImport = false; vm.toast("Open the Git tab and choose Clone") })
+        }
+    }
+    menuFor?.let { p ->
+        BloomSheet({ menuFor = null }) {
+            Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+                Text(p.name, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
+                SettingsRow(Icons.Rounded.Edit, "Rename", onClick = { menuFor = null; renameFor = p })
+                SettingsRow(Icons.Rounded.IosShare, "Export", "ZIP or folder", onClick = { menuFor = null; exportChoice = p })
+                SettingsRow(Icons.Rounded.Delete, "Delete", "Removes the project and its files", onClick = { menuFor = null; deleteFor = p })
+            }
+        }
+    }
+    exportChoice?.let { p ->
+        BloomSheet({ exportChoice = null }) {
+            Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+                SettingsRow(Icons.Rounded.FolderZip, "Export as ZIP", "node_modules is skipped", onClick = { exportFor = p; exportChoice = null; zipOut.launch("${p.name}.zip") })
+                SettingsRow(Icons.Rounded.Folder, "Export to a folder", "Copies files into a folder you choose", onClick = { exportFor = p; exportChoice = null; folderOut.launch(null) })
+            }
+        }
+    }
+    renameFor?.let { p -> InputDialog("Rename project", p.name, "Rename", { vm.renameProject(p, it); renameFor = null }, { renameFor = null }, validate = { n -> runCatching { vm.c.projects.validateName(n) }.exceptionOrNull()?.message }) }
+    deleteFor?.let { p -> ConfirmDialog("Delete \"${p.name}\"?", "This permanently deletes the project's files and its saved environment variables.", "Delete", { vm.deleteProject(p); deleteFor = null }, { deleteFor = null }, destructive = true) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewProjectSheet(vm: IdeViewModel, onDismiss: () -> Unit, onCreated: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var template by remember { mutableStateOf("discordbot") }
+    var error by remember { mutableStateOf<String?>(null) }
+    BloomSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("New project", style = MaterialTheme.typography.titleLarge)
+            BloomTextField(name, { name = it; error = null }, placeholder = "Project name", error = error != null)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
+            Text("Template", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+            Column(Modifier.heightIn(max = 280.dp).verticalScrollCompat(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Templates.all.forEach { t ->
+                    val sel = t.id == template
+                    Row(
+                        Modifier.fillMaxWidth().clip(BloomShape.tile).background(if (sel) MaterialTheme.colorScheme.primaryContainer else Bloom.colors.field).clickable { template = t.id }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, style = MaterialTheme.typography.titleSmall)
+                            Text(t.description, style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                        }
+                        if (sel) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            BloomButton("Create", {
+                val e = runCatching { vm.c.projects.validateName(name.trim()) }.exceptionOrNull()?.message
+                if (e != null) error = e else vm.createProject(name.trim(), template) { onCreated() }
+            }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+        }
+    }
+}
+
+@Composable
+private fun Modifier.verticalScrollCompat(): Modifier = this.then(Modifier.verticalScroll(rememberScrollState()))
