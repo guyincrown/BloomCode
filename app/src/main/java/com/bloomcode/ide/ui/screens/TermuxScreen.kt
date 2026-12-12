@@ -29,35 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val TERMUX = "com.termux"
-private const val RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
-private const val SETUP = "mkdir -p ~/.termux && echo 'allow-external-apps=true' >> ~/.termux/termux.properties && termux-reload-settings && termux-setup-storage && pkg install -y nodejs python nano"
-private fun hasStorage(ctx: Context) =
-    if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-    else ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-
-/** Copies the project where Termux can read it. .env files are left out so secrets stay off shared storage. */
-private fun export(src: File, id: String): File {
-    val dst = File(Environment.getExternalStorageDirectory(), "BloomCode/$id")
-    dst.deleteRecursively()
-    check(dst.mkdirs()) { "Could not write to ${dst.path}" }
-    src.walkTopDown().onEnter { it.name != "node_modules" && it.name != ".git" }
-        .filter { it.isFile && !(it.name == ".env" || it.name == ".env.local") }
-        .forEach { it.copyTo(File(dst, it.relativeTo(src).path), overwrite = true) }
-    return dst
-}
-
-private fun send(ctx: Context, script: String) {
-    val intent = Intent("com.termux.RUN_COMMAND")
-        .setClassName(TERMUX, "com.termux.app.RunCommandService")
-        .putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-        .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", script))
-        .putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
-        .putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
-    ctx.startForegroundService(intent)
-    ctx.packageManager.getLaunchIntentForPackage(TERMUX)?.let { ctx.startActivity(it) }
-}
-
 @Composable
 fun TermuxScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendingHandled: () -> Unit) {
     val project = vm.current
@@ -77,7 +48,7 @@ fun TermuxScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendingH
     fun run(command: String) {
         val p = project ?: return vm.toast("Open a project first")
         if (ctx.packageManager.getLaunchIntentForPackage(TERMUX) == null) return vm.toast("Install Termux first")
-        if (ctx.checkSelfPermission(RUN_PERMISSION) != PackageManager.PERMISSION_GRANTED) return askRun.launch(RUN_PERMISSION)
+        if (ctx.checkSelfPermission(TERMUX_RUN_PERMISSION) != PackageManager.PERMISSION_GRANTED) return askRun.launch(TERMUX_RUN_PERMISSION)
         if (!hasStorage(ctx)) {
             if (Build.VERSION.SDK_INT >= 30) openLink(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))
             else askWrite.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -86,9 +57,9 @@ fun TermuxScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendingH
         scope.launch {
             try {
                 vm.saveAllBlocking()
-                val dir = withContext(Dispatchers.IO) { export(vm.c.projects.dir(p), p.id) }
+                val dir = withContext(Dispatchers.IO) { exportForTermux(vm.c.projects.dir(p), p.id) }
                 val work = "\"\$HOME/bloomcode/${p.id}\""
-                send(ctx, "mkdir -p $work && cp -rf \"${dir.path}/.\" $work/ && cd $work && { $command\n}; echo; exec bash")
+                sendToTermux(ctx, "mkdir -p $work && cp -rf \"${dir.path}/.\" $work/ && cd $work && { $command\n}; echo; exec bash")
             } catch (e: Exception) { vm.toast(e.message ?: "Could not start Termux") }
         }
     }
@@ -106,7 +77,7 @@ fun TermuxScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendingH
                 SettingsRow(Icons.Rounded.Download, "Get Termux", "Install the F-Droid version",
                     onClick = { openLink(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/com.termux/"))) })
                 SettingsRow(Icons.Rounded.ContentCopy, "Copy setup command", "Paste it in Termux once",
-                    onClick = { clipboard.setText(AnnotatedString(SETUP)); vm.toast("Setup command copied") })
+                    onClick = { clipboard.setText(AnnotatedString(TERMUX_SETUP)); vm.toast("Setup command copied") })
                 SettingsRow(Icons.Rounded.Terminal, "Open Termux", null,
                     onClick = { ctx.packageManager.getLaunchIntentForPackage(TERMUX)?.let { openLink(it) } ?: vm.toast("Termux is not installed") })
             }
