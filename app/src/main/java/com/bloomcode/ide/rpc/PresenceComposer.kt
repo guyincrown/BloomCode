@@ -110,7 +110,7 @@ object PresenceComposer {
                     v.lang != null -> "Writing ${v.lang.label}"
                     else -> "Writing code"
                 }
-                Line(details, join(v.project, if (v.file != null) v.lang?.label else null), cat, v.lang, start)
+                Line(details, join(v.project, if (v.file != null) v.lang?.label else null, "Line ${st.cursorLine}"), cat, v.lang, start)
             } else Line("Browsing project files", join(v.project), cat, v.lang, start)
             Section.Projects -> Line("Browsing projects", join(v.project), cat, v.lang, start)
             Section.Terminal -> Line("Using the terminal", join(v.project), cat, v.lang, start)

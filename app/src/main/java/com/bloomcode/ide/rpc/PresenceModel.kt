@@ -40,13 +40,14 @@ data class PresenceState(
     val projectStart: Long = 0,
     val lastEventAt: Long = 0,
     val botDebug: Boolean = false,
+    val cursorLine: Int = 1,
 )
 
 object PresenceModel {
     const val FLASH_MS = 8_000L
 
     /** Events that fire many times per second while typing; the engine debounces publishing for them. */
-    fun isNoisy(e: IdeEvent) = e is IdeEvent.File && e.action == FileAction.Edited || e is IdeEvent.JobProgress
+    fun isNoisy(e: IdeEvent) = e is IdeEvent.File && e.action == FileAction.Edited || e is IdeEvent.CursorMoved || e is IdeEvent.JobProgress
 
     fun reduce(s: PresenceState, e: IdeEvent, now: Long): PresenceState {
         val base = s.copy(lastEventAt = if (e is IdeEvent.JobProgress) s.lastEventAt else now)
@@ -75,6 +76,7 @@ object PresenceModel {
                     .let { if (!e.isFolder && e.name == s.file) it.copy(file = null, editing = false) else it }
             }
             is IdeEvent.LanguageChanged -> flash(FlashKind.LanguageSwitched, e.lang.label).copy(lang = e.lang)
+            is IdeEvent.CursorMoved -> base.copy(cursorLine = e.line.coerceAtLeast(1), flash = null)
             IdeEvent.SearchStarted -> flash(FlashKind.Searching)
             IdeEvent.Replaced -> flash(FlashKind.Replacing)
             IdeEvent.Formatted -> flash(FlashKind.Formatting)

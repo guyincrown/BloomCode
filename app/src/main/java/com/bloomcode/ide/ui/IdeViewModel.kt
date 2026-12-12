@@ -307,7 +307,11 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onEdit(of: OpenFile, new: TextFieldValue) {
         val old = of.value
-        if (new.text == old.text) { of.value = new; return }
+        if (new.text == old.text) {
+            of.value = new
+            rpc(IdeEvent.CursorMoved(lineForOffset(new.text, new.selection.start)))
+            return
+        }
         val s = _settings.value
         val oldS = EditState(old.text, old.selection.start, old.selection.end)
         val newS = EditState(new.text, new.selection.start, new.selection.end)
@@ -322,10 +326,18 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         afterChange(of)
     }
 
+    private fun lineForOffset(text: String, offset: Int): Int {
+        val end = offset.coerceIn(0, text.length)
+        var line = 1
+        for (i in 0 until end) if (text[i] == '\n') line++
+        return line
+    }
+
     private fun afterChange(of: OpenFile) {
         of.rev++
         of.dirty = of.value.text != of.savedText
         rpc(IdeEvent.File(FileAction.Edited, of.name, of.language))
+        rpc(IdeEvent.CursorMoved(lineForOffset(of.value.text, of.value.selection.start)))
         if (find.visible) recomputeFind()
         if (_settings.value.autoSave && of.dirty) {
             autosaveJob?.cancel()
