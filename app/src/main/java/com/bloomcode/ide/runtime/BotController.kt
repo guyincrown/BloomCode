@@ -125,7 +125,7 @@ class BotController(
         return start()
     }
 
-    fun setDebug(on: Boolean) {
+    fun updateDebug(on: Boolean) {
         if (debug == on) return
         debug = on
         emit(IdeEvent.Bot(if (on) BotAction.DebugOn else BotAction.DebugOff))

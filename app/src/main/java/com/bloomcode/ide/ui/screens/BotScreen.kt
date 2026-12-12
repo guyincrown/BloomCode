@@ -84,7 +84,7 @@ fun BotScreen(vm: IdeViewModel, bottomInset: Dp) {
                 }
             }
             SettingsCard {
-                SwitchRow(Icons.Rounded.BugReport, "Debug mode", "Sets DEBUG=* and verbose logging on the next start", bot.debug, { bot.setDebug(it) })
+                SwitchRow(Icons.Rounded.BugReport, "Debug mode", "Sets DEBUG=* and verbose logging on the next start", bot.debug, { bot.updateDebug(it) })
                 SwitchRow(Icons.Rounded.Autorenew, "Restart after a crash", "Up to a few attempts with a delay; not a hosting service", bot.autoRestart, { bot.autoRestart = it })
             }
         }
