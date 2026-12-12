@@ -1,10 +1,10 @@
 package com.bloomcode.ide.ui
-import android.os.Build
 
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
