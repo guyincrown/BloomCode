@@ -1,6 +1,16 @@
 .gradle/
 .idea/
 local.properties
+/build/
 **/build/
-*.iml
 .DS_Store
+*.iml
+*.jks
+*.keystore
+*.p12
+/captures/
+.externalNativeBuild/
+.cxx/
+# Downloaded by scripts/fetch-node-runtime.sh
+app/src/main/jniLibs/
+app/src/main/assets/runtime/node-mobile-version.txt

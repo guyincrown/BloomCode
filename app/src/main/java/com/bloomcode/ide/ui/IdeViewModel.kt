@@ -1,0 +1,433 @@
+package com.bloomcode.ide.ui
+
+import android.app.Application
+import android.net.Uri
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.bloomcode.ide.AppContainer
+import com.bloomcode.ide.BloomApp
+import com.bloomcode.ide.data.*
+import com.bloomcode.ide.editor.*
+import com.bloomcode.ide.rpc.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class UnsavedPrompt(val title: String, val proceed: () -> Unit)
+
+class IdeViewModel(app: Application) : AndroidViewModel(app) {
+    val c: AppContainer = (app as BloomApp).container
+
+    private val _settings = MutableStateFlow(c.settings)
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+    val messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    fun toast(s: String) { messages.tryEmit(s) }
+
+    // ---- projects ---------------------------------------------------------------------------------------------
+    var projects by mutableStateOf<List<Project>>(emptyList()); private set
+    var projectsLoaded by mutableStateOf(false); private set
+    var current by mutableStateOf<Project?>(null); private set
+    var files: ProjectFiles? = null; private set
+    var busy by mutableStateOf<String?>(null); private set
+
+    // ---- editor -----------------------------------------------------------------------------------------------
+    val tabs = mutableStateListOf<OpenFile>()
+    var active by mutableIntStateOf(-1)
+    var expanded by mutableStateOf<Set<String>>(emptySet())
+    var tree by mutableStateOf<List<TreeRow>>(emptyList()); private set
+    val find = FindState()
+    var unsavedPrompt by mutableStateOf<UnsavedPrompt?>(null)
+    var closePrompt by mutableStateOf<OpenFile?>(null)
+    private var autosaveJob: Job? = null
+
+    val activeFile: OpenFile? get() = tabs.getOrNull(active)
+
+    init {
+        viewModelScope.launch {
+            c.settingsRepo.flow.collect { s -> c.settings = s; _settings.value = s; RpcManager.updateSettings(s.rpc) }
+        }
+        reloadProjects()
+    }
+
+    fun <T> set(key: Preferences.Key<T>, value: T) { viewModelScope.launch { c.settingsRepo.set(key, value) } }
+
+    private fun rpc(e: IdeEvent) = RpcManager.post(e)
+
+    // ---- project operations -----------------------------------------------------------------------------------
+
+    fun reloadProjects() {
+        viewModelScope.launch {
+            projects = withContext(Dispatchers.IO) { c.projects.list() }
+            projectsLoaded = true
+        }
+    }
+
+    private fun <T> io(label: String, block: () -> T, ok: (T) -> Unit = {}) {
+        viewModelScope.launch {
+            busy = label
+            try { ok(withContext(Dispatchers.IO) { block() }) }
+            catch (e: IdeException) { toast(e.message ?: "Failed") }
+            catch (e: Exception) { toast("$label failed: ${e.message ?: e.javaClass.simpleName}") }
+            finally { busy = null }
+        }
+    }
+
+    fun createProject(name: String, template: String, onDone: (Project) -> Unit = {}) {
+        io("Creating project", { c.projects.create(name, template) }) { p ->
+            reloadProjects(); rpc(IdeEvent.Project(ProjectAction.Created, p.name))
+            if (template == "discordbot") rpc(IdeEvent.Bot(BotAction.ProjectCreated))
+            openProject(p, announce = false); onDone(p)
+        }
+    }
+
+    fun openProject(p: Project, announce: Boolean = true) {
+        guardUnsaved("Open \"${p.name}\"") { doOpenProject(p, announce) }
+    }
+
+    private fun doOpenProject(p: Project, announce: Boolean) {
+        val switching = current != null && current?.id != p.id
+        if (current?.id == p.id) return
+        tabs.clear(); active = -1; expanded = emptySet(); find.visible = false
+        current = p
+        files = ProjectFiles(c.projects.dir(p))
+        viewModelScope.launch(Dispatchers.IO) { c.projects.touch(p.id); }
+        refreshTree()
+        if (announce) rpc(IdeEvent.Project(if (switching) ProjectAction.Switched else ProjectAction.Opened, p.name))
+        reloadProjectsSoon()
+    }
+
+    private fun reloadProjectsSoon() { viewModelScope.launch { delay(300); reloadProjects() } }
+
+    fun closeProject() {
+        guardUnsaved("Close project") {
+            if (current != null) rpc(IdeEvent.Project(ProjectAction.Closed, null))
+            tabs.clear(); active = -1; current = null; files = null; tree = emptyList()
+        }
+    }
+
+    fun renameProject(p: Project, name: String) = io("Renaming", { c.projects.rename(p.id, name) }) {
+        if (current?.id == p.id) current = p.copy(name = name.trim())
+        reloadProjects()
+    }
+
+    fun deleteProject(p: Project) {
+        val doDelete = {
+            io("Deleting", { c.forget(p); c.secrets.deleteProject(p.id); c.projects.delete(p.id) }) { reloadProjects() }
+        }
+        if (current?.id == p.id) { tabs.clear(); active = -1; current = null; files = null; tree = emptyList() }
+        doDelete()
+    }
+
+    fun importZip(uri: Uri, name: String) = io("Importing", { c.projects.importZip(uri, name) }) { p ->
+        reloadProjects(); rpc(IdeEvent.Project(ProjectAction.Imported, p.name)); toast("Imported ${p.name}")
+    }
+
+    fun importFolder(uri: Uri) = io("Importing", { c.projects.importFolder(uri) }) { p ->
+        reloadProjects(); rpc(IdeEvent.Project(ProjectAction.Imported, p.name)); toast("Imported ${p.name}")
+    }
+
+    fun exportZip(p: Project, uri: Uri) = io("Exporting", { c.projects.exportZip(p, uri) }) { n ->
+        rpc(IdeEvent.Project(ProjectAction.Exported, p.name)); toast("Exported $n files (node_modules skipped)")
+    }
+
+    fun exportFolder(p: Project, uri: Uri) = io("Exporting", { c.projects.exportFolder(p, uri) }) { n ->
+        rpc(IdeEvent.Project(ProjectAction.Exported, p.name)); toast("Exported $n files (node_modules skipped)")
+    }
+
+    fun cloneInto(url: String, name: String, onDone: (Project) -> Unit) {
+        val job = "git-clone"
+        rpc(IdeEvent.JobStarted(job, JobKind.GitClone))
+        var ok = false
+        io("Cloning", {
+            val p = c.projects.createEmpty(name)
+            try { c.git.clone(url, c.projects.dir(p)) { _, _ -> }; ok = true; p }
+            catch (e: Exception) { c.projects.delete(p.id); throw e }
+        }, { p -> reloadProjects(); openProject(p, announce = false); rpc(IdeEvent.JobFinished(job, true)); onDone(p) })
+        viewModelScope.launch { delay(100); while (busy != null) delay(200); if (!ok) rpc(IdeEvent.JobFinished(job, false)) }
+    }
+
+    // ---- unsaved handling -------------------------------------------------------------------------------------
+
+    fun guardUnsaved(title: String, proceed: () -> Unit) {
+        if (tabs.any { it.dirty }) unsavedPrompt = UnsavedPrompt(title, proceed) else proceed()
+    }
+
+    fun resolveUnsaved(save: Boolean?) {
+        val p = unsavedPrompt ?: return
+        unsavedPrompt = null
+        when (save) {
+            null -> {}
+            true -> viewModelScope.launch { saveAllNow(); p.proceed() }
+            false -> p.proceed()
+        }
+    }
+
+    // ---- file tree --------------------------------------------------------------------------------------------
+
+    fun refreshTree() {
+        val f = files ?: return
+        val exp = expanded; val hidden = c.settings.showHiddenFiles
+        viewModelScope.launch { tree = withContext(Dispatchers.IO) { f.flatten(exp, hidden) } }
+    }
+
+    fun toggleFolder(row: TreeRow) {
+        val f = files ?: return
+        val r = f.rel(row.file)
+        expanded = if (r in expanded) expanded - r else expanded + r
+        refreshTree()
+    }
+
+    private fun fileOp(label: String, block: (ProjectFiles) -> Unit, after: () -> Unit = {}) {
+        val f = files ?: return
+        io(label, { block(f) }) { refreshTree(); after() }
+    }
+
+    fun createFile(parent: File, name: String) {
+        val f = files ?: return
+        io("Creating file", { f.createFile(parent, name) }) { file ->
+            if (parent != f.root) expanded = expanded + f.rel(parent)
+            refreshTree(); rpc(IdeEvent.File(FileAction.Created, file.name, Language.fromFileName(file.name)))
+            openFile(file)
+        }
+    }
+
+    fun createFolder(parent: File, name: String) {
+        val f = files ?: return
+        io("Creating folder", { f.createFolder(parent, name) }) { dir ->
+            if (parent != f.root) expanded = expanded + f.rel(parent)
+            expanded = expanded + f.rel(dir)
+            refreshTree(); rpc(IdeEvent.File(FileAction.Created, dir.name, isFolder = true))
+        }
+    }
+
+    fun rename(target: File, newName: String) {
+        val f = files ?: return
+        io("Renaming", { f.rename(target, newName) }) { dest ->
+            remapTabs(target, dest); refreshTree()
+            rpc(IdeEvent.File(FileAction.Renamed, dest.name, Language.fromFileName(dest.name), isFolder = dest.isDirectory))
+        }
+    }
+
+    fun move(target: File, dest: File) {
+        val f = files ?: return
+        io("Moving", { f.move(target, dest) }) { moved ->
+            remapTabs(target, moved); refreshTree()
+            rpc(IdeEvent.File(FileAction.Renamed, moved.name, Language.fromFileName(moved.name), isFolder = moved.isDirectory))
+        }
+    }
+
+    fun delete(target: File) {
+        val f = files ?: return
+        val isDir = target.isDirectory
+        io("Deleting", { f.delete(target) }) {
+            val base = target.canonicalPath
+            tabs.filter { it.file.canonicalPath == base || it.file.canonicalPath.startsWith(base + File.separator) }.toList().forEach { t ->
+                val i = tabs.indexOf(t); tabs.remove(t); if (active >= i) active = (active - 1).coerceAtLeast(if (tabs.isEmpty()) -1 else 0)
+            }
+            if (tabs.isEmpty()) active = -1
+            refreshTree(); rpc(IdeEvent.File(FileAction.Deleted, target.name, isFolder = isDir))
+        }
+    }
+
+    fun folders(): List<File> = files?.folders().orEmpty()
+
+    private fun remapTabs(old: File, new: File) {
+        val f = files ?: return
+        val oldPath = old.path
+        val replaced = tabs.map { t ->
+            if (t.file.path == oldPath || t.file.path.startsWith(oldPath + File.separator)) {
+                val nf = File(new, t.file.path.removePrefix(oldPath).trimStart(File.separatorChar)).let { if (t.file.path == oldPath) new else it }
+                val o = OpenFile(nf, f.rel(nf), t.value.text, t.language).also { n -> n.value = t.value; n.savedText = t.savedText; n.dirty = t.dirty }
+                o
+            } else t
+        }
+        val a = active
+        tabs.clear(); tabs.addAll(replaced); active = a
+    }
+
+    // ---- tabs & editing ---------------------------------------------------------------------------------------
+
+    fun openFile(file: File) {
+        val f = files ?: return
+        val existing = tabs.indexOfFirst { it.file.path == file.path }
+        if (existing >= 0) { switchTab(existing); return }
+        viewModelScope.launch {
+            when (val r = withContext(Dispatchers.IO) { ProjectFiles.read(file) }) {
+                is ReadResult.Refused -> toast("${file.name}: ${r.reason}")
+                is ReadResult.Ok -> {
+                    val of = OpenFile(file, f.rel(file), r.text.replace("\r\n", "\n"), Language.fromFileName(file.name))
+                    tabs.add(of); active = tabs.lastIndex
+                    rpc(IdeEvent.File(FileAction.Opened, file.name, of.language))
+                }
+            }
+        }
+    }
+
+    fun switchTab(i: Int) {
+        if (i !in tabs.indices || i == active) return
+        active = i
+        val of = tabs[i]
+        rpc(IdeEvent.File(FileAction.Switched, of.name, of.language))
+        if (find.visible) recomputeFind()
+    }
+
+    fun requestClose(i: Int) {
+        val of = tabs.getOrNull(i) ?: return
+        if (of.dirty) closePrompt = of else closeTab(of)
+    }
+
+    fun closeTab(of: OpenFile) {
+        val i = tabs.indexOf(of); if (i < 0) return
+        tabs.removeAt(i)
+        active = when { tabs.isEmpty() -> -1; i <= active -> (active - 1).coerceAtLeast(0); else -> active }
+        activeFile?.let { rpc(IdeEvent.File(FileAction.Switched, it.name, it.language)) }
+    }
+
+    fun resolveClose(save: Boolean?) {
+        val of = closePrompt ?: return
+        closePrompt = null
+        when (save) { null -> {}; true -> viewModelScope.launch { saveNow(of); closeTab(of) }; false -> closeTab(of) }
+    }
+
+    fun onEdit(of: OpenFile, new: TextFieldValue) {
+        val old = of.value
+        if (new.text == old.text) { of.value = new; return }
+        val s = _settings.value
+        val oldS = EditState(old.text, old.selection.start, old.selection.end)
+        val newS = EditState(new.text, new.selection.start, new.selection.end)
+        var result = newS
+        if (new.composition == null) {
+            val deleted = s.autoClose && new.text.length == old.text.length - 1 && old.selection.collapsed && new.selection.collapsed && new.selection.start == old.selection.start - 1
+            result = (if (deleted) EditorEngine.smartBackspace(oldS) else null)
+                ?: EditorEngine.onTyped(oldS, newS, of.language, s.indentUnit, s.autoIndent, s.autoClose)
+        }
+        of.undo.record(oldS, result, SystemClock.elapsedRealtime())
+        of.value = if (result === newS) new else TextFieldValue(result.text, TextRange(result.selStart, result.selEnd))
+        afterChange(of)
+    }
+
+    private fun afterChange(of: OpenFile) {
+        of.rev++
+        of.dirty = of.value.text != of.savedText
+        rpc(IdeEvent.File(FileAction.Edited, of.name, of.language))
+        if (find.visible) recomputeFind()
+        if (_settings.value.autoSave && of.dirty) {
+            autosaveJob?.cancel()
+            autosaveJob = viewModelScope.launch { delay(1500); saveNow(of, announce = false) }
+        }
+    }
+
+    /** Applies a programmatic edit (format, indent, replace…) as one undo step. */
+    fun applyEdit(of: OpenFile, s: EditState) {
+        of.undo.record(of.state(), s, 0L)
+        of.set(s); of.revealTick++
+        afterChange(of)
+    }
+
+    fun undo(of: OpenFile) { of.undo.undo(of.state())?.let { of.set(it); of.revealTick++; afterChange(of) } }
+    fun redo(of: OpenFile) { of.undo.redo(of.state())?.let { of.set(it); of.revealTick++; afterChange(of) } }
+
+    suspend fun saveNow(of: OpenFile, announce: Boolean = true): Boolean {
+        val text = of.value.text
+        return try {
+            withContext(Dispatchers.IO) { ProjectFiles.write(of.file, text) }
+            of.savedText = text; of.dirty = of.value.text != text
+            if (announce) rpc(IdeEvent.File(FileAction.Saved, of.name, of.language))
+            true
+        } catch (e: Exception) { toast(e.message ?: "Could not save ${of.name}"); false }
+    }
+
+    fun save(of: OpenFile) { viewModelScope.launch { if (saveNow(of)) toast("Saved ${of.name}") } }
+    private suspend fun saveAllNow() { tabs.filter { it.dirty }.forEach { saveNow(it) } }
+    fun saveAll() { viewModelScope.launch { val n = tabs.count { it.dirty }; saveAllNow(); if (n > 0) toast("Saved $n file${if (n == 1) "" else "s"}") } }
+
+    fun setLanguage(of: OpenFile, lang: Language) {
+        if (of.language == lang) return
+        of.language = lang; of.rev++
+        rpc(IdeEvent.LanguageChanged(lang)); rpc(IdeEvent.File(FileAction.Switched, of.name, lang))
+    }
+
+    fun format(of: OpenFile) {
+        val s = _settings.value
+        val out = CodeFormatter.format(of.value.text, of.language, s.indentUnit)
+        if (out == of.value.text) { toast("Nothing to format"); return }
+        applyEdit(of, EditState(out, of.value.selection.start.coerceAtMost(out.length)))
+        rpc(IdeEvent.Formatted)
+    }
+
+    // ---- find & replace ---------------------------------------------------------------------------------------
+
+    fun openFind(replace: Boolean = false) {
+        find.visible = true; find.showReplace = replace
+        rpc(IdeEvent.SearchStarted)
+        recomputeFind()
+    }
+
+    fun closeFind() { find.visible = false }
+
+    fun recomputeFind() {
+        val of = activeFile ?: return
+        val r = FindEngine.find(of.value.text, FindOptions(find.query, find.caseSensitive, find.regex, find.wholeWord))
+        find.matches = r.matches; find.error = r.error
+        // keep the current match nearest to the caret
+        val caret = of.value.selection.start
+        find.index = r.matches.indexOfFirst { it.first >= caret }.let { if (it < 0) 0 else it }.coerceAtMost((r.matches.size - 1).coerceAtLeast(0))
+    }
+
+    fun findStep(forward: Boolean) {
+        val of = activeFile ?: return
+        if (find.matches.isEmpty()) return
+        find.index = (find.index + if (forward) 1 else -1 + find.matches.size) % find.matches.size
+        val m = find.matches[find.index]
+        of.value = of.value.copy(selection = TextRange(m.first, m.last + 1)); of.revealTick++
+    }
+
+    fun selectMatch() {
+        val of = activeFile ?: return
+        val m = find.matches.getOrNull(find.index) ?: return
+        of.value = of.value.copy(selection = TextRange(m.first, m.last + 1)); of.revealTick++
+    }
+
+    private fun opts() = FindOptions(find.query, find.caseSensitive, find.regex, find.wholeWord)
+
+    fun replaceCurrent() {
+        val of = activeFile ?: return
+        val m = find.matches.getOrNull(find.index) ?: return
+        val (text, caret) = FindEngine.replaceOne(of.value.text, m, opts(), find.replacement)
+        applyEdit(of, EditState(text, caret)); rpc(IdeEvent.Replaced)
+    }
+
+    fun replaceAll() {
+        val of = activeFile ?: return
+        val (text, n) = FindEngine.replaceAll(of.value.text, opts(), find.replacement)
+        if (n == 0) { toast("No matches"); return }
+        applyEdit(of, EditState(text, of.value.selection.start.coerceAtMost(text.length)))
+        rpc(IdeEvent.Replaced); toast("Replaced $n match${if (n == 1) "" else "es"}")
+    }
+
+    // ---- completion -------------------------------------------------------------------------------------------
+
+    fun applySuggestion(of: OpenFile, prefix: String, item: Suggestion) {
+        val v = of.value
+        val caret = v.selection.start
+        val indent = EditorEngine.indentOf(v.text, caret)
+        val (text, newCaret) = Completion.apply(v.text, caret, prefix, item, indent)
+        applyEdit(of, EditState(text, newCaret))
+    }
+}

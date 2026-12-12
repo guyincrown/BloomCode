@@ -1,17 +1,8 @@
-# Test status
+# Testing status
+**Compiled and unit-checked (Kotlin 2.0.21, JVM, ~100 checks, all passed):** Redactor; Highlighter (js, py, html with embedded script/style, css, c, kt; unterminated strings/comments; 165k chars in ~60 ms); EditorEngine (auto-indent, pairs, smart backspace, bracket match, indent/comment toggle); UndoStack; FindEngine (regex, case, replace-all); CodeFormatter; Completion; presence model, PresenceComposer privacy rules, RpcEngine (debounce, rate limit, dedupe, retry, background grace, disable); ProjectFiles (create/rename/move/delete, path-escape refusal, UTF-8/binary handling).
 
-No Android build, emulator run or device test was executed in this environment. The Android SDK/Gradle distribution could not be validated here.
+**Written but NOT compiled and NOT run:** everything using Android, Compose, DataStore, Keystore, JGit, WebView, JNI/C++ (Discord and Node bridges), all screens, the foreground service, the Node host processes.
 
-| Check | Status |
-|---|---|
-| Source archive inspection | Done |
-| Discord AAR archive inspection | Done |
-| Gradle build | Not run |
-| Install / launch on API 26+ | Not run |
-| File create/edit/save | Not device-tested |
-| Shell command / exit code / stop | Not device-tested |
-| SAF import/export | Not implemented |
-| Node/npm / Discord.js | Not implemented |
-| Git/GitHub | Not implemented |
-| Discord Rich Presence | Not implemented |
-| Lower-end device performance | Not tested |
+**Not testable here:** APK build, device behaviour, Discord client integration, libnode/npm, real GitHub operations.
+
+First thing to do on your machine: build, fix any compile errors, then walk through: create Discord bot project → Install discord.js → Configure token → Run → Stop; create a JS project → run in Terminal; HTML preview; Git init/commit/push; Rich Presence with your app ID.

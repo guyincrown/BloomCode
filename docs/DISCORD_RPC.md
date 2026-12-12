@@ -1,12 +1,42 @@
-# Discord Rich Presence — status
+# Discord Rich Presence setup
 
-Rich Presence is **not implemented** in this source snapshot.
+BloomCode uses the Discord Social SDK (`app/libs/discord_partner_sdk.aar`) with `UpdateRichPresence`. The shipped code path
+(JNI in `app/src/main/cpp/discord_bridge.cpp`) follows the SDK header `discordpp.h` and has **not been run against a Discord client**.
 
-The supplied `discord_partner_sdk.aar` was inspected as an archive. It includes Java classes under `com.discord.socialsdk`, native libraries for armeabi-v7a, arm64-v8a, x86 and x86_64, and Prefab headers. The Java wrapper surface includes connect/sendFrame/disconnect-style transport methods. Presence payload semantics, initialization, lifecycle and callbacks must be integrated against the SDK's supported documentation and validated with the Discord Android client.
+## 1. Create your Discord application
+1. https://discord.com/developers/applications → **New Application** → name it `BloomCode`.
+2. Copy the **Application ID**. Build with it: `DISCORD_APPLICATION_ID=<id> ./gradlew assembleDebug`
+   (or `DISCORD_APPLICATION_ID=<id>` in `gradle.properties`, or the GitHub Actions repository variable of that name).
+3. The Discord mobile app must be installed on the phone; presence is shown on the user's profile.
+   (The Social SDK may require the application to be enabled for it in the Developer Portal; check Discord's current docs.)
 
-The supplied AAR contains no license file or redistribution terms. It is intentionally not copied into the distributable app. Confirm SDK terms before bundling or redistributing it.
+## 2. Upload the Rich Presence art (Developer Portal → Rich Presence → Art Assets)
+Do **not** use raw GitHub URLs. Upload each image from https://github.com/guyincrown/BloomCodeassets under **exactly** this key (lowercase):
 
-## Future asset setup
-Upload the actual images from `https://github.com/guyincrown/BloomCodeassets` to the Discord Developer Portal's Rich Presence Art Assets. Suggested keys (subject to exact portal upload names): `bloomcode`, `html`, `typescript`, `javascript`, `python`, `java`, `cpp`, `c`, `kotlin`. Discord receives keys, never raw GitHub URLs. The app must not send filenames, project names or secrets when privacy settings disallow them.
+| Asset key | Source file in the assets repo | Used for |
+|---|---|---|
+| `bloomcode_logo` | `IMG_20261211_193218.jpg` (BloomCode logo) | large image, always |
+| `lang_html` | `5968267.png` | HTML |
+| `lang_typescript` | `images (16).png` | TypeScript |
+| `lang_javascript` | `images (18).png` | JavaScript |
+| `lang_python` | `images (19).png` | Python |
+| `lang_java` | `images (20).png` | Java |
+| `lang_cpp` | `images (21).png` | C++ |
+| `lang_c` | `images (40).jpeg` | C |
+| `lang_kotlin` | `images (41).jpeg` | Kotlin |
 
-No Discord application ID is hard-coded because the app currently sends no presence.
+The file-to-language mapping comes from your list; the images themselves were **not inspected** by the author (no network),
+so confirm each picture matches its key. CSS, JSON, Markdown and non-code activity have no small image: only the large logo
+is shown. Use square images (Discord recommends at least 1024×1024 for the large asset; verify current guidance in the portal).
+New assets can take a few minutes to appear.
+
+## 3. What is shown
+Details/state lines describe what you do ("Editing index.js", "Installing dependencies", "Running a Discord.js bot",
+"Committing changes", "Pushing to GitHub"…), with the project name, language icon and elapsed time where permitted.
+Updates are debounced (edits 2.5 s, minimum 4 s between sends), deduplicated, cleared 60 s after the app goes to the
+background (unless a job or bot is running), and retried with backoff. Failures never crash the app.
+
+## 4. Privacy (enforced in one place: `PresenceComposer`)
+Settings → Rich Presence: enable/disable, private mode (generic text), hide project, file names, language, elapsed time, and
+per-category sharing (editing, terminal, bot, Git, builds). Command text, env values, tokens and sensitive files (`.env*`,
+`*.pem`, `*.key`…) are never shown. Changing a setting re-composes the current activity immediately.
