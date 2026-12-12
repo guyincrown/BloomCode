@@ -55,6 +55,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.checkForUpdates() }
+    vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
     LaunchedEffect(tab) { RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
 
     fun select(key: String) { tab = key }

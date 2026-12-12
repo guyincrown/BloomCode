@@ -1,6 +1,7 @@
 package com.bloomcode.ide.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bloomcode.ide.AppContainer
 import com.bloomcode.ide.BloomApp
+import com.bloomcode.ide.BuildConfig
 import com.bloomcode.ide.data.*
 import com.bloomcode.ide.editor.*
 import com.bloomcode.ide.rpc.*
@@ -38,6 +40,37 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     fun toast(s: String) { messages.tryEmit(s) }
+
+    // ---- app updates (GitHub Releases) --------------------------------------------------------------------------
+    var update by mutableStateOf<UpdateInfo?>(null); private set
+    var showUpdate by mutableStateOf(false); private set
+    var checkingUpdate by mutableStateOf(false); private set
+    private val updatePrefs = app.getSharedPreferences("bloomcode_updates", Context.MODE_PRIVATE)
+
+    /** Automatic checks run at most every 12 hours and respect "Skip this version"; manual checks always run. */
+    fun checkForUpdates(manual: Boolean = false) {
+        if (checkingUpdate) return
+        val now = System.currentTimeMillis()
+        if (!manual && now - updatePrefs.getLong("last_check", 0L) < 12L * 3600_000L) return
+        viewModelScope.launch {
+            checkingUpdate = true
+            val result = withContext(Dispatchers.IO) { runCatching { Updates.fetchLatest() } }
+            checkingUpdate = false
+            val info = result.getOrNull()
+            if (result.isFailure) { if (manual) toast("Couldn't check for updates. Check your connection."); return@launch }
+            updatePrefs.edit().putLong("last_check", now).apply()
+            if (info != null && Updates.isNewer(info.version, BuildConfig.VERSION_NAME)) {
+                update = info
+                if (manual || updatePrefs.getString("skipped", "") != info.version) showUpdate = true
+            } else {
+                update = null
+                if (manual) toast("You're on the latest version (${BuildConfig.VERSION_NAME})")
+            }
+        }
+    }
+
+    fun dismissUpdate() { showUpdate = false }
+    fun skipUpdate() { update?.let { updatePrefs.edit().putString("skipped", it.version).apply() }; showUpdate = false; update = null }
 
     // ---- projects ---------------------------------------------------------------------------------------------
     var projects by mutableStateOf<List<Project>>(emptyList()); private set

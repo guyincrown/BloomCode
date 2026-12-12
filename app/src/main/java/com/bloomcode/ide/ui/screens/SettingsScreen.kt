@@ -127,6 +127,11 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             SectionLabel("About")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(Icons.Rounded.Info, "About BloomCode", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
+                SettingsRow(
+                    Icons.Rounded.SystemUpdate, "Check for updates",
+                    when { vm.checkingUpdate -> "Checking..."; vm.update != null -> "Version ${vm.update?.version} is available"; else -> "You have ${BuildConfig.VERSION_NAME}" },
+                    onClick = { vm.checkForUpdates(manual = true) },
+                )
                 DiscordRow()
             }
         }
