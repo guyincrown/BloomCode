@@ -1,4 +1,5 @@
 package com.bloomcode.ide.ui
+import android.os.Build
 
 import android.app.Application
 import android.content.Context
