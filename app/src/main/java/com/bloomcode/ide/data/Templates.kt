@@ -5,13 +5,15 @@ class Template(val id: String, val title: String, val description: String, val r
 
 object Templates {
     private val botIndex = """
+// The token comes from the DISCORD_TOKEN environment variable. Never paste it into this file.
+// In Termux, create a .env file in this project's folder (~/bloomcode/<project>) with a line  DISCORD_TOKEN=your-token
+// (BloomCode never copies .env files to Termux, so you create it there), or run:  export DISCORD_TOKEN=your-token
+try { require('dotenv').config(); } catch (e) { /* dotenv is optional; plain environment variables work too */ }
 const { Client, Events, GatewayIntentBits } = require('discord.js');
 
-// The token is injected from BloomCode's encrypted environment store (Bot > Configure).
-// Never paste it into this file.
 const token = process.env.DISCORD_TOKEN;
 if (!token) {
-  console.error('DISCORD_TOKEN is not set. Open Bot > Configure and add it.');
+  console.error('DISCORD_TOKEN is not set. In Termux, add it to a .env file in this project folder or run: export DISCORD_TOKEN=your-token');
   process.exit(1);
 }
 
@@ -36,12 +38,13 @@ client.login(token);
 
     private val botDeploy = """
 // Registers slash commands. Run once after editing the command list:  node deploy-commands.js
-// Needs DISCORD_TOKEN and CLIENT_ID (Bot > Configure). Set GUILD_ID to register in one server instantly.
+// Needs DISCORD_TOKEN and CLIENT_ID (in the Termux .env file or exported). Set GUILD_ID to register in one server instantly.
+try { require('dotenv').config(); } catch (e) { /* dotenv is optional */ }
 const { REST, Routes, SlashCommandBuilder } = require('discord.js');
 
 const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
 if (!DISCORD_TOKEN || !CLIENT_ID) {
-  console.error('Set DISCORD_TOKEN and CLIENT_ID in Bot > Configure first.');
+  console.error('Set DISCORD_TOKEN and CLIENT_ID first: add them to a .env file in this project folder in Termux, or export them.');
   process.exit(1);
 }
 
@@ -69,14 +72,15 @@ rest.put(route, { body: commands })
     "deploy": "node deploy-commands.js"
   },
   "dependencies": {
-    "discord.js": "^14.16.3"
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
   }
 }
 """,
             "index.js" to botIndex,
             "deploy-commands.js" to botDeploy,
             ".gitignore" to "node_modules/\n.env\n",
-            "README.md" to "# Discord bot\n\n1. Bot > Install discord.js\n2. Bot > Configure: add `DISCORD_TOKEN` (and `CLIENT_ID` for commands)\n3. Bot > Run\n\nAndroid may stop background processes; see Bot > Background execution.\n",
+            "README.md" to "# Discord bot\n\n1. Terminal > menu > Termux setup command, paste it in Termux once (installs Node.js and allows BloomCode to send commands).\n2. Terminal: type `npm install` and tap Run in Termux.\n3. In Termux, open the project folder (~/bloomcode/<project>) and create a `.env` file with `DISCORD_TOKEN=your-token` (and `CLIENT_ID=...` for deploy-commands.js). BloomCode never copies .env files to Termux.\n4. Terminal: type `node index.js` and tap Run in Termux.\n\nAndroid may stop Termux in the background; allow Termux to run unrestricted in battery settings and use `termux-wake-lock` for long-running bots.\n",
         )),
         Template("node", "Node.js", "Plain Node.js project with npm.", true, mapOf(
             "package.json" to "{\n  \"name\": \"node-app\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"main\": \"index.js\",\n  \"scripts\": {\n    \"start\": \"node index.js\"\n  }\n}\n",

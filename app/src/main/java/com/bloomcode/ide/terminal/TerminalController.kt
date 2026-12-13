@@ -2,6 +2,7 @@ package com.bloomcode.ide.terminal
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import com.bloomcode.ide.rpc.JobKind
 import com.bloomcode.ide.rpc.RpcManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -31,7 +33,7 @@ class TermLine(val text: String, val kind: LineKind)
  * BloomCode's own terminal. Every command runs in Android's /system/bin/sh (toybox tools) with the project folder as the
  * working directory; the directory and exported variables carry over from one command to the next. `git` is built in
  * (JGit), because Android ships no git binary. Programs that need a real terminal (nano, vim, top) are not supported.
- * Runtimes such as node and python are not part of Android; those can be sent to Termux.
+ * Runtimes such as node and python are not part of Android; [needsTermux] spots them and the screen runs them in Termux.
  */
 class TerminalController(
     private val app: Application,
@@ -42,8 +44,11 @@ class TerminalController(
     private val bin: File = File(app.filesDir, "usr/bin").apply { mkdirs() }
     private val stateFile = File(app.cacheDir, "term-state")
     private val envFile = File(app.filesDir, "term-env.sh")
+    private val historyFile = File(app.filesDir, "term-history")
 
     val lines = mutableStateListOf<TermLine>()
+    /** Changes whenever a line is added, so the screen keeps scrolling to the end even when old lines are trimmed. */
+    var tick by mutableIntStateOf(0); private set
     /** The unfinished output line (a prompt that is waiting for input, for example). */
     var current by mutableStateOf(""); private set
     var running by mutableStateOf(false); private set
@@ -66,7 +71,10 @@ class TerminalController(
     val history = ArrayList<String>()
     private var historyPos = 0
 
-    init { info("BloomCode terminal. Type help for what works here.") }
+    init {
+        loadHistory()
+        info("BloomCode terminal. Type help for what works here.")
+    }
 
     val prompt: String get() = "${shortPath(cwd)} $"
 
@@ -103,7 +111,7 @@ class TerminalController(
         flushCurrent()
         addLine(TermLine("$prompt $raw", LineKind.Input))
         if (cmd.isEmpty()) return
-        if (history.lastOrNull() != cmd) history += cmd
+        if (history.lastOrNull() != cmd) { history += cmd; saveHistory() }
         historyPos = history.size
         termuxSuggestion = null
         scope.launch { dispatch(cmd) }
@@ -122,8 +130,26 @@ class TerminalController(
     }
 
     fun clear() {
-        lines.clear(); cur.setLength(0); current = ""; termuxSuggestion = null
+        lines.clear(); cur.setLength(0); current = ""; termuxSuggestion = null; tick++
     }
+
+    /** True when [cmd] starts with a program that Android does not have (node, npm, python...) and only Termux provides. */
+    fun needsTermux(cmd: String): Boolean {
+        val first = firstWord(cmd)
+        return first in NEEDS_TERMUX && which(first) == null
+    }
+
+    /** Shows [cmd] as typed and says it goes to Termux, for commands started from the editor's Run action. */
+    fun announceTermux(cmd: String) {
+        flushCurrent()
+        addLine(TermLine("$prompt $cmd", LineKind.Input))
+        addLine(TermLine("${firstWord(cmd)} is not part of Android, so this runs in Termux.", LineKind.Info))
+        if (history.lastOrNull() != cmd) { history += cmd; saveHistory() }
+        historyPos = history.size
+    }
+
+    /** Clears the saved command history (the screen's output is untouched). */
+    fun clearHistory() { history.clear(); historyPos = 0; runCatching { historyFile.delete() } }
 
     fun allText(): String = lines.joinToString("\n") { it.text } + (if (current.isNotEmpty()) "\n$current" else "")
 
@@ -148,15 +174,16 @@ class TerminalController(
     // ---- dispatch ---------------------------------------------------------------------------------------------
 
     private suspend fun dispatch(cmd: String) {
-        val first = cmd.split(Regex("\\s+"))[0]
+        val first = firstWord(cmd)
         when (first) {
             "clear", "cls" -> { clear(); return }
             "help" -> { help(); return }
             "history" -> { history.forEachIndexed { i, h -> addLine(TermLine("${i + 1}  $h", LineKind.Output)) }; return }
             "git" -> { runBuiltin { gitCommand(splitArgs(cmd).drop(1)) }; return }
         }
-        if (first in NEEDS_TERMUX && which(first) == null) {
-            addLine(TermLine("$first is not available in this terminal (Android has no $first).", LineKind.Info))
+        if (needsTermux(cmd)) {
+            addLine(TermLine("$first needs Termux: Android has no $first, so this terminal cannot run it.", LineKind.Info))
+            addLine(TermLine("Tap \"Run in Termux\" below. Your project is copied there and the command runs in its folder.", LineKind.Info))
             termuxSuggestion = cmd
             return
         }
@@ -165,12 +192,17 @@ class TerminalController(
 
     private fun help() {
         listOf(
-            "Shell: Android sh with toybox tools (ls, cat, cp, mv, rm, mkdir, grep, sed, find, head, tail, wc, sort).",
-            "git: init, clone, status, add, commit, push, pull, fetch, log, branch, checkout, remote, diff.",
-            "Also: clear, history, help.",
-            "While a command runs, what you type is sent to it. Ctrl+C stops it.",
-            "Not here: node, npm, python and other runtimes, package managers, nano/vim/top.",
-            "Run those in Termux from the menu.",
+            "WORKS HERE (built-in terminal):",
+            "  Shell: Android sh with toybox tools (ls, cat, cp, mv, rm, mkdir, grep, sed, find, head, tail, wc, sort, echo, pwd, cd, export).",
+            "  Pipes, redirects, &&, ||, quotes and scripts run with sh. cd and export carry over to the next command.",
+            "  Commands run in the open project's folder. Android cannot run files directly, so use: sh script.sh",
+            "  git: init, clone, status, add, commit, push, pull, fetch, log, branch, checkout, remote, diff (built in).",
+            "  Also: clear, history, help. Up/Down on the key row recall earlier commands (saved between sessions).",
+            "  While a command runs, what you type is sent to it. Ctrl+C stops it and everything it started.",
+            "NEEDS TERMUX (not part of Android):",
+            "  node, npm, npx, yarn, pnpm, python, pip, pkg, apt, gcc, go, cargo, java, ruby, php, nano, vim and similar.",
+            "  Type one and tap \"Run in Termux\", or use the menu. Complex full-screen programs only work inside Termux.",
+            "  Install Termux and run the setup command once (menu > Termux setup command).",
         ).forEach { addLine(TermLine(it, LineKind.Info)) }
     }
 
@@ -191,6 +223,8 @@ class TerminalController(
             ok = true
         } catch (e: IdeException) {
             addLine(TermLine(e.message ?: "git failed", LineKind.Error))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             addLine(TermLine(e.message ?: e.javaClass.simpleName, LineKind.Error))
         } finally {
@@ -213,14 +247,17 @@ class TerminalController(
             when {
                 stopped -> addLine(TermLine("^C", LineKind.Info))
                 code == 127 -> {
-                    addLine(TermLine("command not found", LineKind.Error))
+                    addLine(TermLine("command not found. This terminal only has Android's shell tools; programs like node or python run in Termux.", LineKind.Error))
                     termuxSuggestion = cmd
                 }
+                code == 126 -> addLine(TermLine("exit 126: cannot execute. Android does not allow running project files directly; use: sh <file>  (scripts) or run it in Termux.", LineKind.Error))
                 code != 0 -> addLine(TermLine("exit $code", LineKind.Error))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             drain(); flushCurrent()
-            addLine(TermLine(e.message ?: "Could not run the command", LineKind.Error))
+            addLine(TermLine("Could not start the command: ${e.message ?: e.javaClass.simpleName}", LineKind.Error))
         } finally {
             proc = null
             running = false
@@ -232,13 +269,13 @@ class TerminalController(
     /** Runs on an IO thread. Returns the exit code. */
     private suspend fun execute(cmd: String): Int {
         stateFile.delete()
-        val dir = if (cwd.isDirectory) cwd else root
+        val dir = listOf(cwd, root, home).first { it.isDirectory }
         val script = buildString {
             append("[ -f \"\$BLOOM_ENV\" ] && . \"\$BLOOM_ENV\" 2>/dev/null\n")
             append("{ ").append(cmd).append("\n}\n")
             append("__rc=\$?\n")
             append("{ echo \"\$__rc\"; pwd; } > \"\$BLOOM_STATE\" 2>/dev/null\n")
-            append("export -p > \"\$BLOOM_ENV\" 2>/dev/null\n")
+            append("export -p 2>/dev/null | grep -v -E '^(export|declare -x|typeset -x) (PWD|OLDPWD|SHLVL|_)[= ]' > \"\$BLOOM_ENV\" 2>/dev/null\n")
             append("exit \$__rc\n")
         }
         val pb = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
@@ -330,6 +367,21 @@ class TerminalController(
     private fun addLine(l: TermLine) {
         lines.add(l)
         if (lines.size > MAX_LINES) repeat(500) { if (lines.isNotEmpty()) lines.removeAt(0) }
+        tick++
+    }
+
+    // ---- history ----------------------------------------------------------------------------------------------
+
+    private fun loadHistory() {
+        try {
+            if (historyFile.isFile) history.addAll(historyFile.readLines().filter { it.isNotBlank() }.takeLast(MAX_HISTORY))
+        } catch (_: Exception) {}
+        historyPos = history.size
+    }
+
+    private fun saveHistory() {
+        while (history.size > MAX_HISTORY) history.removeAt(0)
+        try { historyFile.writeText(history.joinToString("\n") + "\n") } catch (_: Exception) {}
     }
 
     // ---- git --------------------------------------------------------------------------------------------------
@@ -475,15 +527,19 @@ class TerminalController(
         return out
     }
 
+    private fun firstWord(cmd: String): String = cmd.trim().split(Regex("\\s+"))[0]
+
     private fun stripAnsi(s: String): String =
         if (s.indexOf('\u001B') < 0) s else s.replace(ANSI, "")
 
     companion object {
         private const val MAX_LINES = 4000
+        private const val MAX_HISTORY = 500
         private val ANSI = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007")
         private val NEEDS_TERMUX = setOf(
-            "node", "npm", "npx", "yarn", "pnpm", "python", "python3", "pip", "pip3", "pkg", "apt",
-            "nano", "vim", "vi", "gcc", "clang", "go", "cargo", "java", "ruby", "php",
+            "node", "npm", "npx", "yarn", "pnpm", "bun", "deno", "tsc", "ts-node", "nodemon", "python", "python3", "pip", "pip3",
+            "pkg", "apt", "apt-get", "nano", "vim", "vi", "gcc", "g++", "clang", "make", "cmake", "go", "cargo", "rustc",
+            "java", "javac", "kotlinc", "ruby", "php", "perl", "lua", "ssh", "scp", "rsync", "wget",
         )
     }
 }

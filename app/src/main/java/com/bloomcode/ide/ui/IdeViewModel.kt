@@ -193,7 +193,8 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         reloadProjects()
     }
 
-    fun <T> set(key: Preferences.Key<T>, value: T) { viewModelScope.launch { c.settingsRepo.set(key, value) } }
+    /** Saves one setting. It is written on the app's own scope, so leaving the screen or closing the app cannot cancel it. */
+    fun <T> set(key: Preferences.Key<T>, value: T) { c.settingsRepo.save(key, value) }
 
     private fun rpc(e: IdeEvent) = RpcManager.post(e)
 
@@ -507,6 +508,24 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun saveAllNow() { tabs.filter { it.dirty }.forEach { saveNow(it) } }
     /** Saves every modified tab and returns when the files are written (used before commit & push). */
     suspend fun saveAllBlocking() { saveAllNow() }
+    /** Re-reads open tabs (without unsaved edits) whose files were changed on disk, e.g. by a Termux sync. [rels] are project-relative paths. */
+    fun reloadFromDisk(rels: Collection<String>) {
+        val wanted = rels.map { it.replace('\\', '/') }.toSet()
+        viewModelScope.launch {
+            for (t in tabs.toList()) {
+                if (t.rel !in wanted || t.dirty) continue
+                val r = withContext(Dispatchers.IO) { ProjectFiles.read(t.file) }
+                if (r is ReadResult.Ok) {
+                    val text = r.text.replace("\r\n", "\n")
+                    t.savedText = text
+                    t.set(EditState(text, t.value.selection.start.coerceAtMost(text.length)))
+                    t.rev++; t.dirty = false
+                }
+            }
+            refreshTree()
+        }
+    }
+
     fun saveAll() { viewModelScope.launch { val n = tabs.count { it.dirty }; saveAllNow(); if (n > 0) toast("Saved $n file${if (n == 1) "" else "s"}") } }
 
     fun setLanguage(of: OpenFile, lang: Language) {

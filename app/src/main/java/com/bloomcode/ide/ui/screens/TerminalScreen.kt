@@ -1,13 +1,5 @@
 package com.bloomcode.ide.ui.screens
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,8 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,9 +24,6 @@ import com.bloomcode.ide.ui.IdeViewModel
 import com.bloomcode.ide.ui.components.*
 import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.editorFontFamily
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val QuickKeys = listOf("/", "-", ".", "|", ">", "&", "~", "$", "\"", "'")
 
@@ -42,40 +31,11 @@ private val QuickKeys = listOf("/", "-", ".", "|", ">", "&", "~", "$", "\"", "'"
 fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendingHandled: () -> Unit) {
     val t = vm.term
     val s by vm.settings.collectAsState()
-    val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
-
-    val askRun = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        vm.toast(if (ok) "Allowed. Run it again." else "Allow it in App info > Permissions > Additional permissions")
-    }
-    val askWrite = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-
-    fun openLink(intent: Intent) {
-        try { ctx.startActivity(intent) } catch (e: Exception) { vm.toast("Could not open that screen") }
-    }
-
-    fun termux(command: String) {
-        val p = vm.current ?: return vm.toast("Open a project first")
-        if (ctx.packageManager.getLaunchIntentForPackage(TERMUX) == null) return vm.toast("Termux is not installed")
-        if (ctx.checkSelfPermission(TERMUX_RUN_PERMISSION) != PackageManager.PERMISSION_GRANTED) return askRun.launch(TERMUX_RUN_PERMISSION)
-        if (!hasStorage(ctx)) {
-            if (Build.VERSION.SDK_INT >= 30) openLink(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))
-            else askWrite.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            return
-        }
-        scope.launch {
-            try {
-                vm.saveAllBlocking()
-                val dir = withContext(Dispatchers.IO) { exportForTermux(vm.c.projects.dir(p), p.id) }
-                val work = "\"\$HOME/bloomcode/${p.id}\""
-                sendToTermux(ctx, "mkdir -p $work && cp -rf \"${dir.path}/.\" $work/ && cd $work && { $command\n}; echo; exec bash")
-            } catch (e: Exception) { vm.toast(e.message ?: "Could not start Termux") }
-        }
-    }
+    val runner = rememberTermuxRunner(vm)
 
     fun send() {
         val text = input
@@ -83,13 +43,20 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         t.submit(text)
     }
 
-    LaunchedEffect(pending) { if (pending != null) { t.submit(pending); onPendingHandled() } }
-    LaunchedEffect(t.lines.size, t.current) {
+    // A command started from the editor's Run action: programs Android lacks (node, python...) go straight to Termux.
+    LaunchedEffect(pending) {
+        if (pending != null) {
+            if (t.needsTermux(pending)) { t.announceTermux(pending); runner.run(pending) } else t.submit(pending)
+            onPendingHandled()
+        }
+    }
+    LaunchedEffect(t.tick, t.current) {
         val n = t.lines.size + (if (t.current.isNotEmpty()) 1 else 0)
         if (n > 0) listState.scrollToItem(n - 1)
     }
 
-    val font = editorFontFamily(s)
+    // The terminal follows Settings > Editor: font family and size change here as soon as they change there.
+    val font: FontFamily = remember(s.editorFont, s.customFontPath) { editorFontFamily(s) }
     val size = (s.fontSize - 1).coerceIn(10, 20).sp
 
     Column(Modifier.fillMaxSize()) {
@@ -116,7 +83,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             t.termuxSuggestion?.let { cmd ->
-                BloomChip("Run in Termux: ${cmd.take(28)}", false, { t.termuxSuggestion = null; termux(cmd) }, leading = Icons.Rounded.OpenInNew)
+                BloomChip("Run in Termux: ${cmd.take(28)}", false, { t.termuxSuggestion = null; runner.run(cmd) }, leading = Icons.Rounded.OpenInNew)
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BloomChip("Ctrl+C", false, { t.interrupt() }, leading = Icons.Rounded.Stop)
@@ -128,7 +95,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BloomTextField(
                     input, { input = it }, Modifier.weight(1f), placeholder = if (t.running) "Send input to the command" else "Command",
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Go, onImeAction = ::send, monospace = true,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Go, onImeAction = ::send, monospace = true, fontFamily = font,
                 )
                 BloomIconButton(Icons.Rounded.Send, "Run", ::send, size = 48.dp)
             }
@@ -138,15 +105,18 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
 
     if (menu) BloomSheet({ menu = false }) {
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-            SettingsRow(Icons.Rounded.DeleteSweep, "Clear", null, onClick = { menu = false; t.clear() })
-            SettingsRow(Icons.Rounded.ContentCopy, "Copy output", null, onClick = { menu = false; clipboard.setText(AnnotatedString(t.allText())); vm.toast("Copied") })
-            SettingsRow(Icons.Rounded.OpenInNew, "Run in Termux", "Sends the typed command, or the last one", onClick = {
+            SettingsRow(Icons.Rounded.DeleteSweep, "Clear", "Empties the screen. Command history is kept", onClick = { menu = false; t.clear() })
+            SettingsRow(Icons.Rounded.ContentCopy, "Copy output", "Copies everything shown on the screen", onClick = { menu = false; clipboard.setText(AnnotatedString(t.allText())); vm.toast("Copied") })
+            SettingsRow(Icons.Rounded.History, "Clear command history", "Forgets the commands the Up and Down keys recall", onClick = { menu = false; t.clearHistory(); vm.toast("History cleared") })
+            SettingsRow(Icons.Rounded.OpenInNew, "Run in Termux", "Runs the typed command, or the last one, in a Termux session inside a copy of this project", onClick = {
                 menu = false
                 val cmd = input.trim().ifEmpty { t.history.lastOrNull().orEmpty() }
-                if (cmd.isEmpty()) vm.toast("Type a command first") else termux(cmd)
+                if (cmd.isEmpty()) vm.toast("Type a command first") else runner.run(cmd)
             })
-            SettingsRow(Icons.Rounded.Download, "Termux setup command", "Copy, then paste it in Termux once", onClick = { menu = false; clipboard.setText(AnnotatedString(TERMUX_SETUP)); vm.toast("Copied") })
-            SettingsRow(Icons.Rounded.CloudDownload, "Get Termux", "F-Droid", onClick = { menu = false; openLink(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/com.termux/"))) })
+            SettingsRow(Icons.Rounded.Sync, "Bring back changes from Termux", "Copies files the last Termux command changed (not .env or keys) into this project", onClick = { menu = false; runner.syncBack() })
+            SettingsRow(Icons.Rounded.Download, "Termux setup command", "Copy, then paste it in Termux once. Allows BloomCode to send commands and installs Node.js, Python, Git and nano", onClick = { menu = false; runner.copySetup() })
+            SettingsRow(Icons.Rounded.Terminal, "Open Termux", "Switch to the Termux app", onClick = { menu = false; runner.openTermux() })
+            SettingsRow(Icons.Rounded.CloudDownload, "Get Termux", "Install it from F-Droid or GitHub (the Google Play version does not work)", onClick = { menu = false; runner.getTermux() })
         }
     }
 }

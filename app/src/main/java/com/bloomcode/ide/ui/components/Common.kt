@@ -180,7 +180,7 @@ fun BloomTextField(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", label: String? = null,
     singleLine: Boolean = true, secret: Boolean = false, keyboardType: KeyboardType = KeyboardType.Text, imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {}, leading: ImageVector? = null, error: Boolean = false, minLines: Int = 1, focusRequester: FocusRequester? = null,
-    monospace: Boolean = false,
+    monospace: Boolean = false, fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val container by animateColorAsState(if (focused) Bloom.colors.fieldFocused else Bloom.colors.field, tween(200), label = "field")
@@ -191,7 +191,7 @@ fun BloomTextField(
         leadingIcon = leading?.let { { Icon(it, null, tint = Bloom.colors.muted) } },
         isError = error,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        textStyle = if (monospace) MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) else MaterialTheme.typography.bodyLarge,
+        textStyle = if (monospace) MaterialTheme.typography.bodyMedium.copy(fontFamily = fontFamily ?: androidx.compose.ui.text.font.FontFamily.Monospace) else MaterialTheme.typography.bodyLarge,
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).onFocusChanged { focused = it.isFocused }.let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
         shape = if (singleLine) BloomShape.pill else BloomShape.card,
         colors = TextFieldDefaults.colors(

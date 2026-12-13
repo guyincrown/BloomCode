@@ -21,7 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bloomcode.ide.data.AppSettings
 import com.bloomcode.ide.data.Keys
 import com.bloomcode.ide.editor.Language
@@ -47,9 +49,13 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             val dir = File(ctx.filesDir, "fonts").apply { mkdirs() }
-            val out = File(dir, "custom.ttf")
-            ctx.contentResolver.openInputStream(uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-            android.graphics.Typeface.createFromFile(out) // throws if not a font
+            // A new file name per import: the editor caches fonts by path, so reusing one name would keep showing the old font.
+            val out = File(dir, "custom-${System.currentTimeMillis()}.ttf")
+            try {
+                ctx.contentResolver.openInputStream(uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                android.graphics.Typeface.createFromFile(out) // throws if not a font
+            } catch (e: Exception) { out.delete(); throw e }
+            dir.listFiles()?.filter { it.name.startsWith("custom") && it != out }?.forEach { it.delete() }
             vm.set(Keys.customFontPath, out.absolutePath); vm.set(Keys.editorFont, 2); vm.toast("Font imported")
         } catch (e: Exception) { vm.toast("That file is not a usable font") }
     }
@@ -96,13 +102,14 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                         }
                     }
                 }
-                SwitchRow(Icons.Rounded.DarkMode, "Black background", if (dark) null else "Dark theme only", s.amoled, { vm.set(Keys.amoled, it) }, enabled = dark)
-                SwitchRow(Icons.Rounded.Animation, "Animations", null, s.animations, { vm.set(Keys.animations, it) })
-                SwitchRow(Icons.Rounded.Vibration, "Haptics", null, s.haptics, { vm.set(Keys.haptics, it) })
+                SwitchRow(Icons.Rounded.DarkMode, "Black background", if (dark) "Pure black canvas in the dark theme; off gives a dark grey one" else "Dark theme only", s.amoled, { vm.set(Keys.amoled, it) }, enabled = dark)
+                SwitchRow(Icons.Rounded.Animation, "Animations", "Theme colour fades, press bounce and screen transitions", s.animations, { vm.set(Keys.animations, it) })
+                SwitchRow(Icons.Rounded.Vibration, "Haptics", "A light vibration when you tap buttons, chips and switches", s.haptics, { vm.set(Keys.haptics, it) })
             }
             SectionLabel("Editor")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                StepperRow(Icons.Rounded.FormatSize, "Font size", s.fontSize, 10..28) { vm.set(Keys.fontSize, it) }
+                StepperRow(Icons.Rounded.FormatSize, "Font size", s.fontSize, 10..28, "Editor text size in sp; the terminal follows it") { vm.set(Keys.fontSize, it) }
+                EditorPreview(s)
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Font", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,20 +121,20 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                         if (s.customFontPath.isNotEmpty()) BloomChip("Replace", false, { fontPicker.launch(arrayOf("*/*")) })
                     }
                 }
-                StepperRow(Icons.Rounded.KeyboardTab, "Tab size", s.tabSize, 2..8) { vm.set(Keys.tabSize, it) }
-                SwitchRow(Icons.Rounded.SpaceBar, "Indent with spaces", null, s.useSpaces, { vm.set(Keys.useSpaces, it) })
-                SwitchRow(Icons.Rounded.FormatListNumbered, "Line numbers", null, s.lineNumbers, { vm.set(Keys.lineNumbers, it) })
-                SwitchRow(Icons.Rounded.WrapText, "Word wrap", null, s.wordWrap, { vm.set(Keys.wordWrap, it) })
-                SwitchRow(Icons.Rounded.FormatIndentIncrease, "Auto-indent", null, s.autoIndent, { vm.set(Keys.autoIndent, it) })
-                SwitchRow(Icons.Rounded.DataObject, "Auto-close brackets and quotes", null, s.autoClose, { vm.set(Keys.autoClose, it) })
-                SwitchRow(Icons.Rounded.Save, "Auto-save", null, s.autoSave, { vm.set(Keys.autoSave, it) })
-                SwitchRow(Icons.Rounded.HighlightAlt, "Highlight current line", null, s.highlightLine, { vm.set(Keys.highlightLine, it) })
-                SwitchRow(Icons.Rounded.Keyboard, "Symbol bar", null, s.symbolBar, { vm.set(Keys.symbolBar, it) })
-                SettingsRow(Icons.Rounded.Code, "Languages", null, onClick = { page = "languages" })
+                StepperRow(Icons.Rounded.KeyboardTab, "Tab size", s.tabSize, 2..8, "Spaces added by Tab, auto-indent and Format") { vm.set(Keys.tabSize, it) }
+                SwitchRow(Icons.Rounded.SpaceBar, "Indent with spaces", "Off inserts a real tab character instead", s.useSpaces, { vm.set(Keys.useSpaces, it) })
+                SwitchRow(Icons.Rounded.FormatListNumbered, "Line numbers", "Show the number gutter beside the code", s.lineNumbers, { vm.set(Keys.lineNumbers, it) })
+                SwitchRow(Icons.Rounded.WrapText, "Word wrap", "Wrap long lines instead of scrolling sideways (files over 60,000 characters always scroll)", s.wordWrap, { vm.set(Keys.wordWrap, it) })
+                SwitchRow(Icons.Rounded.FormatIndentIncrease, "Auto-indent", "Keep the previous line's indentation when you press Enter", s.autoIndent, { vm.set(Keys.autoIndent, it) })
+                SwitchRow(Icons.Rounded.DataObject, "Auto-close brackets and quotes", "Typing ( [ { ' \" or ` also types the closing one", s.autoClose, { vm.set(Keys.autoClose, it) })
+                SwitchRow(Icons.Rounded.Save, "Auto-save", "Saves a moment after you stop typing", s.autoSave, { vm.set(Keys.autoSave, it) })
+                SwitchRow(Icons.Rounded.HighlightAlt, "Highlight current line", "Tints the line the cursor is on", s.highlightLine, { vm.set(Keys.highlightLine, it) })
+                SwitchRow(Icons.Rounded.Keyboard, "Symbol bar", "Row of brackets and symbols above the keyboard", s.symbolBar, { vm.set(Keys.symbolBar, it) })
+                SettingsRow(Icons.Rounded.Code, "Languages", "What each language supports: highlighting, autocomplete, running", onClick = { page = "languages" })
             }
             SectionLabel("Files")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
-                SwitchRow(Icons.Rounded.VisibilityOff, "Show hidden files", null, s.showHiddenFiles, { vm.set(Keys.showHiddenFiles, it) })
+                SwitchRow(Icons.Rounded.VisibilityOff, "Show hidden files", "Also list .git and .gradle in the file tree", s.showHiddenFiles, { vm.set(Keys.showHiddenFiles, it) })
             }
             SectionLabel("Discord")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
@@ -147,12 +154,31 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     }
 }
 
+/** Shows the chosen editor font, size and syntax colours right in Settings, so every change is visible at once. */
+@Composable
+private fun EditorPreview(s: AppSettings) {
+    val dark = LocalIsDark.current
+    val family = remember(s.editorFont, s.customFontPath) { com.bloomcode.ide.ui.theme.editorFontFamily(s) }
+    fun c(k: com.bloomcode.ide.editor.Tok) = com.bloomcode.ide.ui.theme.syntaxColor(k, dark)
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        withStyle(androidx.compose.ui.text.SpanStyle(color = c(com.bloomcode.ide.editor.Tok.Keyword))) { append("const ") }
+        append("greeting = ")
+        withStyle(androidx.compose.ui.text.SpanStyle(color = c(com.bloomcode.ide.editor.Tok.String))) { append("'Hello, BloomCode'") }
+        append(";\n")
+        withStyle(androidx.compose.ui.text.SpanStyle(color = c(com.bloomcode.ide.editor.Tok.Comment))) { append("// ${s.indentUnit.replace("\t", "tab")}indent preview") }
+    }
+    Text(
+        text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(BloomShape.card).background(Bloom.colors.editorBg).padding(14.dp),
+        fontFamily = family, fontSize = s.fontSize.sp, lineHeight = (s.fontSize * 1.5f).sp, color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
 @Composable
 private fun BackHandlerCompat(onBack: () -> Unit) = androidx.activity.compose.BackHandler(onBack = onBack)
 
 @Composable
-private fun StepperRow(icon: ImageVector, title: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
-    SettingsRow(icon, title, trailing = {
+private fun StepperRow(icon: ImageVector, title: String, value: Int, range: IntRange, subtitle: String? = null, onChange: (Int) -> Unit) {
+    SettingsRow(icon, title, subtitle, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BloomIconButton(Icons.Rounded.Remove, "Decrease $title", { onChange((value - 1).coerceIn(range)) }, enabled = value > range.first)
             Text("$value", Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

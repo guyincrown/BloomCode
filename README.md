@@ -23,9 +23,12 @@ Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSd
   Kotlin, C, C++, Go, Rust, PHP, Ruby, Dart, Swift, Lua, Shell, SQL, JSON, YAML, XML, Discord bot, package.json, .env,
   .gitignore, Dockerfile and more), with optional starter code and folder creation.
 * **Projects:** create/rename/delete, files and folders create/rename/move/delete, ZIP and folder import/export.
-* **Terminal:** BloomCode's own terminal. Android `sh` with toybox tools, project folder as working directory, `cd` and `export`
-  carry over between commands, Ctrl+C, history, and a built-in `git` (JGit). Node, npm and Python are not part of Android: the
-  terminal offers to run those in Termux (see `docs/RUNTIME.md`).
+* **Terminal:** BloomCode's own terminal. Android `sh` with toybox tools, the open project folder as working directory, `cd` and
+  `export` carry over between commands, Ctrl+C, saved command history, output that follows your editor font and size, and a
+  built-in `git` (JGit). Node, npm, Python and other runtimes are not part of Android: the terminal says which commands need
+  Termux and offers **Run in Termux** (see `docs/RUNTIME.md`).
+* **Termux integration:** one-time setup command, guided permissions that continue your command by themselves, a real Termux
+  session in a copy of the project, secrets (`.env`, keys) never exported, and changed files brought back on demand.
 * **Run code:** JavaScript runs with Node through Termux. HTML opens in a preview.
 * **Git:** init, clone, status, diff, stage/unstage, commit, push, pull, fetch, branches, history, GitHub token (JGit).
 * **Discord Rich Presence** with central privacy enforcement.
@@ -67,7 +70,8 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 * Bot tokens live in `.env` inside Termux. The GitHub token is stored AES-256-GCM encrypted with an Android Keystore key.
 * Output is redacted (registered secrets, Discord token shapes, GitHub token shapes, `KEY=value` secrets) before it reaches
   the terminal, bot console or Rich Presence. Rich Presence never shows command text, env values or sensitive file names.
-* Shared-storage access is only used so Termux can read your project files.
+* Shared-storage access is only used so Termux can read your project files. `.env` files (all variants), private keys, keystores and
+  credential files are never copied to shared storage or into Termux, and are never imported back.
 
 ## Known limitations
 

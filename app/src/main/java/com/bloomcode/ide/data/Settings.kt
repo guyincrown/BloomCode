@@ -4,8 +4,12 @@ import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.bloomcode.ide.rpc.RpcSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private val Context.store by preferencesDataStore("bloomcode_settings")
 
@@ -116,5 +120,11 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    /** Lives as long as the process, so a setting changed just before the screen closes is still written to disk. */
+    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     suspend fun <T> set(key: Preferences.Key<T>, value: T) { context.store.edit { it[key] = value } }
+
+    /** Fire-and-forget write that survives the caller's scope being cancelled. */
+    fun <T> save(key: Preferences.Key<T>, value: T) { writer.launch { try { set(key, value) } catch (e: Exception) { android.util.Log.w("BloomSettings", "Could not save setting ${key.name}", e) } } }
 }
