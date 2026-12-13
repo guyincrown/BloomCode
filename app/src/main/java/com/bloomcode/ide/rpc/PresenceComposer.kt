@@ -76,7 +76,7 @@ object RpcAssets {
  * can bypass them.
  */
 object PresenceComposer {
-    const val IDLE_AFTER_MS = 10 * 60_000L
+    const val IDLE_AFTER_MS = 10_000L
     private const val MAX_NAME = 40
 
     class Vis(private val s: RpcSettings, private val st: PresenceState, private val category: Category, private val fileOverride: String? = null, private val langOverride: Language? = null) {

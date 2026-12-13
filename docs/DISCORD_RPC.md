@@ -64,7 +64,7 @@ By default BloomCode sends the raw GitHub URL of each image, so no Developer Por
 | `lang_php`, `lang_go`, `lang_rust`, `lang_sql`, `lang_shell`, `lang_yaml` | `lang_*.png` | editing `.php .go .rs .sql .sh/.bash .yaml/.yml` (recognised by extension only; the file name is never sent) |
 | `act_editing` | `act_editing.png` | editing a file in a language without its own icon |
 | `act_terminal`, `act_termux`, `act_git`, `act_build`, `act_bot`, `act_search` | `act_*.png` | terminal / Termux run / Git / build / bot / search activity |
-| `act_idle` | `images (22).png` | idle for 10 minutes |
+| `act_idle` | `images (22).png` | idle for 10 seconds |
 
 Language icons win over activity icons while you edit. Private mode and hidden categories show no small image.
 The activity text (details and state) links to https://github.com/guyincrown/BloomCode/releases/ ; the existing Website button is kept.
