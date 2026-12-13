@@ -61,6 +61,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
     if (project == null) {
         Column(Modifier.fillMaxSize()) {
             BloomTopBar("Code")
+            com.bloomcode.ide.ui.components.ProjectPicker(vm)
             EmptyState(Icons.Rounded.Code, "No project open", "Open or create a project to start editing.", Modifier.weight(1f), "Go to projects", onOpenProjects)
         }
         return
@@ -82,6 +83,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
                 if (of != null) BloomIconButton(Icons.Rounded.MoreVert, "More", { showMore = true })
             },
         )
+        if (!imeVisible) com.bloomcode.ide.ui.components.ProjectPicker(vm)
         TabsRow(vm)
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
         if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)

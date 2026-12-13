@@ -19,6 +19,8 @@ object RpcAssets {
     const val LARGE = "bloomcode_logo"
     /** Public https image for the small icon on the Profile page (the GitHub avatar when signed in). Set by the app. */
     @Volatile var profileImageUrl: String? = null
+    /** Shown on the Profile page when no GitHub account is signed in. */
+    const val PROFILE_FALLBACK_URL = "https://raw.githubusercontent.com/guyincrown/BloomCodeassets/main/profile-icon-design-free-vector.jpg"
     fun smallKey(lang: Language): String? = lang.rpcKey?.let { "lang_$it" }
     val allSmallKeys: List<Pair<String, Language>> = Language.entries.mapNotNull { l -> smallKey(l)?.let { it to l } }
 
@@ -311,7 +313,7 @@ object PresenceComposer {
             st.section == Section.Code && st.editing && st.file != null
         val state = if (inEditor) position(Vis(s, st, Category.Editing).project, st) else l.state
         val ext = if (lang == null && !s.privateMode && s.showLanguage && s.shareEditing && l.category == Category.Editing) RpcAssets.extLanguage(st.file) else null
-        val photo = if (l.category == Category.Profile && !s.privateMode && s.shareProfile) RpcAssets.profileImageUrl else null
+        val photo = if (l.category == Category.Profile && !s.privateMode && s.shareProfile) (RpcAssets.profileImageUrl ?: RpcAssets.PROFILE_FALLBACK_URL) else null
         val small = photo ?: lang?.let { RpcAssets.smallKey(it) } ?: ext?.first ?: l.icon?.takeIf { !s.privateMode }
         fun safe(t: String?) = t?.let { Redactor.redact(it).filter { c -> !c.isISOControl() }.take(128) }?.takeIf { it.length >= 2 }
         return RpcActivity(

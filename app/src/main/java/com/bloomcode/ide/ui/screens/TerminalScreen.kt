@@ -69,6 +69,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             if (t.running) BloomIconButton(Icons.Rounded.Stop, "Stop", { t.interrupt() })
             BloomIconButton(Icons.Rounded.MoreVert, "More", { menu = true })
         })
+        ProjectPicker(vm)
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             items(t.lines.size) { i ->

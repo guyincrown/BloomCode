@@ -98,6 +98,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
             if (isRepo) BloomIconButton(Icons.Rounded.AccountTree, "Branches", { run("Loading", block = { git.branches(dir) }) { branches = it; sheet = "branches" } })
             BloomIconButton(Icons.Rounded.MoreVert, "More", { sheet = "more" })
         })
+        ProjectPicker(vm)
         if (!isRepo) {
             EmptyState(Icons.Rounded.AccountTree, "Not a repository", "Initialize Git to track changes.", actionLabel = "Initialize",
                 onAction = { run("Initializing", block = { git.init(dir) }) { RpcManager.post(IdeEvent.Git(GitAction.Init)); vm.refreshTree() } })
