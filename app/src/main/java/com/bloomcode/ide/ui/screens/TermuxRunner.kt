@@ -80,7 +80,7 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
         if (i == null) vm.toast("Termux is not installed") else start(i)
     }
 
-    fun setKeepAwake(on: Boolean) { keepAwake = on; prefs.edit().putBoolean("keep_awake", on).apply() }
+    fun updateKeepAwake(on: Boolean) { keepAwake = on; prefs.edit().putBoolean("keep_awake", on).apply() }
 
     /** One screen with everything the Termux link needs, and what to do about each missing piece. */
     fun showStatus() {

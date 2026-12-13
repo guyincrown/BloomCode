@@ -128,7 +128,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
                 if (cmd.isEmpty()) vm.toast("Type a command first") else runner.run(cmd)
             })
             SettingsRow(Icons.Rounded.Info, "Termux status", "Shows what is installed, allowed or missing, and fixes the next step", onClick = { menu = false; runner.showStatus() })
-            SwitchRow(Icons.Rounded.Bolt, "Keep Termux awake", "Holds a wake lock while a command runs, so a bot is not paused with the screen off. Also allow Termux to run unrestricted in battery settings", runner.keepAwake, { runner.setKeepAwake(it) })
+            SwitchRow(Icons.Rounded.Bolt, "Keep Termux awake", "Holds a wake lock while a command runs, so a bot is not paused with the screen off. Also allow Termux to run unrestricted in battery settings", runner.keepAwake, { runner.updateKeepAwake(it) })
             SettingsRow(Icons.Rounded.Sync, "Bring back changes from Termux", "Copies files the last Termux command changed (not .env or keys) into this project", onClick = { menu = false; runner.syncBack() })
             SettingsRow(Icons.Rounded.Download, "Termux setup command", "Copy, then paste it in Termux once. Allows BloomCode to send commands and installs Node.js, Python, Git and nano", onClick = { menu = false; runner.copySetup() })
             SettingsRow(Icons.Rounded.Terminal, "Open Termux", "Switch to the Termux app", onClick = { menu = false; runner.openTermux() })
