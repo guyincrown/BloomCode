@@ -25,6 +25,7 @@ object RpcAssets {
     /** Asset key -> file name in github.com/guyincrown/BloomCodeassets (see docs/DISCORD_RPC.md). */
     private val githubFiles = mapOf(
         "bloomcode_logo" to "IMG_20261211_193218.jpg",
+        "idle_rpc" to "idle_rpc.png",
         "lang_html" to "5968267.png",
         "lang_typescript" to "images (16).png",
         "lang_javascript" to "images (18).png",
@@ -288,7 +289,7 @@ object PresenceComposer {
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
             state = safe(state),
-            largeKey = RpcAssets.LARGE,
+            largeKey = if (l.details == "Idle") "idle_rpc" else RpcAssets.LARGE,
             largeText = "BloomCode",
             smallKey = small,
             smallText = when { lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
