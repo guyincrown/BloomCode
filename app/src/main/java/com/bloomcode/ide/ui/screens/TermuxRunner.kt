@@ -145,12 +145,14 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
     internal fun onRunPermission(granted: Boolean) {
         requesting = false
         if (granted) { proceed(); return }
-        if (pending == null) return
+        val cmd = pending ?: return
+        // Some phones (Xiaomi/MIUI and others) deny this permission without showing a dialog. Keep the command usable anyway.
+        try { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Command", cmd)) } catch (_: Exception) {}
         prompt = TermuxPrompt(
-            "Permission needed",
-            "Without \"Run commands in Termux environment\" BloomCode cannot start anything in Termux. Nothing was run.",
-            "Try again",
-        ) { askRunPermission() }
+            "Allow it in App info",
+            "Android did not grant \"Run commands in Termux environment\". Tap Open App info, then Permissions (on Xiaomi: Other permissions) and allow \"Run commands in Termux environment\". BloomCode continues with your command when you come back. Your command was also copied, so you can paste it in Termux yourself.",
+            "Open App info",
+        ) { waitingForSettings = true; start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))) }
     }
 
     internal fun onWritePermission(granted: Boolean) {
