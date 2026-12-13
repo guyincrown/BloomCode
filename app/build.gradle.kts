@@ -14,6 +14,12 @@ val discordAppId: String = (System.getenv("DISCORD_APPLICATION_ID")
 // asset keys uploaded in the Discord Developer Portal.
 val rpcAssetBaseUrl: String = (System.getenv("RPC_ASSET_BASE_URL") ?: (project.findProperty("RPC_ASSET_BASE_URL") as String?) ?: "").trim()
 
+// GitHub OAuth App client id (Device Flow). Public value, never a secret; the client SECRET must never be put in the app.
+val githubClientId: String = (System.getenv("BLOOM_GITHUB_CLIENT_ID") ?: (project.findProperty("GITHUB_CLIENT_ID") as String?) ?: "Ov23liF0Kecm13zvvZ9l").trim()
+// Google OAuth *web* client id, used as serverClientId for Google sign-in. Empty = Google backup is hidden in the UI.
+val googleWebClientId: String = (System.getenv("GOOGLE_WEB_CLIENT_ID") ?: (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?)
+    ?: "927732749359-ie08gcnol8pknshoe0oegebcc4mihpj4.apps.googleusercontent.com").trim()
+
 // The Discord Social SDK AAR ships headers and native libraries under prefab/ and jni/. Extract them once so the
 // CMake bridge can link against them directly instead of relying on Prefab resolution of a local file AAR.
 val discordSdkDir = layout.buildDirectory.dir("discord-sdk")
@@ -33,9 +39,11 @@ android {
         applicationId = "com.bloomcode.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
+        buildConfigField("String", "GITHUB_CLIENT_ID", "\"${githubClientId}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")
         buildConfigField("String", "RPC_ASSET_BASE_URL", "\"${rpcAssetBaseUrl}\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
@@ -128,5 +136,17 @@ dependencies {
         exclude(group = "org.apache.httpcomponents")
     }
     implementation("org.slf4j:slf4j-nop:1.7.36")
+
+    // Hub: background checks and the offline commit queue; libsodium sealed box for Actions secrets.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("com.goterl:lazysodium-android:5.1.0@aar")
+    implementation("net.java.dev.jna:jna:5.14.0@aar")
+
+    // Google sign-in (Credential Manager) and Drive appDataFolder authorization.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
 }

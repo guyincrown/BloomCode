@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Commands run in Termux. Project files are copied to shared storage so Termux can read them. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -56,6 +58,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Notification buttons (Re-run failed jobs, Restart bot). Not exported: only BloomCode's own PendingIntents reach it. -->
+        <receiver android:name=".hub.HubReceiver" android:exported="false" />
+
+        <service android:name=".rpc.IdleService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Discord Rich Presence showing Idle while the IDE is in the background" />
+        </service>
 
         <!-- Voice-call service from the Discord SDK; not used by Rich Presence. -->
         <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />

@@ -53,6 +53,8 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     var branches by remember { mutableStateOf<List<BranchInfo>>(emptyList()) }
     var commits by remember { mutableStateOf<List<CommitInfo>>(emptyList()) }
     var hasToken by remember { mutableStateOf(vm.c.secrets.gitToken() != null) }
+    var blocked by remember { mutableStateOf<com.bloomcode.ide.hub.SecretBlockedException?>(null) }
+    var retryBlocked by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun refresh() { scope.launch {
         isRepo = git.isRepo(dir)
@@ -67,6 +69,11 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         if (job != null) RpcManager.post(IdeEvent.JobStarted(id, job))
         scope.launch {
             try { val r = withContext(Dispatchers.IO) { block() }; if (job != null) RpcManager.post(IdeEvent.JobFinished(id, true)); ok(r) }
+            catch (e: com.bloomcode.ide.hub.SecretBlockedException) {
+                if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false))
+                blocked = e
+                retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, ok) }
+            }
             catch (e: Exception) { if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false)); vm.toast(e.message ?: "Git error") }
             finally { working = null; refresh() }
         }
@@ -75,6 +82,16 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     val appSettings by vm.settings.collectAsState()
     val identityOk = appSettings.gitName.isNotBlank() && appSettings.gitEmail.isNotBlank()
     val ready = hasToken && status?.hasRemote == true && identityOk
+
+    blocked?.let { b ->
+        SecretGuardDialog(
+            b.findings,
+            onIgnore = { f -> blocked = null; retryBlocked = null; run("Updating .gitignore", block = { com.bloomcode.ide.hub.SecretGuard.addToGitignore(dir, f); git.unstage(dir, listOf(f)) }) {} },
+            onUnstage = { f -> blocked = null; retryBlocked = null; run("Unstaging", block = { git.unstage(dir, listOf(f)) }) {} },
+            onAnyway = { val r = retryBlocked; blocked = null; retryBlocked = null; r?.invoke() },
+            onDismiss = { blocked = null; retryBlocked = null },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Git", subtitle = working ?: project.name, actions = {

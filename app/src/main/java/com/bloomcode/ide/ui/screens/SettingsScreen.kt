@@ -78,6 +78,15 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Settings")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 16.dp)) {
+            SectionLabel("Profile")
+            SettingsCard {
+                val profiles by vm.c.profiles.profiles.collectAsState()
+                val activeId by vm.c.profiles.activeId.collectAsState()
+                val me = profiles.firstOrNull { it.id == activeId } ?: profiles.first()
+                SettingsRow(Icons.Rounded.AccountCircle, me.name, if (me.googleEmail.isEmpty()) "Local profile. Tap to manage profiles, sign in and backups." else me.googleEmail,
+                    onClick = { com.bloomcode.ide.hub.HubNav.request.value = com.bloomcode.ide.hub.NavRequest("profile", null, null) },
+                    leading = { ProfileAvatar(me, 36.dp) })
+            }
             SectionLabel("Appearance")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
                 val dark = LocalIsDark.current
@@ -225,6 +234,7 @@ private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: 
         SwitchRow(Icons.Rounded.Terminal, "Terminal", null, s.rpc.shareTerminal, { vm.set(Keys.rpcTerminal, it) }, enabled = open)
         SwitchRow(Icons.Rounded.AccountTree, "Git", null, s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Build, "Builds", null, s.rpc.shareBuild, { vm.set(Keys.rpcBuild, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.Bedtime, "Stay Idle in other apps", "Keeps \"Idle\" on Discord while BloomCode is in the background (shows a small notification). Battery savers may still stop it.", s.rpc.keepIdleInBackground, { vm.set(Keys.rpcKeepIdle, it) })
     }
     Text("Command text, tokens and .env values are never shown.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }

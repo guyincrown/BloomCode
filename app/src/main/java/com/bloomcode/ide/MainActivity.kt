@@ -1,5 +1,6 @@
 package com.bloomcode.ide
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        handleHubIntent(intent)
         RpcManager.initialize(this)
         RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.AppOpened)
         setContent {
@@ -37,7 +39,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); RpcManager.onForeground(this) }
-    override fun onStop() { RpcManager.onBackground(); vm.saveAll(); super.onStop() }
-    override fun onDestroy() { if (isFinishing) RpcManager.shutdown(); super.onDestroy() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleHubIntent(intent) }
+
+    /** A notification tap asks to open a Hub section (and maybe a repo and a run). */
+    private fun handleHubIntent(i: Intent?) {
+        val section = i?.getStringExtra("hub_section") ?: return
+        com.bloomcode.ide.hub.HubNav.request.value = com.bloomcode.ide.hub.NavRequest(
+            section, i.getStringExtra("hub_repo"), i.getLongExtra("hub_run", 0L).takeIf { it != 0L })
+        i.removeExtra("hub_section")
+    }
+
+    override fun onStart() { super.onStart(); com.bloomcode.ide.rpc.IdleService.stop(this); RpcManager.onForeground(this) }
+    override fun onStop() {
+        RpcManager.onBackground(); vm.saveAll()
+        com.bloomcode.ide.data.BackupWorker.schedule(this)
+        val r = vm.c.settings.rpc
+        if (r.enabled && r.keepIdleInBackground && !isChangingConfigurations) com.bloomcode.ide.rpc.IdleService.start(this)
+        super.onStop()
+    }
+    override fun onDestroy() { if (isFinishing && !com.bloomcode.ide.rpc.IdleService.running) RpcManager.shutdown(); super.onDestroy() }
 }

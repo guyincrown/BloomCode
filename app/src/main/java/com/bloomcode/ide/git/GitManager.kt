@@ -20,7 +20,18 @@ class CommitInfo(val id: String, val message: String, val author: String, val ti
 class GitStatus(val branch: String?, val changes: List<FileChange>, val ahead: Int, val behind: Int, val hasRemote: Boolean, val remoteUrl: String?, val detached: Boolean)
 
 /** Practical Git on top of JGit (pure Java; no git binary exists on Android). All calls block: run them off the main thread. */
-class GitManager(private val token: () -> String?, private val identity: () -> Pair<String, String>) {
+class GitManager(private val token: () -> String?, private val identity: () -> Pair<String, String>, private val guardOn: () -> Boolean = { true }) {
+
+    /** Set by the UI for exactly one commit after the user chose "Commit anyway" in the secret guard dialog. */
+    @Volatile var allowSecretsOnce = false
+
+    /** Branch name for new repositories (comes from the active profile). */
+    @Volatile var defaultBranch: () -> String = { "main" }
+
+    /** Hooks for Hub notifications. Called on the calling (background) thread; they must not throw. */
+    @Volatile var onPushed: ((File) -> Unit)? = null
+    @Volatile var onPushRejected: ((String) -> Unit)? = null
+    @Volatile var onBlocked: ((List<String>) -> Unit)? = null
 
     private fun open(dir: File): Git {
         if (!File(dir, ".git").exists()) throw IdeException("This project is not a Git repository yet")
@@ -29,7 +40,7 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
 
     private fun creds(): CredentialsProvider? = token()?.let { UsernamePasswordCredentialsProvider("x-access-token", it) }
 
-    private fun <T> guard(block: () -> T): T = try { block() } catch (e: IdeException) { throw e } catch (e: Exception) { throw IdeException(friendly(e)) }
+    private fun <T> guard(block: () -> T): T = try { block() } catch (e: IdeException) { throw e } catch (e: com.bloomcode.ide.hub.SecretBlockedException) { throw e } catch (e: Exception) { throw IdeException(friendly(e)) }
 
     private fun friendly(e: Exception): String {
         val m = e.message.orEmpty()
@@ -44,7 +55,7 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
 
     fun isRepo(dir: File) = File(dir, ".git").exists()
 
-    fun init(dir: File) = guard { Git.init().setDirectory(dir).setInitialBranch("main").call().close() }
+    fun init(dir: File) = guard { Git.init().setDirectory(dir).setInitialBranch(defaultBranch().ifBlank { "main" }).call().close() }
 
     fun clone(url: String, dir: File, onProgress: (String, Int) -> Unit) = guard {
         val pm = object : ProgressMonitor {
@@ -114,6 +125,15 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         open(dir).use { git ->
             val st = git.status().call()
             if (st.added.isEmpty() && st.changed.isEmpty() && st.removed.isEmpty()) throw IdeException("Nothing is staged")
+            val allow = allowSecretsOnce; allowSecretsOnce = false
+            if (guardOn() && !allow) {
+                // Scans the working-tree copy of every staged file (added or changed).
+                val found = (st.added + st.changed).flatMap { com.bloomcode.ide.hub.SecretGuard.scanFile(dir, it) }
+                if (found.isNotEmpty()) {
+                    runCatching { onBlocked?.invoke(found.map { it.file }.distinct()) }
+                    throw com.bloomcode.ide.hub.SecretBlockedException(found)
+                }
+            }
             git.commit().setMessage(message.trim()).setAuthor(name, email).setCommitter(name, email).call().name.take(7)
         }
     }
@@ -212,7 +232,18 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         }
     }
 
-    fun push(dir: File): String = guard {
+    fun push(dir: File): String {
+        try {
+            val r = pushInner(dir)
+            runCatching { onPushed?.invoke(dir) }
+            return r
+        } catch (e: IdeException) {
+            if (e.message.orEmpty().startsWith("Push rejected")) runCatching { onPushRejected?.invoke(e.message.orEmpty()) }
+            throw e
+        }
+    }
+
+    private fun pushInner(dir: File): String = guard {
         open(dir).use { git ->
             if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured. Add one first.")
             if (token() == null) throw IdeException("Add a GitHub token in Git > More > GitHub setup.")

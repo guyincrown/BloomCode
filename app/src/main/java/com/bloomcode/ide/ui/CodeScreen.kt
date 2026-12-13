@@ -84,6 +84,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         )
         TabsRow(vm)
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
+        if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (of == null) {

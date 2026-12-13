@@ -55,6 +55,8 @@ jobs:
       - name: Build release APK
         env:
           DISCORD_APPLICATION_ID: ${{ vars.DISCORD_APPLICATION_ID || '1581243410042454161' }}
+          BLOOM_GITHUB_CLIENT_ID: ${{ vars.BLOOM_GITHUB_CLIENT_ID || 'Ov23liF0Kecm13zvvZ9l' }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID || '927732749359-ie08gcnol8pknshoe0oegebcc4mihpj4.apps.googleusercontent.com' }}
           BLOOM_KEYSTORE_PASSWORD: ${{ secrets.BLOOM_KEYSTORE_PASSWORD }}
           BLOOM_KEY_ALIAS: ${{ secrets.BLOOM_KEY_ALIAS }}
           BLOOM_KEY_PASSWORD: ${{ secrets.BLOOM_KEY_PASSWORD }}

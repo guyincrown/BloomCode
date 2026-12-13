@@ -86,3 +86,27 @@ but not copied, modified or redistributed. See [LICENSE](LICENSE). Third-party l
 ## Docs
 
 `docs/DISCORD_RPC.md` · `docs/RUNTIME.md` · `docs/TESTING.md` · `THIRD_PARTY_LICENSES.md`
+
+## Hub (work in progress)
+
+The **Hub** tab groups GitHub and bot-hosting tools. Phase 1 (GitHub) status:
+
+- **Account**: GitHub Device Flow sign-in (public client id `Ov23liF0Kecm13zvvZ9l`, scopes `repo workflow read:user`) or a personal access token, stored in the Keystore-encrypted `SecretStore`. No client secret anywhere.
+- **Repos**: browse and edit without cloning (drafts in app storage), single-file commits (Contents API) and multi-file commits (Git Data API, with a stale-file check), new branch + PR, new/rename/delete.
+- **Secret guard** (Hub settings, default on) for local and GitHub commits; only masked values are shown.
+- **Actions**: runs, jobs, logs (zip redirect fetched without the token), search and errors-only filter, re-run failed, cancel, pull to refresh, 10 s refresh while a run is active.
+- **Pages**: enable, status, latest build, custom domain with DNS records, HTTPS enforcement.
+- **Releases**, **Actions secrets** (libsodium sealed box; values are never shown), **code search** across your repos, **TODO to issue** (caret on a TODO line of a GitHub file).
+- **Notifications** (channels GitHub Actions, Bot status, Git & Pages, Background presence): after a push, background check of starred repos every 15 min (WorkManager), offline commit queue flushed when a network is back. Real-time push would need a server.
+
+New dependencies: `androidx.work:work-runtime-ktx`, `com.goterl:lazysodium-android`, `net.java.dev.jna:jna`. Google sign-in client ids are configured in `app/build.gradle.kts` (`GOOGLE_WEB_CLIENT_ID`); the Google backup itself is a later phase. Google sign-in works only in release builds (the Android OAuth client is bound to the release key SHA-1).
+
+Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff review (Phase 3), profiles, backups, background idle presence.
+
+## Profiles, Google sign-in and backups
+
+- **Profiles** (Hub > Profile, or Settings > Profile): several local profiles, each with its own settings (theme, accent, editor, Rich Presence privacy, notification toggles), GitHub login, watched repos, display name, emoji/colour avatar, bio, Discord link, default branch. The first profile keeps the old storage files, so nothing is lost on update. Export/import a profile as JSON (no secrets).
+- **No account needed.** Everything is stored locally. Sign in with Google is optional.
+- **Google sign-in / Drive backup**: Credential Manager + `drive.appdata` scope, stored in the Drive app-data folder (private to BloomCode). Automatic backup runs through WorkManager (debounced, after you leave the app). Works only in the *release* build (its SHA-1 is registered); debug builds fail with error 10. While the Google app is in Testing mode only listed test users can sign in. Client ids: `GITHUB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (gradle.properties / env). No client secret is used.
+- **Backup file**: one zip via the system file picker (choose Drive, Downloads, ...). Contains profiles, settings, hub preferences, offline queue, projects (no node_modules, .env, key files). Secrets only with a passphrase (AES-256-GCM, PBKDF2 200k rounds). Google backups never contain secrets.
+- **Rich Presence**: idle image is `act_idle.png` from BloomCodeassets. While a file is open you only go Idle after 15 min without any activity (before: 10 s); elsewhere after 2 min. "Stay Idle in other apps" (default on) keeps presence via a small foreground service (permissions FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE).

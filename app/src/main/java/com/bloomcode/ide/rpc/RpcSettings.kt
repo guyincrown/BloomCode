@@ -14,4 +14,6 @@ data class RpcSettings(
     val shareBot: Boolean = true,
     val shareGit: Boolean = true,
     val shareBuild: Boolean = true,
+    /** Keep showing "Idle" while BloomCode is in the background (needs the small foreground service to keep the process alive). */
+    val keepIdleInBackground: Boolean = true,
 )

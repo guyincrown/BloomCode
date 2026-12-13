@@ -91,6 +91,7 @@ class RpcEngine(
         backgroundedAt = clock()
         scheduler.cancel(BG)
         // A running process (e.g. a bot) keeps its presence; everything else is cleared after a short grace period.
+        if (settings.keepIdleInBackground) { lastSent = null; schedule(); report(); return }
         if (state.jobs.isEmpty()) scheduler.post(BG, BACKGROUND_GRACE_MS) {
             if (!foreground && state.jobs.isEmpty()) { sink.clear(); lastSent = null; report() }
         }
@@ -112,12 +113,14 @@ class RpcEngine(
     }
 
     private fun shouldShow(): Boolean = settings.enabled && sink.available && !sink.discordMissing &&
-        (foreground || state.jobs.isNotEmpty())
+        (foreground || state.jobs.isNotEmpty() || (settings.keepIdleInBackground && backgroundedAt > 0))
+
+    private fun backgroundIdle() = !foreground && settings.keepIdleInBackground
 
     private fun schedule() {
         if (!shouldShow()) { report(); return }
         val now = clock()
-        val wanted = PresenceComposer.compose(state, settings, now) ?: return
+        val wanted = PresenceComposer.compose(state, settings, now, backgroundIdle()) ?: return
         if (wanted == lastSent && !awaitingResult) {
             armTimed(now); return
         }
@@ -137,7 +140,7 @@ class RpcEngine(
     private fun publishNow() {
         if (!shouldShow()) { report(); return }
         val now = clock()
-        val a = PresenceComposer.compose(state, settings, now) ?: return
+        val a = PresenceComposer.compose(state, settings, now, backgroundIdle()) ?: return
         if (a == lastSent) { armTimed(now); return }
         val ok = try { sink.update(a) } catch (t: Throwable) { false }
         if (ok) {

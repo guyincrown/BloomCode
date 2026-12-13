@@ -23,6 +23,15 @@ object Redactor {
     fun replaceAll(values: Collection<String>) { registered.clear(); values.forEach { register(it) } }
     fun clear() = registered.clear()
 
+    /** Values that are certainly secrets (registered values, Discord and GitHub token shapes). Used by the pre-commit guard. */
+    fun findStrong(text: String): List<String> {
+        val out = ArrayList<String>()
+        for (s in registered) if (text.contains(s)) out += s
+        for (p in patterns.dropLast(1)) p.findAll(text).forEach { out += it.value }
+        return out
+    }
+    fun mask(secret: String) = secret.take(3) + MASK
+
     fun redact(text: String): String {
         if (text.isEmpty()) return text
         var out = text

@@ -37,12 +37,13 @@ private val Tabs = listOf(
     NavTab("code", "Code", Icons.Outlined.Code, Icons.Rounded.Code),
     NavTab("terminal", "Terminal", Icons.Outlined.Terminal, Icons.Rounded.Terminal),
     NavTab("git", "Git", Icons.Outlined.AccountTree, Icons.Rounded.AccountTree),
+    NavTab("hub", "Hub", Icons.Outlined.Hub, Icons.Rounded.Hub),
     NavTab("settings", "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
 )
 
 private fun sectionOf(key: String) = when (key) {
     "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal
-    "git" -> Section.Git; else -> Section.Settings
+    "git", "hub" -> Section.Git; else -> Section.Settings
 }
 
 @Composable
@@ -55,7 +56,14 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val navRequest by com.bloomcode.ide.hub.HubNav.request.collectAsState()
+    LaunchedEffect(navRequest) {
+        val n = navRequest ?: return@LaunchedEffect
+        if (n.section == "git") { tab = "git"; com.bloomcode.ide.hub.HubNav.consume() } else tab = "hub"
+    }
     LaunchedEffect(Unit) { vm.checkForUpdates() }
+    var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
+    if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
     vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
     LaunchedEffect(tab) { RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
 
@@ -85,6 +93,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                             )
                             "terminal" -> TerminalScreen(vm, inset, pendingCommand) { pendingCommand = null }
                             "git" -> GitScreen(vm, inset)
+                            "hub" -> HubScreen(vm, inset, { select("code") })
                             else -> SettingsScreen(vm, inset)
                         }
                     }

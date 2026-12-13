@@ -18,3 +18,8 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn com.jcraft.**
 -dontwarn org.slf4j.**
+
+# JNA / lazysodium (Actions secrets encryption)
+-keep class com.sun.jna.** { *; }
+-keep class com.goterl.lazysodium.** { *; }
+-dontwarn java.awt.**

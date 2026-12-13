@@ -25,7 +25,7 @@ object RpcAssets {
     /** Asset key -> file name in github.com/guyincrown/BloomCodeassets (see docs/DISCORD_RPC.md). */
     private val githubFiles = mapOf(
         "bloomcode_logo" to "IMG_20261211_193218.jpg",
-        "idle_rpc" to "idle_rpc.png",
+        "idle_rpc" to "act_idle.png",
         "lang_html" to "5968267.png",
         "lang_typescript" to "images (16).png",
         "lang_javascript" to "images (18).png",
@@ -39,7 +39,7 @@ object RpcAssets {
         "lang_sql" to "lang_sql.png", "lang_shell" to "lang_shell.png", "lang_yaml" to "lang_yaml.png",
         "act_editing" to "act_editing.png", "act_terminal" to "act_terminal.png", "act_termux" to "act_termux.png",
         "act_git" to "act_git.png", "act_build" to "act_build.png", "act_bot" to "act_bot.png",
-        "act_search" to "act_search.png", "act_idle" to "images (22).png",
+        "act_search" to "act_search.png", "act_idle" to "act_idle.png",
     )
 
     /** Small-image tooltip for each activity icon. */
@@ -77,7 +77,12 @@ object RpcAssets {
  * can bypass them.
  */
 object PresenceComposer {
-    const val IDLE_AFTER_MS = 10_000L
+    /** Idle after this long without any event while NOT working in a file (browsing, menus). */
+    const val IDLE_AFTER_MS = 120_000L
+    /** With a file open in the editor, reading or thinking is still "editing": only go Idle after a long pause. */
+    const val IDLE_IN_FILE_MS = 15 * 60_000L
+
+    fun idleAfter(st: PresenceState): Long = if (st.section == Section.Code && st.editing && st.file != null) IDLE_IN_FILE_MS else IDLE_AFTER_MS
     private const val MAX_NAME = 40
 
     class Vis(private val s: RpcSettings, private val st: PresenceState, private val category: Category, private val fileOverride: String? = null, private val langOverride: Language? = null) {
@@ -118,16 +123,20 @@ object PresenceComposer {
     private data class Line(val details: String, val state: String?, val category: Category, val lang: Language?, val start: Long?, val icon: String? = null)
 
     /** Returns null when presence must not be shown (disabled). */
-    fun compose(st: PresenceState, s: RpcSettings, now: Long): RpcActivity? {
+    fun compose(st: PresenceState, s: RpcSettings, now: Long, forceIdle: Boolean = false): RpcActivity? {
         if (!s.enabled) return null
-        val line = pick(st, s, now)
+        val line = pick(st, s, now, forceIdle)
         return finish(line, st, s)
     }
 
-    private fun pick(st: PresenceState, s: RpcSettings, now: Long): Line {
+    private fun pick(st: PresenceState, s: RpcSettings, now: Long, forceIdle: Boolean = false): Line {
+        if (forceIdle && st.jobs.isEmpty()) {
+            val v = Vis(s, st, Category.App)
+            return Line("Idle", join(v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
+        }
         st.flash?.takeIf { now < it.until }?.let { return flashLine(it, st, s) }
         st.jobs.values.maxWithOrNull(compareBy<ActiveJob>({ priority[it.kind] ?: 0 }, { it.startedAt }))?.let { return jobLine(it, st, s) }
-        if (st.lastEventAt > 0 && now - st.lastEventAt > IDLE_AFTER_MS) {
+        if (st.lastEventAt > 0 && now - st.lastEventAt > idleAfter(st)) {
             val v = Vis(s, st, Category.App)
             return Line("Idle", join(v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
         }
@@ -301,7 +310,7 @@ object PresenceComposer {
     fun nextChangeAt(st: PresenceState, now: Long): Long? {
         val times = ArrayList<Long>()
         st.flash?.takeIf { now < it.until }?.let { times += it.until }
-        if (st.jobs.isEmpty() && st.lastEventAt > 0 && now - st.lastEventAt <= IDLE_AFTER_MS) times += st.lastEventAt + IDLE_AFTER_MS + 1
+        if (st.jobs.isEmpty() && st.lastEventAt > 0 && now - st.lastEventAt <= idleAfter(st)) times += st.lastEventAt + idleAfter(st) + 1
         return times.minOrNull()
     }
 }

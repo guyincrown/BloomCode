@@ -17,19 +17,32 @@ class BloomApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.bloomcode.ide.hub.HubNotifier.ensureChannels(this)
+        com.bloomcode.ide.hub.HubWork.sync(this, container.hubPrefs)
     }
 }
 
 /** Small manual dependency container; no DI framework needed at this size. */
 class AppContainer(val app: Application) {
-    val settingsRepo = SettingsRepository(app)
-    val secrets = SecretStore(app)
+    val profiles = com.bloomcode.ide.data.ProfileStore(app)
+    val backupPrefs = com.bloomcode.ide.data.BackupPrefs(app)
+    val settingsRepo = SettingsRepository(app, profiles)
+    val secrets = SecretStore(app) { profiles.activeProfileId }
     val projects = ProjectRepository(app)
+    val hubPrefs = com.bloomcode.ide.hub.HubPrefs(app) { profiles.activeProfileId }
+    val remoteDrafts = com.bloomcode.ide.hub.RemoteDrafts(app)
+    val offlineQueue = com.bloomcode.ide.hub.OfflineQueue(app)
 
     /** Latest settings, readable from any thread. Loaded once synchronously so the first frame uses the saved theme. */
     @Volatile var settings: AppSettings = runBlocking { try { settingsRepo.flow.first() } catch (e: Exception) { AppSettings() } }
 
-    val git = GitManager({ secrets.gitToken() }, { settings.gitName to settings.gitEmail })
+    val git = GitManager({ secrets.gitToken() }, { settings.gitName to settings.gitEmail }, { hubPrefs.guardEnabled })
 
-    init { secrets.syncRedactor(); RpcManager.updateSettings(settings.rpc) }
+    init {
+        secrets.syncRedactor(); RpcManager.updateSettings(settings.rpc)
+        git.defaultBranch = { profiles.active.defaultBranch }
+        git.onPushed = { dir -> com.bloomcode.ide.hub.ActionsTracker.followLocal(app, git, dir) }
+        git.onPushRejected = { msg -> com.bloomcode.ide.hub.HubNotifier.git(app, "Push rejected", msg, "push-rejected", "git") }
+        git.onBlocked = { files -> com.bloomcode.ide.hub.HubNotifier.git(app, "Commit blocked", "Possible secrets in: " + files.take(3).joinToString(", ") + (if (files.size > 3) " and ${files.size - 3} more" else ""), "commit-blocked", "git") }
+    }
 }

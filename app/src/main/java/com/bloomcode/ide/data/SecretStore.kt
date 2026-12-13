@@ -17,8 +17,9 @@ import javax.crypto.spec.GCMParameterSpec
  * The GitHub token live ONLY here: AES-256-GCM with a key that never leaves
  * the Android Keystore. They are never written into project folders, so they cannot be committed or exported.
  */
-class SecretStore(context: Context) {
-    private val file = File(context.filesDir, "secrets.bin")
+class SecretStore(private val context: Context, private val profileId: () -> String = { Profile.DEFAULT_ID }) {
+    private val file: File get() = File(context.filesDir, ProfileStore.secretsFileName(profileId()))
+    private var cacheFor: String? = null
     private val alias = "bloomcode_secrets_v1"
     private var cache: JSONObject? = null
 
@@ -36,6 +37,7 @@ class SecretStore(context: Context) {
     }
 
     @Synchronized private fun load(): JSONObject {
+        if (cacheFor != profileId()) { cache = null; cacheFor = profileId() }
         cache?.let { return it }
         val obj = try {
             if (!file.exists()) JSONObject() else {
@@ -62,8 +64,20 @@ class SecretStore(context: Context) {
 
     @Synchronized fun gitToken(): String? = load().optString("git_token").ifEmpty { null }
     @Synchronized fun setGitToken(token: String?) {
-        val obj = load(); if (token.isNullOrEmpty()) obj.remove("git_token") else obj.put("git_token", token); save(obj)
+        val obj = load()
+        if (token.isNullOrEmpty()) { obj.remove("git_token"); obj.remove("github_login") } else obj.put("git_token", token)
+        save(obj)
     }
+
+    /** Login name of the signed-in GitHub account (not secret, but kept next to the token so both are cleared together). */
+    @Synchronized fun githubLogin(): String? = load().optString("github_login").ifEmpty { null }
+    @Synchronized fun setGithubLogin(login: String?) {
+        val obj = load(); if (login.isNullOrEmpty()) obj.remove("github_login") else obj.put("github_login", login); save(obj)
+    }
+
+    /** Plain copy of every stored secret, only for a passphrase-encrypted backup. */
+    @Synchronized fun exportAll(): JSONObject = JSONObject(load().toString())
+    @Synchronized fun importAll(o: JSONObject) { val cur = load(); for (k in o.keys()) cur.put(k, o.get(k)); save(cur) }
 
     /** Registers every secret value with the log redactor. Call at start-up and after changes. */
     @Synchronized fun syncRedactor() {

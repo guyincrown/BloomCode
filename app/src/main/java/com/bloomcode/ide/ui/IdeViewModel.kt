@@ -421,6 +421,23 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opens a file that lives outside the project (a remote GitHub draft). The editor needs an open project to be shown. */
+    fun openExternal(file: File, label: String, text: String, line: Int = 0): Boolean {
+        if (current == null) { toast("Open a project first: the editor needs one."); return false }
+        val existing = tabs.indexOfFirst { it.file.path == file.path }
+        if (existing >= 0) { switchTab(existing); return true }
+        val clean = text.replace("\r\n", "\n")
+        val of = OpenFile(file, label, clean, Language.fromFileName(file.name))
+        if (line > 1) {
+            var off = 0; var n = 1
+            while (n < line) { val i = clean.indexOf('\n', off); if (i < 0) break; off = i + 1; n++ }
+            of.value = TextFieldValue(clean, TextRange(off)); of.revealTick++
+        }
+        tabs.add(of); active = tabs.lastIndex
+        rpc(IdeEvent.File(FileAction.Opened, file.name, of.language))
+        return true
+    }
+
     fun switchTab(i: Int) {
         if (i !in tabs.indices || i == active) return
         active = i
