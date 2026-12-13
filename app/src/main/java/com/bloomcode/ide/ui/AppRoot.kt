@@ -65,7 +65,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
     vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
-    LaunchedEffect(tab) { RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
+    LaunchedEffect(tab) { if (tab != "hub") RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
 
     fun select(key: String) { tab = key }
     BackHandler(enabled = previewPath == null && tab != "projects") { tab = "projects" }

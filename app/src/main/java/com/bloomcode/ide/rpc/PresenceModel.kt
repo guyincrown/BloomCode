@@ -2,13 +2,16 @@ package com.bloomcode.ide.rpc
 
 import com.bloomcode.ide.editor.Language
 
-enum class Category { App, Editing, Terminal, Bot, Git, Build }
+enum class Category { App, Editing, Terminal, Bot, Git, Build, Profile }
 
 enum class FlashKind(val category: Category) {
     ProjectCreated(Category.Editing), ProjectOpened(Category.Editing), ProjectClosed(Category.Editing), ProjectSwitched(Category.Editing),
     ProjectImported(Category.Editing), ProjectExported(Category.Editing),
     AppLaunched(Category.App),
-    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionSettings(Category.App),
+    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionSettings(Category.App), SectionProfile(Category.Profile),
+    ProfileSwitched(Category.Profile), ProfileCreated(Category.Profile), ProfileEdited(Category.Profile), ProfilePhotoChanged(Category.Profile), ProfilePhotoRemoved(Category.Profile),
+    ProfileSignedIn(Category.Profile), ProfileBackedUp(Category.Profile), ProfileRestored(Category.Profile), ProfileExported(Category.Profile), ProfileImported(Category.Profile),
+    ProfileDeleted(Category.Profile), ProfileBackupFile(Category.Profile),
     FileOpened(Category.Editing), FileSwitched(Category.Editing), FileCreated(Category.Editing), FileSaved(Category.Editing), FileRenamed(Category.Editing), FileDeleted(Category.Editing),
     FolderCreated(Category.Editing), FolderRenamed(Category.Editing), FolderDeleted(Category.Editing),
     Searching(Category.Editing), Replacing(Category.Editing), Formatting(Category.Editing), LanguageSwitched(Category.Editing),
@@ -68,6 +71,7 @@ object PresenceModel {
                     Section.Bot -> FlashKind.SectionBot
                     Section.Git -> FlashKind.SectionGit
                     Section.Settings -> FlashKind.SectionSettings
+                    Section.Profile -> FlashKind.SectionProfile
                 }
                 base.copy(section = e.section, editing = e.section == Section.Code && s.file != null,
                     flash = Flash(k, null, now + FLASH_MS))
@@ -128,6 +132,12 @@ object PresenceModel {
                 BotAction.DebugOn -> flash(FlashKind.BotDebugging).copy(botDebug = true)
                 BotAction.DebugOff -> flash(FlashKind.BotDebugOff).copy(botDebug = false)
             }
+            is IdeEvent.Profile -> flash(when (e.action) {
+                ProfileAction.Switched -> FlashKind.ProfileSwitched; ProfileAction.Created -> FlashKind.ProfileCreated; ProfileAction.Edited -> FlashKind.ProfileEdited
+                ProfileAction.PhotoChanged -> FlashKind.ProfilePhotoChanged; ProfileAction.PhotoRemoved -> FlashKind.ProfilePhotoRemoved; ProfileAction.SignedIn -> FlashKind.ProfileSignedIn
+                ProfileAction.BackedUp -> FlashKind.ProfileBackedUp; ProfileAction.Restored -> FlashKind.ProfileRestored; ProfileAction.Exported -> FlashKind.ProfileExported
+                ProfileAction.Imported -> FlashKind.ProfileImported; ProfileAction.Deleted -> FlashKind.ProfileDeleted; ProfileAction.BackupFile -> FlashKind.ProfileBackupFile
+            }).copy(section = Section.Profile, editing = false)
             is IdeEvent.Git -> when (e.action) {
                 GitAction.Init -> flash(FlashKind.GitInit)
                 GitAction.BranchCreated -> flash(FlashKind.GitBranchCreated)

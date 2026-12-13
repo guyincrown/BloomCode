@@ -6,7 +6,26 @@ import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.ProfileAction
+import com.bloomcode.ide.rpc.RpcManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -45,8 +64,53 @@ private fun fmt(ms: Long) = if (ms <= 0) "never" else DateFormat.getDateTimeInst
 
 @Composable
 fun ProfileAvatar(p: Profile, size: Dp = 36.dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val photo = remember(p.id, p.photoVersion) { if (p.photoVersion > 0) Avatars.load(ctx, p.id)?.asImageBitmap() else null }
     Box(modifier.size(size).clip(CircleShape).background(Color(ProfileStore.avatarColors[p.colorIndex.mod(ProfileStore.avatarColors.size)])), contentAlignment = Alignment.Center) {
-        Text(p.emoji.ifBlank { p.initial }, color = Color.White, fontSize = (size.value * 0.45f).sp)
+        if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(p.emoji.ifBlank { p.initial }, color = Color.White, fontSize = (size.value * 0.45f).sp)
+    }
+}
+
+/** Full-screen square cropper: drag to move, pinch to zoom. Returns the visible square region. */
+@Composable
+private fun CropDialog(src: Bitmap, onCancel: () -> Unit, onDone: (Bitmap) -> Unit) {
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableIntStateOf(0) }
+    val img = remember(src) { src.asImageBitmap() }
+    fun clamp(o: Offset, z: Float): Offset {
+        if (box == 0) return o
+        val base = box.toFloat() / minOf(src.width, src.height)
+        val mx = ((src.width * base * z - box) / 2f).coerceAtLeast(0f)
+        val my = ((src.height * base * z - box) / 2f).coerceAtLeast(0f)
+        return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+    }
+    fun crop(): Bitmap {
+        val w = src.width; val h = src.height
+        val s = (box.toFloat() / minOf(w, h)) * zoom
+        val side = (box / s).coerceAtMost(minOf(w, h).toFloat())
+        val cx = w / 2f - offset.x / s; val cy = h / 2f - offset.y / s
+        val x = (cx - side / 2f).coerceIn(0f, (w - side).coerceAtLeast(0f)).toInt()
+        val y = (cy - side / 2f).coerceIn(0f, (h - side).coerceAtLeast(0f)).toInt()
+        val sz = side.toInt().coerceAtLeast(1).coerceAtMost(minOf(w - x, h - y))
+        return Bitmap.createBitmap(src, x, y, sz, sz)
+    }
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("Drag to move, pinch to zoom", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).onSizeChanged { box = it.width }
+                .pointerInput(Unit) { detectTransformGestures { _, pan, g, _ -> val nz = (zoom * g).coerceIn(1f, 6f); zoom = nz; offset = clamp(offset + pan, nz) } }) {
+                Image(img, null, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y }, contentScale = ContentScale.Crop)
+                Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White.copy(alpha = 0.9f), radius = size.minDimension / 2f - 2f, style = Stroke(3f)) }
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BloomButton("Cancel", onCancel, secondary = true)
+                BloomButton("Use photo", { onDone(crop()) }, icon = Icons.Rounded.Check)
+            }
+        }
     }
 }
 
@@ -74,6 +138,15 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
     var consentRetry by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun reloadAccount() { hub.reloadAccount() }
+    fun ev(a: ProfileAction) = RpcManager.post(IdeEvent.Profile(a))
+    fun editProfile(f: (Profile) -> Profile) { c.profiles.updateActive(f); ev(ProfileAction.Edited) }
+    var cropSrc by remember { mutableStateOf<Bitmap?>(null) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            val bmp = withContext(Dispatchers.IO) { Avatars.decodePicked(ctx, uri) }
+            if (bmp == null) info = "Could not read that image." else cropSrc = bmp
+        }
+    }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val retry = consentRetry; consentRetry = null
@@ -99,7 +172,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
         val out = ByteArrayOutputStream(); BackupManager(ctx, c).write(out, null)
         GoogleSync.upload(token, out.toByteArray())
         c.backupPrefs.lastGoogle = System.currentTimeMillis(); lastGoogle = c.backupPrefs.lastGoogle; c.backupPrefs.lastError = ""
-        info = "Backed up to your Google Drive (private app folder)."
+        ev(ProfileAction.BackedUp); info = "Backed up to your Google Drive (private app folder)."
     }
 
     fun googleRestore() = withDrive { token ->
@@ -107,7 +180,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
         if (remote == null) { info = "No BloomCode backup found in this Google account yet." } else {
             val bytes = GoogleSync.download(token, remote.id)
             info = BackupManager(ctx, c).read(ByteArrayInputStream(bytes), null)
-            reloadAccount()
+            reloadAccount(); ev(ProfileAction.Restored)
         }
     }
 
@@ -118,7 +191,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
             try {
                 val u = GoogleSync.signIn(act)
                 c.profiles.updateActive { it.copy(googleEmail = u.email, name = if (it.name == "Me") u.name else it.name) }
-                busy = false; info = "Signed in as ${u.email}."
+                busy = false; ev(ProfileAction.SignedIn); info = "Signed in as ${u.email}."
                 googleBackup()
             } catch (e: GoogleException) { gError = e.message; busy = false }
             catch (e: Exception) { gError = "Google sign-in failed (${e.javaClass.simpleName})."; busy = false }
@@ -130,7 +203,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
             busy = true
             try {
                 val sum = ctx.contentResolver.openOutputStream(uri)?.use { BackupManager(ctx, c).write(it, passphrase.ifEmpty { null }) }
-                c.backupPrefs.lastLocal = System.currentTimeMillis(); lastLocal = c.backupPrefs.lastLocal
+                c.backupPrefs.lastLocal = System.currentTimeMillis(); lastLocal = c.backupPrefs.lastLocal; ev(ProfileAction.BackupFile)
                 info = sum?.let { "Backup saved: ${it.profiles} profile(s), ${it.projects} project(s)" + if (it.withSecrets) ", secrets encrypted with your passphrase." else ". Secrets (tokens, passwords) are NOT included." } ?: "Could not write the file."
             } catch (e: Exception) { info = "Backup failed: ${e.message ?: e.javaClass.simpleName}" }
             passphrase = ""; busy = false
@@ -142,7 +215,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
             try {
                 val o = JSONObject().put("bloomcodeProfile", 1).put("profile", active.copy(googleEmail = "").toJson()).put("settings", c.settingsRepo.exportJson(active.id))
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(o.toString(2).toByteArray()) }
-                info = "Profile exported (no tokens or passwords)."
+                ev(ProfileAction.Exported); info = "Profile exported (no tokens or passwords)."
             } catch (e: Exception) { info = "Export failed: ${e.message}" }
         }
     }
@@ -154,7 +227,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 val created = c.profiles.create(p.name + " (imported)")
                 c.profiles.update(created.copy(emoji = p.emoji, colorIndex = p.colorIndex, bio = p.bio, discord = p.discord, defaultBranch = p.defaultBranch))
                 o.optJSONObject("settings")?.let { c.settingsRepo.importJson(created.id, it) }
-                info = "Imported as a new profile. Switch to it from the list."
+                ev(ProfileAction.Imported); info = "Imported as a new profile. Switch to it from the list."
             } catch (e: Exception) { info = "That file is not a BloomCode profile." }
         }
     }
@@ -179,7 +252,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
         SettingsCard {
             profiles.forEach { p ->
                 SettingsRow(Icons.Rounded.Person, p.name, if (p.id == activeId) "Active" else (p.googleEmail.ifEmpty { "Local" }),
-                    onClick = { if (p.id != activeId) { c.profiles.switchTo(p.id); reloadAccount(); info = "Switched to ${p.name}." } },
+                    onClick = { if (p.id != activeId) { c.profiles.switchTo(p.id); reloadAccount(); ev(ProfileAction.Switched); info = "Switched to ${p.name}." } },
                     leading = { ProfileAvatar(p, 36.dp) },
                     trailing = { if (p.id == activeId) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) })
             }
@@ -198,20 +271,26 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                     var branch by remember { mutableStateOf(active.defaultBranch) }
                     var gname by remember { mutableStateOf(s.gitName) }
                     var gemail by remember { mutableStateOf(s.gitEmail) }
-                    BloomTextField(name, { name = it; c.profiles.updateActive { p -> p.copy(name = it.ifBlank { "Me" }) } }, label = "Display name")
-                    BloomTextField(emoji, { emoji = it.take(4); c.profiles.updateActive { p -> p.copy(emoji = emoji) } }, label = "Avatar emoji (optional)", placeholder = "e.g. 🌸")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BloomButton("Change photo", { pickPhoto.launch("image/*") }, icon = Icons.Rounded.PhotoCamera, secondary = true)
+                        if (active.photoVersion > 0) BloomButton("Remove photo", {
+                            Avatars.file(ctx, active.id).delete(); c.profiles.updateActive { it.copy(photoVersion = 0) }; ev(ProfileAction.PhotoRemoved); info = "Photo removed."
+                        }, secondary = true)
+                    }
+                    BloomTextField(name, { name = it; editProfile { p -> p.copy(name = it.ifBlank { "Me" }) } }, label = "Display name")
+                    BloomTextField(emoji, { emoji = it.take(4); editProfile { p -> p.copy(emoji = emoji) } }, label = "Avatar emoji (optional)", placeholder = "e.g. 🌸")
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ProfileStore.avatarColors.forEachIndexed { i, col ->
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(col)).clickable { c.profiles.updateActive { p -> p.copy(colorIndex = i) } }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(col)).clickable { editProfile { p -> p.copy(colorIndex = i) } }, contentAlignment = Alignment.Center) {
                                 if (active.colorIndex == i) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
-                    BloomTextField(bio, { bio = it.take(160); c.profiles.updateActive { p -> p.copy(bio = bio) } }, label = "Bio", singleLine = false, minLines = 2)
-                    BloomTextField(discord, { discord = it.take(100); c.profiles.updateActive { p -> p.copy(discord = discord) } }, label = "Discord link or username")
+                    BloomTextField(bio, { bio = it.take(160); editProfile { p -> p.copy(bio = bio) } }, label = "Bio", singleLine = false, minLines = 2)
+                    BloomTextField(discord, { discord = it.take(100); editProfile { p -> p.copy(discord = discord) } }, label = "Discord link or username")
                     BloomTextField(gname, { gname = it; vm.set(Keys.gitName, it) }, label = "Git name")
                     BloomTextField(gemail, { gemail = it; vm.set(Keys.gitEmail, it) }, label = "Git email")
-                    BloomTextField(branch, { branch = it.trim().take(60); c.profiles.updateActive { p -> p.copy(defaultBranch = branch.ifBlank { "main" }) } }, label = "Default branch name")
+                    BloomTextField(branch, { branch = it.trim().take(60); editProfile { p -> p.copy(defaultBranch = branch.ifBlank { "main" }) } }, label = "Default branch name")
                     Text("GitHub: " + (hub.login?.let { "@$it (from your GitHub sign-in in the Account tab)" } ?: "not signed in"), style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
                     Text("Theme, accent, editor font, tab size, wrap, Rich Presence privacy, notification toggles and watched repos are saved separately for each profile.", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
                 }
@@ -253,9 +332,19 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
         }
     }
 
-    if (newDialog) InputDialog("New profile", "", "Create", { c.profiles.switchTo(c.profiles.create(it).id); reloadAccount(); newDialog = false }, { newDialog = false }, placeholder = "Profile name")
+    cropSrc?.let { src ->
+        CropDialog(src, onCancel = { cropSrc = null }) { square ->
+            cropSrc = null
+            scope.launch {
+                withContext(Dispatchers.IO) { Avatars.save(ctx, active.id, square) }
+                c.profiles.updateActive { it.copy(photoVersion = System.currentTimeMillis()) }
+                ev(ProfileAction.PhotoChanged); info = "Profile photo saved."
+            }
+        }
+    }
+    if (newDialog) InputDialog("New profile", "", "Create", { c.profiles.switchTo(c.profiles.create(it).id); reloadAccount(); ev(ProfileAction.Created); newDialog = false }, { newDialog = false }, placeholder = "Profile name")
     if (deleteDialog) ConfirmDialog("Delete \"${active.name}\"?", "Its settings, GitHub login and Hub preferences are removed from this device. Projects are shared and stay.", "Delete",
-        { c.profiles.delete(active.id); reloadAccount(); deleteDialog = false }, { deleteDialog = false }, destructive = true)
+        { c.profiles.delete(active.id); reloadAccount(); ev(ProfileAction.Deleted); deleteDialog = false }, { deleteDialog = false }, destructive = true)
     passDialog?.let { mode ->
         InputDialog(if (mode == "backup") "Backup passphrase (optional)" else "Backup passphrase", "", if (mode == "backup") "Choose location" else "Restore",
             onConfirm = { pw ->
@@ -263,7 +352,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 if (mode == "backup") createBackup.launch("bloomcode-backup-${java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(Date())}.zip")
                 else pendingRestoreUri?.let { uri -> scope.launch {
                     busy = true
-                    try { info = ctx.contentResolver.openInputStream(uri)!!.use { BackupManager(ctx, c).read(it, pw.ifEmpty { null }) }; reloadAccount() }
+                    try { info = ctx.contentResolver.openInputStream(uri)!!.use { BackupManager(ctx, c).read(it, pw.ifEmpty { null }) }; reloadAccount(); ev(ProfileAction.Restored) }
                     catch (e: Exception) { info = "Restore failed: ${e.message ?: e.javaClass.simpleName}" }
                     busy = false
                 } }

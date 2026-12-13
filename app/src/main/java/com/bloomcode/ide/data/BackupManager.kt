@@ -44,6 +44,7 @@ class BackupManager(private val ctx: Context, private val c: AppContainer) {
                 secrets.put(p.id, SecretStore(ctx) { p.id }.exportAll())
             }
         }
+        for (p in list) Avatars.file(ctx, p.id).takeIf { it.exists() }?.let { put("avatars/${p.id}.jpg", it.readBytes()) }
         File(ctx.filesDir, "offline_queue.json").takeIf { it.exists() }?.let { put("offline-queue.json", it.readBytes()) }
         File(ctx.filesDir, "projects.json").takeIf { it.exists() }?.let { put("projects.json", it.readBytes()) }
         var projects = 0
@@ -57,7 +58,7 @@ class BackupManager(private val ctx: Context, private val c: AppContainer) {
         if (withSecrets) put("secrets.enc", encrypt(secrets.toString().toByteArray(), passphrase!!))
         val now = System.currentTimeMillis()
         put("manifest.json", JSONObject().put("app", "BloomCode").put("format", 1).put("createdAt", now).put("profiles", list.size).put("projects", projects)
-            .put("includes", JSONArray(listOf("profiles", "settings", "hub preferences (watched repos, notification toggles)", "offline commit queue", "project files (without node_modules, .env and key files)") + if (withSecrets) listOf("secrets (encrypted with your passphrase)") else emptyList<String>()))
+            .put("includes", JSONArray(listOf("profiles", "settings", "hub preferences (watched repos, notification toggles)", "offline commit queue", "profile pictures", "project files (without node_modules, .env and key files)") + if (withSecrets) listOf("secrets (encrypted with your passphrase)") else emptyList<String>()))
             .put("excludes", JSONArray(listOf("saved SSH hosts passwords", "GitHub tokens") .filter { !withSecrets } + listOf("Discord/Google sessions"))).toString(2).toByteArray())
         zip.finish(); zip.flush()
         Summary(list.size, projects, withSecrets, now)
@@ -85,6 +86,7 @@ class BackupManager(private val ctx: Context, private val c: AppContainer) {
             entries["settings/${p.id}.json"]?.let { c.settingsRepo.importJson(p.id, JSONObject(it.readText())) }
             entries["hub/${p.id}.json"]?.let { applyHub(p.id, JSONObject(it.readText())) }
         }
+        for (p in list) entries["avatars/${p.id}.jpg"]?.copyTo(Avatars.file(ctx, p.id), true)
         entries["offline-queue.json"]?.let { it.copyTo(File(ctx.filesDir, "offline_queue.json"), true) }
         entries["projects.json"]?.let { it.copyTo(File(ctx.filesDir, "projects.json"), true) }
         var restored = 0

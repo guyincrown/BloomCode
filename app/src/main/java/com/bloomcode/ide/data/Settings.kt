@@ -82,6 +82,7 @@ object Keys {
     val rpcBot = booleanPreferencesKey("rpc_bot")
     val rpcGit = booleanPreferencesKey("rpc_git")
     val rpcBuild = booleanPreferencesKey("rpc_build")
+    val rpcProfile = booleanPreferencesKey("rpc_profile")
     val rpcKeepIdle = booleanPreferencesKey("rpc_keep_idle")
 }
 
@@ -156,6 +157,7 @@ class SettingsRepository(private val context: Context, private val profiles: Pro
                 shareBot = p[Keys.rpcBot] ?: r.shareBot,
                 shareGit = p[Keys.rpcGit] ?: r.shareGit,
                 shareBuild = p[Keys.rpcBuild] ?: r.shareBuild,
+                shareProfile = p[Keys.rpcProfile] ?: r.shareProfile,
                 keepIdleInBackground = p[Keys.rpcKeepIdle] ?: r.keepIdleInBackground,
             ),
         )

@@ -17,6 +17,8 @@ data class RpcActivity(
 /** Discord Developer Portal asset keys. Upload each image under exactly this name (see docs/DISCORD_RPC.md). */
 object RpcAssets {
     const val LARGE = "bloomcode_logo"
+    /** Public https image for the small icon on the Profile page (the GitHub avatar when signed in). Set by the app. */
+    @Volatile var profileImageUrl: String? = null
     fun smallKey(lang: Language): String? = lang.rpcKey?.let { "lang_$it" }
     val allSmallKeys: List<Pair<String, Language>> = Language.entries.mapNotNull { l -> smallKey(l)?.let { it to l } }
 
@@ -39,13 +41,13 @@ object RpcAssets {
         "lang_sql" to "lang_sql.png", "lang_shell" to "lang_shell.png", "lang_yaml" to "lang_yaml.png",
         "act_editing" to "act_editing.png", "act_terminal" to "act_terminal.png", "act_termux" to "act_termux.png",
         "act_git" to "act_git.png", "act_build" to "act_build.png", "act_bot" to "act_bot.png",
-        "act_search" to "act_search.png", "act_idle" to "act_idle.png",
+        "act_search" to "act_search.png", "act_profile" to "act_profile.png", "act_idle" to "act_idle.png",
     )
 
     /** Small-image tooltip for each activity icon. */
     val actLabels = mapOf(
         "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
-        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle",
+        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile",
     )
 
     /** Languages BloomCode has no editor mode for, recognised by file extension only (the name itself is never sent). */
@@ -94,6 +96,7 @@ object PresenceComposer {
             Category.Bot -> !s.shareBot
             Category.Git -> !s.shareGit
             Category.Build -> !s.shareBuild
+            Category.Profile -> !s.shareProfile
         }
         private val open = !s.privateMode && !hiddenCategory
         val project: String? = if (open && s.showProject) clean(st.project) else null
@@ -160,6 +163,7 @@ object PresenceComposer {
             Section.Terminal -> Category.Terminal
             Section.Bot -> Category.Bot
             Section.Git -> Category.Git
+            Section.Profile -> Category.Profile
             Section.Code, Section.Projects, Section.Settings -> if (st.section == Section.Settings) Category.App else Category.Editing
         }
         val v = Vis(s, st, cat)
@@ -179,6 +183,7 @@ object PresenceComposer {
             Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, null, start, icon = "act_bot")
             Section.Git -> Line("Managing a Git repository", join(v.project), cat, null, start, icon = "act_git")
             Section.Settings -> Line("Adjusting settings", null, cat, null, start)
+            Section.Profile -> Line("Managing a profile", null, cat, null, start, icon = "act_profile")
         }
     }
 
@@ -212,7 +217,7 @@ object PresenceComposer {
     }
 
     private fun iconFor(c: Category): String? = when (c) {
-        Category.Terminal -> "act_terminal"; Category.Build -> "act_build"; Category.Bot -> "act_bot"; Category.Git -> "act_git"; Category.Editing -> "act_editing"; Category.App -> null
+        Category.Terminal -> "act_terminal"; Category.Build -> "act_build"; Category.Bot -> "act_bot"; Category.Git -> "act_git"; Category.Editing -> "act_editing"; Category.Profile -> "act_profile"; Category.App -> null
     }
 
     private fun flashLine(f: Flash, st: PresenceState, s: RpcSettings): Line {
@@ -238,6 +243,19 @@ object PresenceComposer {
             FlashKind.SectionBot -> d = "Developing a Discord bot"
             FlashKind.SectionGit -> d = "Managing Git repository"
             FlashKind.SectionSettings -> d = "Viewing settings"
+            FlashKind.SectionProfile -> d = "Viewing a profile"
+            FlashKind.ProfileSwitched -> d = "Switching profiles"
+            FlashKind.ProfileCreated -> d = "Creating a profile"
+            FlashKind.ProfileEdited -> d = "Editing a profile"
+            FlashKind.ProfilePhotoChanged -> d = "Changing profile picture"
+            FlashKind.ProfilePhotoRemoved -> d = "Removing profile picture"
+            FlashKind.ProfileSignedIn -> d = "Signed in with Google"
+            FlashKind.ProfileBackedUp -> d = "Backed up to the cloud"
+            FlashKind.ProfileRestored -> d = "Restored a backup"
+            FlashKind.ProfileExported -> d = "Exporting a profile"
+            FlashKind.ProfileImported -> d = "Importing a profile"
+            FlashKind.ProfileDeleted -> d = "Deleting a profile"
+            FlashKind.ProfileBackupFile -> d = "Creating a backup file"
             FlashKind.FileOpened -> { d = if (file != null) "Opened $file" else "Opened a file"; state = join(proj, "File opened") }
             FlashKind.FileSwitched -> { d = if (file != null) "Switched to $file" else "Switched files"; state = join(proj, "File switched") }
             FlashKind.FileCreated -> d = if (file != null) "Creating $file" else "Creating a file"
@@ -278,7 +296,7 @@ object PresenceComposer {
             FlashKind.TestsOk -> { d = "Tests passed"; state = join(proj, "All tests passed") }
             FlashKind.TestsFailed -> { d = "Tests failed"; state = join(proj, "Some tests failed") }
         }
-        val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git -> null; else -> v.lang }
+        val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git, Category.Profile -> null; else -> v.lang }
         val icon = when (f.kind) {
             FlashKind.Searching, FlashKind.Replacing -> "act_search"
             FlashKind.TermuxRun -> "act_termux"
@@ -293,15 +311,16 @@ object PresenceComposer {
             st.section == Section.Code && st.editing && st.file != null
         val state = if (inEditor) position(Vis(s, st, Category.Editing).project, st) else l.state
         val ext = if (lang == null && !s.privateMode && s.showLanguage && s.shareEditing && l.category == Category.Editing) RpcAssets.extLanguage(st.file) else null
-        val small = lang?.let { RpcAssets.smallKey(it) } ?: ext?.first ?: l.icon?.takeIf { !s.privateMode }
+        val photo = if (l.category == Category.Profile && !s.privateMode && s.shareProfile) RpcAssets.profileImageUrl else null
+        val small = photo ?: lang?.let { RpcAssets.smallKey(it) } ?: ext?.first ?: l.icon?.takeIf { !s.privateMode }
         fun safe(t: String?) = t?.let { Redactor.redact(it).filter { c -> !c.isISOControl() }.take(128) }?.takeIf { it.length >= 2 }
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
             state = safe(state),
-            largeKey = if (l.details == "Idle") "idle_rpc" else RpcAssets.LARGE,
+            largeKey = RpcAssets.LARGE,
             largeText = "BloomCode",
             smallKey = small,
-            smallText = when { lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
+            smallText = when { photo != null -> "Profile"; lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
             startMillis = l.start,
         )
     }

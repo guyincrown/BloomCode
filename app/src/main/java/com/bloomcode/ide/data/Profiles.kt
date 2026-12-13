@@ -19,17 +19,19 @@ data class Profile(
     val defaultBranch: String = "main",
     /** Google account this profile's backups belong to (empty = local only). Not a secret. */
     val googleEmail: String = "",
+    /** 0 = no custom photo; changes every time the photo is replaced so the UI reloads it. */
+    val photoVersion: Long = 0,
 ) {
     val initial: String get() = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     fun toJson() = JSONObject().put("id", id).put("name", name).put("emoji", emoji).put("color", colorIndex).put("bio", bio)
-        .put("discord", discord).put("defaultBranch", defaultBranch).put("googleEmail", googleEmail)
+        .put("discord", discord).put("defaultBranch", defaultBranch).put("googleEmail", googleEmail).put("photoVersion", photoVersion)
 
     companion object {
         const val DEFAULT_ID = "default"
         fun fromJson(o: JSONObject) = Profile(
             id = o.getString("id"), name = o.optString("name", "Me").ifBlank { "Me" }, emoji = o.optString("emoji"),
             colorIndex = o.optInt("color"), bio = o.optString("bio"), discord = o.optString("discord"),
-            defaultBranch = o.optString("defaultBranch", "main").ifBlank { "main" }, googleEmail = o.optString("googleEmail"),
+            defaultBranch = o.optString("defaultBranch", "main").ifBlank { "main" }, googleEmail = o.optString("googleEmail"), photoVersion = o.optLong("photoVersion"),
         )
     }
 }
@@ -93,6 +95,7 @@ class ProfileStore(private val ctx: Context) {
         persist()
         File(ctx.filesDir, "datastore/${settingsFileName(id)}.preferences_pb").delete()
         File(ctx.filesDir, secretsFileName(id)).delete()
+        Avatars.file(ctx, id).delete()
         ctx.getSharedPreferences(hubPrefsName(id), Context.MODE_PRIVATE).edit().clear().apply()
         return true
     }

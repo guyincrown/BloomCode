@@ -77,6 +77,10 @@ fun HubScreen(vm: IdeViewModel, inset: Dp, onOpenCode: () -> Unit) {
 
     if (showSwitcher) ProfileSwitcherSheet(vm, hub, { showSwitcher = false }) { showSwitcher = false; section = "profile" }
     LaunchedEffect(profileId) { hub.reloadAccount() }
+    // Profile page => "Profile" activity; every other Hub section counts as Git/Hub work.
+    LaunchedEffect(section) { com.bloomcode.ide.rpc.RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.SectionChanged(if (section == "profile") com.bloomcode.ide.rpc.Section.Profile else com.bloomcode.ide.rpc.Section.Git)) }
+    // Discord can only show images from public URLs, so the small icon on the Profile page is the GitHub avatar.
+    LaunchedEffect(hub.login) { com.bloomcode.ide.rpc.RpcAssets.profileImageUrl = hub.login?.takeIf { Regex("[A-Za-z0-9-]{1,39}").matches(it) }?.let { "https://github.com/$it.png?size=128" } }
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Hub", subtitle = listOfNotNull(me.name, hub.login?.let { "@$it" }).joinToString(" · "), actions = {
             ProfileAvatar(me, 36.dp, Modifier.clickable { showSwitcher = true })
@@ -109,7 +113,7 @@ private fun ProfileSwitcherSheet(vm: IdeViewModel, hub: HubViewModel, onDismiss:
             SettingsCard {
                 profiles.forEach { p ->
                     SettingsRow(Icons.Rounded.Person, p.name, if (p.id == activeId) "Active" else p.googleEmail.ifEmpty { "Local" },
-                        onClick = { vm.c.profiles.switchTo(p.id); hub.reloadAccount(); onDismiss() }, leading = { ProfileAvatar(p, 36.dp) })
+                        onClick = { vm.c.profiles.switchTo(p.id); hub.reloadAccount(); com.bloomcode.ide.rpc.RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.Profile(com.bloomcode.ide.rpc.ProfileAction.Switched)); onDismiss() }, leading = { ProfileAvatar(p, 36.dp) })
                 }
                 SettingsRow(Icons.Rounded.ManageAccounts, "Manage profiles", null, onClick = onManage)
             }

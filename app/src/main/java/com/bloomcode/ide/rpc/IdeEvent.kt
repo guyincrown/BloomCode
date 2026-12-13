@@ -2,11 +2,12 @@ package com.bloomcode.ide.rpc
 
 import com.bloomcode.ide.editor.Language
 
-enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Settings("Settings") }
+enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Profile("Profile"), Settings("Settings") }
 
 enum class ProjectAction { Created, Opened, Closed, Switched, Imported, Exported }
 enum class FileAction { Created, Opened, Edited, Saved, Renamed, Deleted, Switched }
 enum class BotAction { ProjectCreated, Configured, Restarted, DebugOn, DebugOff }
+enum class ProfileAction { Switched, Created, Edited, PhotoChanged, PhotoRemoved, SignedIn, BackedUp, Restored, Exported, Imported, Deleted, BackupFile }
 enum class GitAction { Init, BranchCreated, BranchSwitched }
 
 enum class JobKind {
@@ -39,4 +40,5 @@ sealed interface IdeEvent {
 
     data class Bot(val action: BotAction) : IdeEvent
     data class Git(val action: GitAction) : IdeEvent
+    data class Profile(val action: ProfileAction) : IdeEvent
 }
