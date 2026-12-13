@@ -32,9 +32,9 @@ fun HubSettingsSection(rv: RepoViewModel, tools: ToolsViewModel, inset: Dp) {
 
         SectionLabel("Notifications")
         SettingsCard {
-            SwitchRow(Icons.Rounded.PlayCircle, "GitHub Actions", "Progress and result after a push; watched repos are checked in the background", tools.notifyActions, { tools.setNotifyActions(it) })
-            SwitchRow(Icons.Rounded.AccountTree, "Git & Pages", "Rejected push, queued commits, Pages deploys, blocked commits", tools.notifyGit, { tools.setNotifyGit(it) })
-            SwitchRow(Icons.Rounded.SmartToy, "Bot status", "Crashes and restarts of a hosted bot", tools.notifyBot, { tools.setNotifyBot(it) })
+            SwitchRow(Icons.Rounded.PlayCircle, "GitHub Actions", "Progress and result after a push; watched repos are checked in the background", tools.notifyActions, { tools.changeNotifyActions(it) })
+            SwitchRow(Icons.Rounded.AccountTree, "Git & Pages", "Rejected push, queued commits, Pages deploys, blocked commits", tools.notifyGit, { tools.changeNotifyGit(it) })
+            SwitchRow(Icons.Rounded.SmartToy, "Bot status", "Crashes and restarts of a hosted bot", tools.notifyBot, { tools.changeNotifyBot(it) })
             SettingsRow(Icons.Rounded.Notifications, "System notification settings", "Allow notifications and choose sounds per channel",
                 onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
         }

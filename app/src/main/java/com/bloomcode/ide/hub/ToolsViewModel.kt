@@ -217,7 +217,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     var notifyActions by mutableStateOf(c.hubPrefs.notifyActions); private set
     var notifyGit by mutableStateOf(c.hubPrefs.notifyGit); private set
     var notifyBot by mutableStateOf(c.hubPrefs.notifyBot); private set
-    fun setNotifyActions(on: Boolean) { c.hubPrefs.notifyActions = on; notifyActions = on; HubWork.sync(getApplication<Application>(), c.hubPrefs) }
-    fun setNotifyGit(on: Boolean) { c.hubPrefs.notifyGit = on; notifyGit = on }
-    fun setNotifyBot(on: Boolean) { c.hubPrefs.notifyBot = on; notifyBot = on }
+    fun changeNotifyActions(on: Boolean) { c.hubPrefs.notifyActions = on; notifyActions = on; HubWork.sync(getApplication<Application>(), c.hubPrefs) }
+    fun changeNotifyGit(on: Boolean) { c.hubPrefs.notifyGit = on; notifyGit = on }
+    fun changeNotifyBot(on: Boolean) { c.hubPrefs.notifyBot = on; notifyBot = on }
 }
