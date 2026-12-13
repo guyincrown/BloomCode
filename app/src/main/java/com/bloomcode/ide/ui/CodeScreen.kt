@@ -45,6 +45,9 @@ private sealed interface FileDialog {
     class Rename(val target: File) : FileDialog
     class Move(val target: File) : FileDialog
     class Delete(val target: File) : FileDialog
+    class ExtractTo(val target: File) : FileDialog
+    class CopyTo(val target: File) : FileDialog
+    class Info(val target: File) : FileDialog
 }
 
 @Composable
@@ -315,9 +318,16 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                     SheetItem(Icons.Rounded.UploadFile, "Add files here", "Pick from your phone") { menuFor = null; addFiles(row.file) }
                     SheetItem(Icons.Rounded.CreateNewFolder, "New folder here", null) { menuFor = null; dialog = FileDialog.NewFolder(row.file) }
                 }
+                if (com.bloomcode.ide.data.Archives.isArchive(row.file)) {
+                    SheetItem(Icons.Rounded.Unarchive, "Extract here", "Straight into this folder, no extra folder") { menuFor = null; vm.extract(row.file) }
+                    SheetItem(Icons.Rounded.DriveFileMove, "Extract to…", "Pick a folder") { menuFor = null; dialog = FileDialog.ExtractTo(row.file) }
+                }
+                SheetItem(Icons.Rounded.Archive, "Compress to .zip", if (row.isDir) "Contents go in directly, no root folder" else null) { menuFor = null; vm.compress(row.file) }
                 SheetItem(Icons.Rounded.DriveFileRenameOutline, "Rename", null) { menuFor = null; dialog = FileDialog.Rename(row.file) }
                 SheetItem(Icons.Rounded.ContentCopy, "Duplicate", null) { menuFor = null; vm.duplicate(row.file) }
+                SheetItem(Icons.Rounded.FileCopy, "Copy to…", null) { menuFor = null; dialog = FileDialog.CopyTo(row.file) }
                 SheetItem(Icons.Rounded.DriveFileMove, "Move to…", null) { menuFor = null; dialog = FileDialog.Move(row.file) }
+                SheetItem(Icons.Rounded.Info, "Properties", "Size, modified, permissions") { menuFor = null; dialog = FileDialog.Info(row.file) }
                 SheetItem(Icons.Rounded.Delete, "Delete", "Cannot be undone", destructive = true) { menuFor = null; dialog = FileDialog.Delete(row.file) }
             }
         }
@@ -338,6 +348,49 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                 items(vm.folders()) { dir ->
                     val label = if (dir == f.root) "Project root" else f.rel(dir)
                     SheetItem(Icons.Rounded.Folder, label, null) { vm.move(d.target, dir); dialog = null }
+                }
+            }
+        }
+        is FileDialog.ExtractTo -> BloomSheet({ dialog = null }) {
+            Text("Extract ${d.target.name} to", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            LazyColumn(Modifier.heightIn(max = 480.dp).padding(bottom = 24.dp)) {
+                items(vm.folders()) { dir ->
+                    val label = if (dir == f.root) "Project root" else f.rel(dir)
+                    SheetItem(Icons.Rounded.Folder, label, null) { vm.extract(d.target, dir); dialog = null }
+                }
+            }
+        }
+        is FileDialog.CopyTo -> BloomSheet({ dialog = null }) {
+            Text("Copy ${d.target.name} to", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            LazyColumn(Modifier.heightIn(max = 480.dp).padding(bottom = 24.dp)) {
+                items(vm.folders()) { dir ->
+                    val label = if (dir == f.root) "Project root" else f.rel(dir)
+                    SheetItem(Icons.Rounded.Folder, label, null) { vm.copyTo(d.target, dir); dialog = null }
+                }
+            }
+        }
+        is FileDialog.Info -> {
+            val info by produceState<com.bloomcode.ide.data.Archives.Info?>(null, d.target) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { vm.fileInfo(d.target) }.getOrNull() }
+            }
+            var exec by remember(d.target) { mutableStateOf(d.target.canExecute()) }
+            BloomSheet({ dialog = null }) {
+                Text(d.target.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 1)
+                info?.let { i ->
+                    fun size(b: Long) = when { b < 1024 -> "$b B"; b < 1024 * 1024 -> "%.1f KB".format(b / 1024.0); b < 1024L * 1024 * 1024 -> "%.1f MB".format(b / 1048576.0); else -> "%.2f GB".format(b / 1073741824.0) }
+                    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable fun line(k: String, v: String) = Row { Text(k, Modifier.width(110.dp), color = Bloom.colors.muted, style = MaterialTheme.typography.bodyMedium); Text(v, style = MaterialTheme.typography.bodyMedium) }
+                        line("Path", i.path)
+                        line("Type", if (i.isDir) "Folder" else "File")
+                        line("Size", size(i.bytes))
+                        if (i.isDir) line("Contains", "${i.files} file(s), ${i.folders} folder(s)")
+                        line("Modified", java.text.DateFormat.getDateTimeInstance().format(java.util.Date(i.modified)))
+                        line("Permissions", i.perms)
+                        if (!i.isDir) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Executable", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            BloomSwitch(exec, { exec = it; vm.setExecutable(d.target, it) })
+                        }
+                    }
                 }
             }
         }

@@ -68,6 +68,16 @@ class ProjectFiles(val root: File) {
         return t
     }
 
+    /** Copies [f] into [destDir] under a free name (never overwrites). */
+    fun copyTo(f: File, destDir: File): File {
+        if (f == root || !inside(f)) throw IdeException("Cannot copy this")
+        if (!destDir.isDirectory || !inside(destDir)) throw IdeException("Choose a folder inside the project")
+        if (f.isDirectory && (destDir.canonicalPath + File.separator).startsWith(f.canonicalPath + File.separator)) throw IdeException("Cannot copy a folder into itself")
+        val t = freeName(destDir, f.name)
+        f.copyRecursively(t)
+        return t
+    }
+
     fun search(query: String): List<TreeRow> = root.walkTopDown()
         .onEnter { it.name != "node_modules" && it.name != ".git" }
         .filter { it.isFile && it.name.contains(query, ignoreCase = true) }

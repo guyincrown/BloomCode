@@ -370,6 +370,40 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         io("Duplicating", { f.duplicate(target) }) { refreshTree() }
     }
 
+    /** Extracts an archive straight into [dest] (default: the folder it sits in), with no extra root folder. */
+    fun extract(archive: File, destDir: File? = null) {
+        val f = files ?: return
+        val dest = destDir ?: archive.parentFile ?: f.root
+        io("Extracting ${archive.name}", { Archives.extract(f, archive, dest) }) { r ->
+            if (dest != f.root) expanded = expanded + f.rel(dest)
+            refreshTree(); toast("Extracted ${r.files} file(s)" + if (r.folders > 0) " and ${r.folders} folder(s)" else "")
+        }
+    }
+
+    /** Zips [target] next to itself; a folder's contents go in directly, without a root folder. */
+    fun compress(target: File) {
+        val f = files ?: return
+        io("Compressing", {
+            val dir = if (target == f.root) f.root else target.parentFile ?: f.root
+            val base = if (target == f.root) (projectSafeName() ?: "project") else target.nameWithoutExtension.ifEmpty { target.name }
+            val out = f.freeName(dir, "$base.zip")
+            Archives.zip(f, listOf(target), out); out
+        }) { out -> refreshTree(); toast("Created ${out.name}") }
+    }
+
+    fun copyTo(target: File, dest: File) {
+        val f = files ?: return
+        io("Copying", { f.copyTo(target, dest) }) { if (dest != f.root) expanded = expanded + f.rel(dest); refreshTree(); toast("Copied to ${if (dest == f.root) "project root" else f.rel(dest)}") }
+    }
+
+    fun setExecutable(target: File, on: Boolean) {
+        io("Changing permissions", { Archives.setExecutable(target, on) }) { toast(if (on) "Marked executable" else "Executable flag removed") }
+    }
+
+    fun fileInfo(target: File): Archives.Info? = files?.let { Archives.info(it, target) }
+
+    private fun projectSafeName(): String? = current?.name?.trim()?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.takeIf { it.isNotEmpty() }
+
     /** Copies files picked from the phone into [dir] without overwriting anything. */
     fun addFiles(uris: List<Uri>, dir: File) {
         val f = files ?: return
