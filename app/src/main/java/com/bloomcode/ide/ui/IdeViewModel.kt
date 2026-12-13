@@ -57,6 +57,9 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         it.onFilesChanged = { refreshTree() }
     }
 
+    /** Per-project pinned terminal commands. */
+    val saved = com.bloomcode.ide.terminal.SavedCommands(app)
+
     // ---- app updates (GitHub Releases) --------------------------------------------------------------------------
     var update by mutableStateOf<UpdateInfo?>(null); private set
     var showUpdate by mutableStateOf(false); private set

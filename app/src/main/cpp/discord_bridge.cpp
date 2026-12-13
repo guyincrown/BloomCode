@@ -2,7 +2,7 @@
 // Every call used here exists in discordpp.h from the supplied discord_partner_sdk.aar:
 //   Client::SetApplicationId, Client::IsDiscordAppInstalled, Client::UpdateRichPresence, Client::ClearRichPresence,
 //   Activity::{SetName,SetType,SetStatusDisplayType,SetDetails,SetState,SetTimestamps,SetAssets},
-//   ActivityAssets::{SetLargeImage,SetLargeText,SetSmallImage,SetSmallText}, ActivityTimestamps::SetStart, RunCallbacks.
+//   Activity::{SetDetailsUrl,SetStateUrl}, ActivityAssets::{SetLargeImage,SetLargeText,SetSmallImage,SetSmallText}, ActivityTimestamps::SetStart, RunCallbacks.
 // Kotlin (rpc/RpcManager.kt) owns all policy: what to show, privacy, throttling, session timers.
 #define DISCORDPP_IMPLEMENTATION
 #include "discordpp.h"
@@ -83,8 +83,10 @@ Java_com_bloomcode_ide_rpc_DiscordNative_update(JNIEnv* env, jobject, jstring de
         const std::string d = limitText(fromJString(env, details), 128);
         const std::string s = limitText(fromJString(env, state), 128);
         // Discord rejects 1-character strings.
-        if (d.size() >= 2) activity.SetDetails(d);
-        if (s.size() >= 2) activity.SetState(s);
+        // Clicking the activity text opens BloomCode's releases page.
+        constexpr const char* RELEASES_URL = "https://github.com/guyincrown/BloomCode/releases/";
+        if (d.size() >= 2) { activity.SetDetails(d); activity.SetDetailsUrl(std::string(RELEASES_URL)); }
+        if (s.size() >= 2) { activity.SetState(s); activity.SetStateUrl(std::string(RELEASES_URL)); }
 
         if (startMillis > 0) {
             discordpp::ActivityTimestamps timestamps{};

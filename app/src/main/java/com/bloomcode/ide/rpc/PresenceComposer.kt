@@ -33,7 +33,26 @@ object RpcAssets {
         "lang_cpp" to "images (21).png",
         "lang_c" to "images (40).jpeg",
         "lang_kotlin" to "images (41).jpeg",
+        "lang_css" to "lang_css.png", "lang_json" to "lang_json.png", "lang_markdown" to "lang_markdown.png",
+        "lang_php" to "lang_php.png", "lang_go" to "lang_go.png", "lang_rust" to "lang_rust.png",
+        "lang_sql" to "lang_sql.png", "lang_shell" to "lang_shell.png", "lang_yaml" to "lang_yaml.png",
+        "act_editing" to "act_editing.png", "act_terminal" to "act_terminal.png", "act_termux" to "act_termux.png",
+        "act_git" to "act_git.png", "act_build" to "act_build.png", "act_bot" to "act_bot.png",
+        "act_search" to "act_search.png", "act_idle" to "images (22).png",
     )
+
+    /** Small-image tooltip for each activity icon. */
+    val actLabels = mapOf(
+        "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
+        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle",
+    )
+
+    /** Languages BloomCode has no editor mode for, recognised by file extension only (the name itself is never sent). */
+    private val extLangs = mapOf(
+        "php" to ("lang_php" to "PHP"), "go" to ("lang_go" to "Go"), "rs" to ("lang_rust" to "Rust"), "sql" to ("lang_sql" to "SQL"),
+        "sh" to ("lang_shell" to "Shell"), "bash" to ("lang_shell" to "Shell"), "yaml" to ("lang_yaml" to "YAML"), "yml" to ("lang_yaml" to "YAML"),
+    )
+    fun extLanguage(fileName: String?): Pair<String, String>? = fileName?.substringAfterLast('.', "")?.lowercase()?.let { extLangs[it] }
 
     /**
      * Discord accepts an uploaded asset key or a public https image URL. Default: load the images from the GitHub assets
@@ -95,7 +114,7 @@ object PresenceComposer {
         JobKind.GitCommit to 45, JobKind.Command to 20,
     )
 
-    private data class Line(val details: String, val state: String?, val category: Category, val lang: Language?, val start: Long?)
+    private data class Line(val details: String, val state: String?, val category: Category, val lang: Language?, val start: Long?, val icon: String? = null)
 
     /** Returns null when presence must not be shown (disabled). */
     fun compose(st: PresenceState, s: RpcSettings, now: Long): RpcActivity? {
@@ -109,7 +128,7 @@ object PresenceComposer {
         st.jobs.values.maxWithOrNull(compareBy<ActiveJob>({ priority[it.kind] ?: 0 }, { it.startedAt }))?.let { return jobLine(it, st, s) }
         if (st.lastEventAt > 0 && now - st.lastEventAt > IDLE_AFTER_MS) {
             val v = Vis(s, st, Category.App)
-            return Line("Idle", join(v.project), Category.App, v.lang, if (v.elapsed) startOf(st) else null)
+            return Line("Idle", join(v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
         }
         return baseLine(st, s)
     }
@@ -143,12 +162,12 @@ object PresenceComposer {
                     v.lang != null -> "Writing ${v.lang.label}"
                     else -> "Writing code"
                 }
-                Line(details, position(v.project, st), cat, v.lang, start)
-            } else Line("Browsing project files", join(v.project), cat, v.lang, start)
+                Line(details, position(v.project, st), cat, v.lang, start, icon = "act_editing")
+            } else Line("Browsing project files", join(v.project), cat, v.lang, start, icon = "act_editing")
             Section.Projects -> Line("Browsing projects", join(v.project), cat, v.lang, start)
-            Section.Terminal -> Line("Using the terminal", join(v.project), cat, v.lang, start)
-            Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, Language.JAVASCRIPT.takeIf { v.lang != null }, start)
-            Section.Git -> Line("Managing a Git repository", join(v.project), cat, v.lang, start)
+            Section.Terminal -> Line("Using the terminal", join(v.project), cat, null, start, icon = "act_terminal")
+            Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, null, start, icon = "act_bot")
+            Section.Git -> Line("Managing a Git repository", join(v.project), cat, null, start, icon = "act_git")
             Section.Settings -> Line("Adjusting settings", null, cat, null, start)
         }
     }
@@ -179,7 +198,11 @@ object PresenceComposer {
             JobKind.GitFetch -> "Fetching changes" to join(v.project)
         }
         val lang = when (j.kind) { JobKind.BotRun, JobKind.BotInstall -> Language.JAVASCRIPT.takeIf { v.lang != null }; else -> v.lang }
-        return Line(details, state, j.category, lang, start)
+        return Line(details, state, j.category, if (j.category == Category.Terminal || j.category == Category.Build || j.category == Category.Git) null else lang, start, icon = iconFor(j.category))
+    }
+
+    private fun iconFor(c: Category): String? = when (c) {
+        Category.Terminal -> "act_terminal"; Category.Build -> "act_build"; Category.Bot -> "act_bot"; Category.Git -> "act_git"; Category.Editing -> "act_editing"; Category.App -> null
     }
 
     private fun flashLine(f: Flash, st: PresenceState, s: RpcSettings): Line {
@@ -218,6 +241,7 @@ object PresenceComposer {
             FlashKind.Replacing -> { d = "Replacing text"; state = join(proj, "Text replacement") }
             FlashKind.Formatting -> { d = "Formatting code"; state = join(proj, "Code formatted") }
             FlashKind.LanguageSwitched -> { d = if (v.lang != null) "Switching to ${v.lang.label}" else "Switching language"; state = join(proj) }
+            FlashKind.TermuxRun -> { d = "Running in Termux"; state = join(proj) }
             FlashKind.TerminalOpened -> d = "Opening the terminal"
             FlashKind.ProcessStopped -> d = "Stopped a process"
             FlashKind.CommandOk -> d = "Command finished"
@@ -244,8 +268,13 @@ object PresenceComposer {
             FlashKind.TestsOk -> { d = "Tests passed"; state = join(proj, "All tests passed") }
             FlashKind.TestsFailed -> { d = "Tests failed"; state = join(proj, "Some tests failed") }
         }
-        val lang = when (f.kind.category) { Category.Bot -> Language.JAVASCRIPT.takeIf { v.lang != null }; else -> v.lang }
-        return Line(d, state, f.kind.category, lang, start)
+        val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git -> null; else -> v.lang }
+        val icon = when (f.kind) {
+            FlashKind.Searching, FlashKind.Replacing -> "act_search"
+            FlashKind.TermuxRun -> "act_termux"
+            else -> iconFor(f.kind.category)
+        }
+        return Line(d, state, f.kind.category, lang, start, icon = icon)
     }
 
     private fun finish(l: Line, st: PresenceState, s: RpcSettings): RpcActivity {
@@ -253,7 +282,8 @@ object PresenceComposer {
         val inEditor = !s.privateMode && s.shareEditing && st.jobs.isEmpty() && l.category == Category.Editing &&
             st.section == Section.Code && st.editing && st.file != null
         val state = if (inEditor) position(Vis(s, st, Category.Editing).project, st) else l.state
-        val small = lang?.let { RpcAssets.smallKey(it) }
+        val ext = if (lang == null && !s.privateMode && s.showLanguage && s.shareEditing && l.category == Category.Editing) RpcAssets.extLanguage(st.file) else null
+        val small = lang?.let { RpcAssets.smallKey(it) } ?: ext?.first ?: l.icon?.takeIf { !s.privateMode }
         fun safe(t: String?) = t?.let { Redactor.redact(it).filter { c -> !c.isISOControl() }.take(128) }?.takeIf { it.length >= 2 }
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
@@ -261,7 +291,7 @@ object PresenceComposer {
             largeKey = RpcAssets.LARGE,
             largeText = "BloomCode",
             smallKey = small,
-            smallText = if (small != null) lang.label else null,
+            smallText = when { lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
             startMillis = l.start,
         )
     }

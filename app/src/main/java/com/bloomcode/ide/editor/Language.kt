@@ -22,7 +22,7 @@ enum class Language(
     val badgeColor: Long,
 ) {
     HTML("HTML", listOf("html", "htm"), true, RunSupport.Preview, "html", "HT", 0xFFE44D26),
-    CSS("CSS", listOf("css"), true, RunSupport.None, null, "CS", 0xFF2965F1),
+    CSS("CSS", listOf("css"), true, RunSupport.None, "css", "CS", 0xFF2965F1),
     JAVASCRIPT("JavaScript", listOf("js", "mjs", "cjs", "jsx"), true, RunSupport.Node, "javascript", "JS", 0xFFF0DB4F),
     TYPESCRIPT("TypeScript", listOf("ts", "tsx", "mts", "cts"), true, RunSupport.None, "typescript", "TS", 0xFF3178C6),
     PYTHON("Python", listOf("py", "pyw"), true, RunSupport.None, "python", "PY", 0xFF3776AB),
@@ -30,8 +30,8 @@ enum class Language(
     C("C", listOf("c", "h"), true, RunSupport.None, "c", "C", 0xFF5C6BC0),
     CPP("C++", listOf("cpp", "cc", "cxx", "hpp", "hh", "hxx"), true, RunSupport.None, "cpp", "C+", 0xFF00599C),
     KOTLIN("Kotlin", listOf("kt", "kts"), true, RunSupport.None, "kotlin", "KT", 0xFF7F52FF),
-    JSON("JSON", listOf("json", "jsonc"), false, RunSupport.None, null, "{}", 0xFF6B7280),
-    MARKDOWN("Markdown", listOf("md", "markdown"), false, RunSupport.None, null, "MD", 0xFF4B5563),
+    JSON("JSON", listOf("json", "jsonc"), false, RunSupport.None, "json", "{}", 0xFF6B7280),
+    MARKDOWN("Markdown", listOf("md", "markdown"), false, RunSupport.None, "markdown", "MD", 0xFF4B5563),
     PLAIN("Plain text", emptyList(), false, RunSupport.None, null, "TXT", 0xFF52525B);
 
     val highlighted: Boolean get() = this != PLAIN

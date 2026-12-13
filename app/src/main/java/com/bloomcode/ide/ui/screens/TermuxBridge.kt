@@ -164,7 +164,7 @@ internal fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
  *  2. cd's there and runs the command, showing its output in the Termux session,
  *  3. prints the exit code, sends files the command changed back to BloomCode, and leaves a shell open in the folder.
  */
-internal fun buildTermuxScript(command: String, id: String, exported: File, back: File): String {
+internal fun buildTermuxScript(command: String, id: String, exported: File, back: File, keepAwake: Boolean = false): String {
     val skipNames = listOf(".env*", "*.pem", "*.key", "*.p12", "*.pfx", "*.p8", "*.jks", "*.keystore", "*.env", ".npmrc", ".netrc", ".pypirc",
         ".git-credentials", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials.json", "secrets.json", "secrets.yml", "secrets.yaml", "client_secret.json", "service-account*.json")
     val notNames = skipNames.joinToString(" ") { "! -name ${shellQuote(it)}" }
@@ -178,9 +178,11 @@ internal fun buildTermuxScript(command: String, id: String, exported: File, back
         append("cd \"\$WORK\" || { echo 'BloomCode: cannot open '\"\$WORK\"; exec bash; }\n")
         append("MARK=\"\$(mktemp)\"\n")
         append("trap : INT\n")
+        if (keepAwake) append("command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock && echo '[BloomCode] Termux wake lock on (keeps the command running with the screen off)'\n")
         append("{ ").append(command).append("\n}\n")
         append("RC=\$?\n")
         append("trap - INT\n")
+        if (keepAwake) append("command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock\n")
         append("echo\n")
         append("echo \"[BloomCode] finished with exit code \$RC in \$PWD\"\n")
         append("if [ -d \"\$(dirname \"\$BACK\")\" ] || mkdir -p \"\$(dirname \"\$BACK\")\" 2>/dev/null; then\n")

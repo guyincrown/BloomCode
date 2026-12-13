@@ -51,6 +51,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Context, private val scope: CoroutineScope) {
     var prompt by mutableStateOf<TermuxPrompt?>(null)
     var working by mutableStateOf(false); private set
+    /** When on, the Termux session holds a wake lock while the command runs, so a bot is not suspended with the screen off. */
+    var keepAwake by mutableStateOf(ctx.getSharedPreferences("bloomcode_termux", Context.MODE_PRIVATE).getBoolean("keep_awake", false)); private set
 
     internal var requestRun: () -> Unit = {}
     internal var requestWrite: () -> Unit = {}
@@ -76,6 +78,23 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
     fun openTermux() {
         val i = try { ctx.packageManager.getLaunchIntentForPackage(TERMUX) } catch (e: Exception) { null }
         if (i == null) vm.toast("Termux is not installed") else start(i)
+    }
+
+    fun setKeepAwake(on: Boolean) { keepAwake = on; prefs.edit().putBoolean("keep_awake", on).apply() }
+
+    /** One screen with everything the Termux link needs, and what to do about each missing piece. */
+    fun showStatus() {
+        val installed = termuxInstalled(ctx); val perm = hasRunPermission(ctx); val storage = hasStorage(ctx)
+        fun mark(ok: Boolean) = if (ok) "OK" else "MISSING"
+        val ready = installed && perm && storage
+        prompt = TermuxPrompt(
+            "Termux status",
+            "Termux installed: ${mark(installed)}\nRun-commands permission: ${mark(perm)}\nFile access: ${mark(storage)}\n" +
+                "Keep awake (wake lock): ${if (keepAwake) "on" else "off"}\n\n" +
+                if (ready) "Everything BloomCode can check is ready. Also run the setup command once in Termux (it sets allow-external-apps, which BloomCode cannot read)."
+                else "Tap the button to fix the next missing step; BloomCode continues by itself afterwards.",
+            if (ready) "Open Termux shell" else "Fix next step",
+        ) { run("true") }
     }
 
     fun getTermux() = start(Intent(Intent.ACTION_VIEW, Uri.parse(TERMUX_DOWNLOAD_URL)))
@@ -186,7 +205,8 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
                 if (earlier.changed.isNotEmpty()) vm.reloadFromDisk(earlier.changed)
                 val ex = withContext(Dispatchers.IO) { exportForTermux(dir, p.id) }
                 prefs.edit().putLong("exported_${p.id}", System.currentTimeMillis()).apply()
-                sendToTermux(ctx, buildTermuxScript(command, p.id, ex.dir, returnDir(p.id)))
+                sendToTermux(ctx, buildTermuxScript(command, p.id, ex.dir, returnDir(p.id), keepAwake))
+                com.bloomcode.ide.rpc.RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.TermuxRun)
                 awaitingReturn = true
                 vm.toast(
                     "Running in Termux (${ex.files} files)" +

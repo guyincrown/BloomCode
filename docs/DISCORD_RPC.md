@@ -52,3 +52,20 @@ per-category sharing (editing, terminal, bot, Git, builds). Command text, env va
 ## Rich Presence buttons
 
 BloomCode adds two standard activity buttons: **Website** (`https://guyincrown.github.io/BloomCode/`) and **Discord** (`https://discord.gg/a5MYaZCCdk`).
+
+## Images used (loaded from github.com/guyincrown/BloomCodeassets, nothing to upload)
+By default BloomCode sends the raw GitHub URL of each image, so no Developer Portal upload is needed. Verified present in the repo:
+
+| Key | File in the assets repo | Shown when |
+|---|---|---|
+| `bloomcode_logo` | `IMG_20261211_193218.jpg` | large image, always |
+| `lang_html/typescript/javascript/python/java/cpp/c/kotlin` | `5968267.png`, `images (16).png`, `(18)`, `(19)`, `(20)`, `(21)`, `(40).jpeg`, `(41).jpeg` | editing that language |
+| `lang_css`, `lang_json`, `lang_markdown` | `lang_css.png`, `lang_json.png`, `lang_markdown.png` | editing CSS / JSON / Markdown |
+| `lang_php`, `lang_go`, `lang_rust`, `lang_sql`, `lang_shell`, `lang_yaml` | `lang_*.png` | editing `.php .go .rs .sql .sh/.bash .yaml/.yml` (recognised by extension only; the file name is never sent) |
+| `act_editing` | `act_editing.png` | editing a file in a language without its own icon |
+| `act_terminal`, `act_termux`, `act_git`, `act_build`, `act_bot`, `act_search` | `act_*.png` | terminal / Termux run / Git / build / bot / search activity |
+| `act_idle` | `images (22).png` | idle for 10 minutes |
+
+Language icons win over activity icons while you edit. Private mode and hidden categories show no small image.
+The activity text (details and state) links to https://github.com/guyincrown/BloomCode/releases/ ; the existing Website button is kept.
+This uses `Activity::SetDetailsUrl/SetStateUrl`, which exist in the bundled `discordpp.h`, but Discord's client decides how to display them: not verified on a device.
