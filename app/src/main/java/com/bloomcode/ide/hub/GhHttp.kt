@@ -26,6 +26,9 @@ class OfflineException : GhException("No internet connection.")
 object GhHttp {
     private const val API = "https://api.github.com"
 
+    /** Set when GitHub answered 401 to a request. The Hub then re-checks the saved token and signs out when it is really dead. */
+    @Volatile var tokenRejected = false
+
     fun api(path: String) = if (path.startsWith("http")) path else API + path
 
     fun request(
@@ -101,7 +104,7 @@ object GhHttp {
 
     /** Throws the friendly exception for a failed response, otherwise returns it. */
     fun ok(r: HttpResult): HttpResult { if (!r.ok) throw failure(r); return r }
-    fun tok(token: String?): String = token ?: throw GhException("Sign in to GitHub first (Hub > Account).", 401)
+    fun tok(token: String?): String = token ?: throw GhException("Sign in to GitHub first (Hub > GitHub).", 401)
 
     /** Turns any exception into a short message that is safe to display. */
     fun friendly(e: Throwable): String = Redactor.redact(e.message?.takeIf { it.isNotBlank() } ?: "Something went wrong.")
@@ -110,7 +113,7 @@ object GhHttp {
     fun failure(r: HttpResult): GhException {
         val msg = r.json().optString("message")
         return when (r.code) {
-            401 -> GhException("GitHub rejected the login. Sign in again.", 401)
+            401 -> { tokenRejected = true; GhException("GitHub rejected the login. Sign in again (Hub > GitHub).", 401) }
             403, 429 -> if (r.headers["x-ratelimit-remaining"] == "0") GhException("GitHub rate limit reached. Try again later.", r.code)
                         else GhException("GitHub refused this action" + (if (msg.isNotEmpty()) ": $msg" else "") + ". The token may lack a permission.", r.code)
             404 -> GhException("Not found on GitHub (or the token cannot see it).", 404)

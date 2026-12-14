@@ -21,7 +21,7 @@ object GhRepos {
     private fun enc(path: String) = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
     private fun q(s: String) = URLEncoder.encode(s, "UTF-8")
     private fun ok(r: HttpResult): HttpResult { if (!r.ok) throw GhHttp.failure(r); return r }
-    private fun tok(token: String?) = token ?: throw GhException("Sign in to GitHub first (Hub > Account).", 401)
+    private fun tok(token: String?) = token ?: throw GhException("Sign in to GitHub first (Hub > GitHub).", 401)
 
     fun listRepos(token: String?): List<Repo> {
         val t = tok(token); val out = ArrayList<Repo>()

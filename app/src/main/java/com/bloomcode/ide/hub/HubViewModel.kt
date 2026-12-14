@@ -8,6 +8,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bloomcode.ide.BloomApp
 import com.bloomcode.ide.BuildConfig
+import com.bloomcode.ide.rpc.HubAction
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.RpcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,23 +66,38 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
     /** Re-reads the GitHub login after the active profile changed. */
     fun reloadAccount() { cancelLogin(); loggedIn = secrets.gitToken() != null; login = secrets.githubLogin(); error = null; refreshProfile() }
 
-    fun signOut() { cancelLogin(); secrets.setGitToken(null); secrets.syncRedactor(); loggedIn = false; login = null }
+    fun signOut() { cancelLogin(); secrets.setGitToken(null); secrets.syncRedactor(); loggedIn = false; login = null; RpcManager.post(IdeEvent.Hub(HubAction.SignedOut)) }
 
     /** A token saved earlier (Git screen) without a login name: look the name up once. */
     fun refreshProfile() {
-        val token = secrets.gitToken() ?: return
-        loggedIn = true
-        if (login != null) return
+        val token = secrets.gitToken()
+        // The token can be changed or removed on the Git screen: the Hub always follows what is stored.
+        loggedIn = token != null
+        if (token == null) { login = null; return }
+        login = secrets.githubLogin()
+        val recheck = GhHttp.tokenRejected
+        if (login != null && !recheck) return
+        GhHttp.tokenRejected = false
         viewModelScope.launch {
             try {
                 val name = withContext(Dispatchers.IO) { GitHubAuth.fetchLogin(token) }
                 secrets.setGithubLogin(name); login = name
-            } catch (e: Exception) { if ((e as? GhException)?.code == 401) error = "The saved GitHub token is no longer valid. Sign in again." }
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                if ((e as? GhException)?.code == 401) {
+                    // GitHub really rejects this token: sign out so the sign-in screen comes back instead of errors everywhere.
+                    GhHttp.tokenRejected = false
+                    secrets.setGitToken(null); secrets.syncRedactor()
+                    loggedIn = false; login = null
+                    error = "GitHub no longer accepts the saved token. Sign in again."
+                }
+            }
         }
     }
 
     private fun store(token: String, name: String) {
         secrets.setGitToken(token); secrets.setGithubLogin(name); secrets.syncRedactor()
         loggedIn = true; login = name; error = null
+        RpcManager.post(IdeEvent.Hub(HubAction.SignedIn))
     }
 }

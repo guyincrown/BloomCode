@@ -222,7 +222,7 @@ private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: 
     }
     SectionLabel("Show")
     SettingsCard {
-        SwitchRow(Icons.Rounded.Shield, "Private mode", "Only \"Using BloomCode\"", s.rpc.privateMode, { vm.set(Keys.rpcPrivate, it) }, enabled = on)
+        SwitchRow(Icons.Rounded.Shield, "Private mode", "Only shows that you are using BloomCode", s.rpc.privateMode, { vm.set(Keys.rpcPrivate, it) }, enabled = on)
         SwitchRow(Icons.Rounded.Folder, "Project name", null, s.rpc.showProject, { vm.set(Keys.rpcProject, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Description, "File name", null, s.rpc.showFile, { vm.set(Keys.rpcFile, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Code, "Language", null, s.rpc.showLanguage, { vm.set(Keys.rpcLanguage, it) }, enabled = open)
@@ -232,7 +232,7 @@ private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: 
     SettingsCard {
         SwitchRow(Icons.Rounded.Edit, "Editing", null, s.rpc.shareEditing, { vm.set(Keys.rpcEditing, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Terminal, "Terminal", null, s.rpc.shareTerminal, { vm.set(Keys.rpcTerminal, it) }, enabled = open)
-        SwitchRow(Icons.Rounded.AccountTree, "Git", null, s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = open)
+        SwitchRow(Icons.Rounded.AccountTree, "Git & GitHub", "The Git tab and the GitHub Hub pages (repo names are never shown for private repos)", s.rpc.shareGit, { vm.set(Keys.rpcGit, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Build, "Builds", null, s.rpc.shareBuild, { vm.set(Keys.rpcBuild, it) }, enabled = open)
         SwitchRow(Icons.Rounded.AccountCircle, "Profile page", "Shows profile activity and your GitHub avatar while you are on the Profile page", s.rpc.shareProfile, { vm.set(Keys.rpcProfile, it) }, enabled = open)
         SwitchRow(Icons.Rounded.Bedtime, "Stay Idle in other apps", "Keeps \"Idle\" on Discord while BloomCode is in the background (shows a small notification). Battery savers may still stop it.", s.rpc.keepIdleInBackground, { vm.set(Keys.rpcKeepIdle, it) })

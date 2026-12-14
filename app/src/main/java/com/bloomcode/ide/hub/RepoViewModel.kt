@@ -5,6 +5,9 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bloomcode.ide.BloomApp
+import com.bloomcode.ide.rpc.HubAction
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.RpcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,6 +37,18 @@ class RepoViewModel(app: Application) : AndroidViewModel(app) {
     var guardOn by mutableStateOf(c.hubPrefs.guardEnabled); private set
     /** Commits of the open repo that are waiting in the offline queue. */
     var queuedCount by mutableStateOf(0); private set
+
+    private var boundLogin: String? = null
+    private var bound = false
+
+    /** Called with the signed-in GitHub login. When the account changes (or signs out) the cached repos of the old one are dropped. */
+    fun bindAccount(login: String?) {
+        val changed = bound && boundLogin != login
+        boundLogin = login; bound = true
+        if (!changed) return
+        repos = emptyList(); closeRepo(); branches = emptyList(); changes = emptyList(); deselected.clear(); error = null
+        if (login != null) loadRepos()
+    }
 
     fun setGuard(on: Boolean) { c.hubPrefs.guardEnabled = on; guardOn = on }
 
@@ -157,6 +172,7 @@ class RepoViewModel(app: Application) : AndroidViewModel(app) {
                         val out = CommitRunner.execute(token(), r.fullName, target, newBranch, openPr, message, files)
                         sel.forEach { drafts.markCommitted(it, out.shas[it.path].orEmpty(), out.dest) }
                         ActionsTracker.follow(getApplication<Application>(), r.fullName, out.dest)
+                        RpcManager.post(IdeEvent.Hub(if (!out.prUrl.isNullOrEmpty()) HubAction.PullRequestOpened else HubAction.Committed))
                         out.summary
                     } catch (e: OfflineException) {
                         c.offlineQueue.add(QueuedCommit(

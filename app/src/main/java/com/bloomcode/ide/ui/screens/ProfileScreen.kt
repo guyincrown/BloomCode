@@ -291,7 +291,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                     BloomTextField(gname, { gname = it; vm.set(Keys.gitName, it) }, label = "Git name")
                     BloomTextField(gemail, { gemail = it; vm.set(Keys.gitEmail, it) }, label = "Git email")
                     BloomTextField(branch, { branch = it.trim().take(60); editProfile { p -> p.copy(defaultBranch = branch.ifBlank { "main" }) } }, label = "Default branch name")
-                    Text("GitHub: " + (hub.login?.let { "@$it (from your GitHub sign-in in the Account tab)" } ?: "not signed in"), style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                    Text("GitHub: " + (hub.login?.let { "@$it (from your GitHub sign-in in the GitHub tab)" } ?: "not signed in"), style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
                     Text("Theme, accent, editor font, tab size, wrap, Rich Presence privacy, notification toggles and watched repos are saved separately for each profile.", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
                 }
             }

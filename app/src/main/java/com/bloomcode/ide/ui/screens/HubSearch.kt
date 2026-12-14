@@ -23,7 +23,7 @@ import com.bloomcode.ide.ui.theme.Bloom
 @Composable
 fun SearchSection(hub: HubViewModel, tools: ToolsViewModel, rv: RepoViewModel, vm: IdeViewModel, inset: Dp, onOpenCode: () -> Unit) {
     if (!hub.loggedIn) {
-        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the Account tab and sign in with GitHub.", Modifier.padding(bottom = inset))
+        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in.", Modifier.padding(bottom = inset))
         return
     }
     var query by remember { mutableStateOf("") }

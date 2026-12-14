@@ -2,13 +2,13 @@ package com.bloomcode.ide.rpc
 
 import com.bloomcode.ide.editor.Language
 
-enum class Category { App, Editing, Terminal, Bot, Git, Build, Profile }
+enum class Category { App, Editing, Terminal, Bot, Git, GitHub, Build, Profile }
 
 enum class FlashKind(val category: Category) {
     ProjectCreated(Category.Editing), ProjectOpened(Category.Editing), ProjectClosed(Category.Editing), ProjectSwitched(Category.Editing),
     ProjectImported(Category.Editing), ProjectExported(Category.Editing),
     AppLaunched(Category.App),
-    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionSettings(Category.App), SectionProfile(Category.Profile),
+    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionHub(Category.GitHub), SectionSettings(Category.App), SectionProfile(Category.Profile),
     ProfileSwitched(Category.Profile), ProfileCreated(Category.Profile), ProfileEdited(Category.Profile), ProfilePhotoChanged(Category.Profile), ProfilePhotoRemoved(Category.Profile),
     ProfileSignedIn(Category.Profile), ProfileBackedUp(Category.Profile), ProfileRestored(Category.Profile), ProfileExported(Category.Profile), ProfileImported(Category.Profile),
     ProfileDeleted(Category.Profile), ProfileBackupFile(Category.Profile),
@@ -20,6 +20,9 @@ enum class FlashKind(val category: Category) {
     BotStopped(Category.Bot), BotCrashed(Category.Bot), BotInstalled(Category.Bot), BotInstallFailed(Category.Bot),
     GitInit(Category.Git), GitBranchCreated(Category.Git), GitBranchSwitched(Category.Git), GitDone(Category.Git), GitFailed(Category.Git),
     BuildOk(Category.Build), BuildFailed(Category.Build), TestsOk(Category.Build), TestsFailed(Category.Build),
+    HubCommitted(Category.GitHub), HubPullRequest(Category.GitHub), HubRunRerun(Category.GitHub), HubRunCancelled(Category.GitHub),
+    HubPagesOn(Category.GitHub), HubPagesOff(Category.GitHub), HubReleased(Category.GitHub), HubSecretSaved(Category.GitHub),
+    HubSecretDeleted(Category.GitHub), HubSearched(Category.GitHub), HubSignedIn(Category.GitHub), HubSignedOut(Category.GitHub),
 }
 
 data class ActiveJob(val id: String, val kind: JobKind, val startedAt: Long, val script: String?, val lang: Language?, val percent: Int?) {
@@ -47,13 +50,17 @@ data class PresenceState(
     val botDebug: Boolean = false,
     val cursorLine: Int = 1,
     val cursorColumn: Int = 1,
+    /** The open Hub page (null outside the Hub and on the Profile page) and the GitHub repo it works on. Cleared when the user leaves the Hub. */
+    val hubPage: HubPage? = null,
+    val hubRepo: String? = null,
+    val hubRepoPrivate: Boolean = false,
 )
 
 object PresenceModel {
     const val FLASH_MS = 8_000L
 
     /** Events that fire many times per second while typing; the engine debounces publishing for them. */
-    fun isNoisy(e: IdeEvent) = e is IdeEvent.File && e.action == FileAction.Edited || e is IdeEvent.CursorMoved || e is IdeEvent.JobProgress
+    fun isNoisy(e: IdeEvent) = e is IdeEvent.File && e.action == FileAction.Edited || e is IdeEvent.CursorMoved || e is IdeEvent.JobProgress || e is IdeEvent.Touched
 
     fun reduce(s: PresenceState, e: IdeEvent, now: Long): PresenceState {
         val base = s.copy(lastEventAt = if (e is IdeEvent.JobProgress) s.lastEventAt else now)
@@ -70,10 +77,14 @@ object PresenceModel {
                     Section.Terminal -> FlashKind.SectionTerminal
                     Section.Bot -> FlashKind.SectionBot
                     Section.Git -> FlashKind.SectionGit
+                    Section.Hub -> FlashKind.SectionHub
                     Section.Settings -> FlashKind.SectionSettings
                     Section.Profile -> FlashKind.SectionProfile
                 }
+                // Leaving the Hub forgets its page and repo, so the next section never shows GitHub details.
+                val keepHub = e.section == Section.Hub
                 base.copy(section = e.section, editing = e.section == Section.Code && s.file != null,
+                    hubPage = if (keepHub) s.hubPage else null, hubRepo = if (keepHub) s.hubRepo else null, hubRepoPrivate = keepHub && s.hubRepoPrivate,
                     flash = Flash(k, null, now + FLASH_MS))
             }
             is IdeEvent.Project -> when (e.action) {
@@ -97,6 +108,20 @@ object PresenceModel {
             }
             is IdeEvent.LanguageChanged -> flash(FlashKind.LanguageSwitched, e.lang.label).copy(lang = e.lang)
             is IdeEvent.CursorMoved -> base.copy(cursorLine = e.line.coerceAtLeast(1), cursorColumn = e.column.coerceAtLeast(1), flash = null)
+            IdeEvent.Touched -> base
+            is IdeEvent.HubPageOpened ->
+                // The page line itself says what the user is doing, so a page change shows it at once (no flash).
+                // This sets the section itself, so it does not matter whether it arrives before or after SectionChanged.
+                if (e.page == HubPage.Profile) base.copy(section = Section.Profile, hubPage = null, hubRepo = null, hubRepoPrivate = false, editing = false, flash = null)
+                else base.copy(section = Section.Hub, hubPage = e.page, hubRepo = e.repo, hubRepoPrivate = e.isPrivate, editing = false, flash = null)
+            is IdeEvent.Hub -> flash(when (e.action) {
+                HubAction.Committed -> FlashKind.HubCommitted; HubAction.PullRequestOpened -> FlashKind.HubPullRequest
+                HubAction.RunRerun -> FlashKind.HubRunRerun; HubAction.RunCancelled -> FlashKind.HubRunCancelled
+                HubAction.PagesEnabled -> FlashKind.HubPagesOn; HubAction.PagesDisabled -> FlashKind.HubPagesOff
+                HubAction.ReleaseCreated -> FlashKind.HubReleased; HubAction.SecretSaved -> FlashKind.HubSecretSaved
+                HubAction.SecretDeleted -> FlashKind.HubSecretDeleted; HubAction.Searched -> FlashKind.HubSearched
+                HubAction.SignedIn -> FlashKind.HubSignedIn; HubAction.SignedOut -> FlashKind.HubSignedOut
+            })
             IdeEvent.SearchStarted -> flash(FlashKind.Searching)
             IdeEvent.Replaced -> flash(FlashKind.Replacing)
             IdeEvent.Formatted -> flash(FlashKind.Formatting)
@@ -137,7 +162,7 @@ object PresenceModel {
                 ProfileAction.PhotoChanged -> FlashKind.ProfilePhotoChanged; ProfileAction.PhotoRemoved -> FlashKind.ProfilePhotoRemoved; ProfileAction.SignedIn -> FlashKind.ProfileSignedIn
                 ProfileAction.BackedUp -> FlashKind.ProfileBackedUp; ProfileAction.Restored -> FlashKind.ProfileRestored; ProfileAction.Exported -> FlashKind.ProfileExported
                 ProfileAction.Imported -> FlashKind.ProfileImported; ProfileAction.Deleted -> FlashKind.ProfileDeleted; ProfileAction.BackupFile -> FlashKind.ProfileBackupFile
-            }).copy(section = Section.Profile, editing = false)
+            }).let { if (it.section == Section.Hub) it else it.copy(section = Section.Profile, editing = false) }
             is IdeEvent.Git -> when (e.action) {
                 GitAction.Init -> flash(FlashKind.GitInit)
                 GitAction.BranchCreated -> flash(FlashKind.GitBranchCreated)

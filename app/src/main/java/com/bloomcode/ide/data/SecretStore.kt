@@ -65,7 +65,12 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
     @Synchronized fun gitToken(): String? = load().optString("git_token").ifEmpty { null }
     @Synchronized fun setGitToken(token: String?) {
         val obj = load()
-        if (token.isNullOrEmpty()) { obj.remove("git_token"); obj.remove("github_login") } else obj.put("git_token", token)
+        if (token.isNullOrEmpty()) { obj.remove("git_token"); obj.remove("github_login") }
+        else {
+            // A different token may belong to a different GitHub account: forget the old login so it is looked up again.
+            if (obj.optString("git_token") != token) obj.remove("github_login")
+            obj.put("git_token", token)
+        }
         save(obj)
     }
 

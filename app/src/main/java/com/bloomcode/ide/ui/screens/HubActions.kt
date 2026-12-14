@@ -40,10 +40,10 @@ internal fun RepoScope(
     actions: @Composable (String) -> Unit = {}, content: @Composable (String) -> Unit,
 ) {
     if (!hub.loggedIn) {
-        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the Account tab and sign in with GitHub.", Modifier.padding(bottom = inset))
+        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in.", Modifier.padding(bottom = inset))
         return
     }
-    LaunchedEffect(hub.loggedIn) { if (rv.repos.isEmpty()) rv.loadRepos() }
+    LaunchedEffect(hub.loggedIn, hub.login) { if (rv.repos.isEmpty()) rv.loadRepos() }
     val repo = tools.repo
     androidx.activity.compose.BackHandler(repo != null) { tools.selectRepo(null) }
     if (repo == null) {

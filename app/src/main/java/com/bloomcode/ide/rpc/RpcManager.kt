@@ -87,6 +87,16 @@ object RpcManager {
 
     fun updateSettings(s: RpcSettings) = safe { engine.updateSettings(s) }
 
+    private var lastTouchAt = 0L
+
+    /** Called for every touch on the screen; forwards at most one [IdeEvent.Touched] every 5 s so "Idle" only starts when the user really stopped. */
+    fun touch() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTouchAt < 5_000L) return
+        lastTouchAt = now
+        post(IdeEvent.Touched)
+    }
+
     /** Safe to call from any thread and from anywhere in the IDE. */
     fun post(event: IdeEvent) {
         if (Looper.myLooper() == Looper.getMainLooper()) safe { engine.post(event) } else main.post { safe { engine.post(event) } }

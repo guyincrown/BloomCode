@@ -81,12 +81,14 @@ object RpcAssets {
  * can bypass them.
  */
 object PresenceComposer {
-    /** Idle after this long without any event while NOT working in a file (browsing, menus). */
-    const val IDLE_AFTER_MS = 120_000L
-    /** With a file open in the editor, reading or thinking is still "editing": only go Idle after a long pause. */
-    const val IDLE_IN_FILE_MS = 15 * 60_000L
+    /**
+     * Idle after this long without any activity. Activity is any IDE event (typing, saving, opening things) AND any touch on
+     * the screen (see [IdeEvent.Touched]), so reading code, scrolling logs or browsing the Hub never counts as idle.
+     */
+    const val IDLE_AFTER_MS = 60_000L
 
-    fun idleAfter(st: PresenceState): Long = if (st.section == Section.Code && st.editing && st.file != null) IDLE_IN_FILE_MS else IDLE_AFTER_MS
+    @Suppress("UNUSED_PARAMETER")
+    fun idleAfter(st: PresenceState): Long = IDLE_AFTER_MS
     private const val MAX_NAME = 40
 
     class Vis(private val s: RpcSettings, private val st: PresenceState, private val category: Category, private val fileOverride: String? = null, private val langOverride: Language? = null) {
@@ -96,7 +98,7 @@ object PresenceComposer {
             Category.Editing -> !s.shareEditing
             Category.Terminal -> !s.shareTerminal
             Category.Bot -> !s.shareBot
-            Category.Git -> !s.shareGit
+            Category.Git, Category.GitHub -> !s.shareGit
             Category.Build -> !s.shareBuild
             Category.Profile -> !s.shareProfile
         }
@@ -105,6 +107,8 @@ object PresenceComposer {
         val file: String? = if (open && s.showFile) clean(fileOverride ?: st.file)?.takeUnless { Redactor.isSensitiveFileName(it) } else null
         val lang: Language? = if (open && s.showLanguage) (langOverride ?: st.lang)?.takeIf { it != Language.PLAIN } else null
         val elapsed: Boolean = open && s.showElapsed
+        /** Name (without owner) of the GitHub repo the Hub is working on. Never shown for private repos or while their visibility is unknown. */
+        val repo: String? = if (open && s.showProject && !st.hubRepoPrivate) clean(st.hubRepo) else null
     }
 
     private fun clean(raw: String?): String? {
@@ -135,17 +139,18 @@ object PresenceComposer {
     }
 
     private fun pick(st: PresenceState, s: RpcSettings, now: Long, forceIdle: Boolean = false): Line {
-        if (forceIdle && st.jobs.isEmpty()) {
-            val v = Vis(s, st, Category.App)
-            return Line("Idle", join(v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
-        }
+        if (forceIdle && st.jobs.isEmpty()) return idleLine(st, s)
         st.flash?.takeIf { now < it.until }?.let { return flashLine(it, st, s) }
         st.jobs.values.maxWithOrNull(compareBy<ActiveJob>({ priority[it.kind] ?: 0 }, { it.startedAt }))?.let { return jobLine(it, st, s) }
-        if (st.lastEventAt > 0 && now - st.lastEventAt > idleAfter(st)) {
-            val v = Vis(s, st, Category.App)
-            return Line("Idle", join(v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
-        }
+        if (st.lastEventAt > 0 && now - st.lastEventAt > idleAfter(st)) return idleLine(st, s)
         return baseLine(st, s)
+    }
+
+    /** "Idle" keeps the context the user was in: the GitHub repo on a Hub page, the local project everywhere else. */
+    private fun idleLine(st: PresenceState, s: RpcSettings): Line {
+        val onHub = st.section == Section.Hub
+        val v = Vis(s, st, if (onHub) Category.GitHub else Category.App)
+        return Line("Idle", join(if (onHub) v.repo else v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
     }
 
     private fun startOf(st: PresenceState) = if (st.projectStart > 0) st.projectStart else st.sessionStart.takeIf { it > 0 }
@@ -155,18 +160,16 @@ object PresenceComposer {
     private fun position(project: String?, st: PresenceState) =
         listOfNotNull(project, "Ln${st.cursorLine},Col${st.cursorColumn}").joinToString(" • ")
 
-    private fun generic(cat: Category, st: PresenceState, v: Vis) = Line(
-        if (v.hiddenCategory || cat == Category.App) "Working in BloomCode" else "Working in BloomCode", null, cat, null, null,
-    )
-
     private fun baseLine(st: PresenceState, s: RpcSettings): Line {
         if (s.privateMode) return Line("Private activity", "In BloomCode", Category.App, null, null)
         val cat = when (st.section) {
             Section.Terminal -> Category.Terminal
             Section.Bot -> Category.Bot
             Section.Git -> Category.Git
+            Section.Hub -> if (st.hubPage == HubPage.Bot) Category.Bot else Category.GitHub
             Section.Profile -> Category.Profile
-            Section.Code, Section.Projects, Section.Settings -> if (st.section == Section.Settings) Category.App else Category.Editing
+            Section.Settings -> Category.App
+            Section.Code, Section.Projects -> Category.Editing
         }
         val v = Vis(s, st, cat)
         if (v.hiddenCategory) return Line("Working in BloomCode", null, cat, null, null)
@@ -184,9 +187,30 @@ object PresenceComposer {
             Section.Terminal -> Line("Using the terminal", join(v.project), cat, null, start, icon = "act_terminal")
             Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, null, start, icon = "act_bot")
             Section.Git -> Line("Managing a Git repository", join(v.project), cat, null, start, icon = "act_git")
+            Section.Hub -> hubLine(st, v, cat, start)
             Section.Settings -> Line("Adjusting settings", null, cat, null, start)
             Section.Profile -> Line("Managing a profile", null, cat, null, start, icon = "act_profile")
         }
+    }
+
+    /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */
+    private fun hubLine(st: PresenceState, v: Vis, cat: Category, start: Long?): Line {
+        val page = st.hubPage ?: HubPage.Repos
+        val chosen = st.hubRepo != null          // a repo is open, even if its name is hidden
+        val (details, label, icon) = when (page) {
+            HubPage.Account -> Triple("Managing a GitHub account", "GitHub account", "act_git")
+            HubPage.Repos -> Triple(if (chosen) "Managing a GitHub repository" else "Browsing GitHub repositories", "GitHub repositories", "act_git")
+            HubPage.Actions -> Triple(if (chosen) "Watching GitHub Actions" else "Choosing a repository", "GitHub Actions", "act_build")
+            HubPage.Pages -> Triple(if (chosen) "Managing GitHub Pages" else "Choosing a repository", "GitHub Pages", "act_git")
+            HubPage.Releases -> Triple(if (chosen) "Managing releases" else "Choosing a repository", "GitHub releases", "act_git")
+            HubPage.Secrets -> Triple(if (chosen) "Managing repository secrets" else "Choosing a repository", "GitHub secrets", "act_git")
+            HubPage.Search -> Triple("Searching GitHub code", "GitHub code search", "act_search")
+            HubPage.Bot -> Triple("Managing a Discord bot", "Hub · Bot", "act_bot")
+            HubPage.Server -> Triple("Managing a server", "Hub · Server", "act_terminal")
+            HubPage.Settings -> Triple("Adjusting Hub settings", "Hub settings", null)
+            HubPage.Profile -> Triple("Managing a profile", "Profile", "act_profile")
+        }
+        return Line(details, v.repo ?: label, cat, null, start, icon = icon)
     }
 
     private fun jobLine(j: ActiveJob, st: PresenceState, s: RpcSettings): Line {
@@ -219,7 +243,7 @@ object PresenceComposer {
     }
 
     private fun iconFor(c: Category): String? = when (c) {
-        Category.Terminal -> "act_terminal"; Category.Build -> "act_build"; Category.Bot -> "act_bot"; Category.Git -> "act_git"; Category.Editing -> "act_editing"; Category.Profile -> "act_profile"; Category.App -> null
+        Category.Terminal -> "act_terminal"; Category.Build -> "act_build"; Category.Bot -> "act_bot"; Category.Git -> "act_git"; Category.Editing -> "act_editing"; Category.Profile -> "act_profile"; Category.GitHub -> "act_git"; Category.App -> null
     }
 
     private fun flashLine(f: Flash, st: PresenceState, s: RpcSettings): Line {
@@ -230,7 +254,9 @@ object PresenceComposer {
         val subj = clean(f.subject)?.takeIf { s.showProject || !f.kind.name.startsWith("Project") }
         val start = if (v.elapsed) startOf(st) else null
         val file = v.file
-        val d: String; var state: String? = join(proj)
+        val d: String
+        // Hub flashes talk about the GitHub repo, never the local project.
+        var state: String? = if (f.kind.category == Category.GitHub) join(v.repo) else join(proj)
         when (f.kind) {
             FlashKind.AppLaunched -> { d = "BloomCode started"; state = "IDE session started" }
             FlashKind.ProjectCreated -> { d = "Creating a project"; state = join(proj, "Project created") }
@@ -244,6 +270,7 @@ object PresenceComposer {
             FlashKind.SectionTerminal -> d = "Using the terminal"
             FlashKind.SectionBot -> d = "Developing a Discord bot"
             FlashKind.SectionGit -> d = "Managing Git repository"
+            FlashKind.SectionHub -> { d = "Using the GitHub Hub"; state = null }
             FlashKind.SectionSettings -> d = "Viewing settings"
             FlashKind.SectionProfile -> d = "Viewing a profile"
             FlashKind.ProfileSwitched -> d = "Switching profiles"
@@ -293,15 +320,29 @@ object PresenceComposer {
                 JobKind.GitPush.name -> "Pushed to GitHub"; JobKind.GitPull.name -> "Pulled changes"; else -> "Fetched changes"
             }
             FlashKind.GitFailed -> { d = "Git operation failed"; state = join(proj, "Operation unsuccessful") }
+            FlashKind.HubCommitted -> d = "Committed to GitHub"
+            FlashKind.HubPullRequest -> d = "Opened a pull request"
+            FlashKind.HubRunRerun -> d = "Re-running failed jobs"
+            FlashKind.HubRunCancelled -> d = "Cancelled a workflow run"
+            FlashKind.HubPagesOn -> d = "Enabled GitHub Pages"
+            FlashKind.HubPagesOff -> d = "Disabled GitHub Pages"
+            FlashKind.HubReleased -> d = "Created a release"
+            FlashKind.HubSecretSaved -> d = "Updated a repository secret"
+            FlashKind.HubSecretDeleted -> d = "Removed a repository secret"
+            FlashKind.HubSearched -> { d = "Searching GitHub code"; state = "GitHub code search" }
+            FlashKind.HubSignedIn -> { d = "Signed in to GitHub"; state = null }
+            FlashKind.HubSignedOut -> { d = "Signed out of GitHub"; state = null }
             FlashKind.BuildOk -> { d = "Build succeeded"; state = join(proj, "Build completed successfully") }
             FlashKind.BuildFailed -> { d = "Build failed"; state = join(proj, "Build failed") }
             FlashKind.TestsOk -> { d = "Tests passed"; state = join(proj, "All tests passed") }
             FlashKind.TestsFailed -> { d = "Tests failed"; state = join(proj, "Some tests failed") }
         }
-        val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git, Category.Profile -> null; else -> v.lang }
+        val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git, Category.GitHub, Category.Profile -> null; else -> v.lang }
         val icon = when (f.kind) {
             FlashKind.Searching, FlashKind.Replacing -> "act_search"
             FlashKind.TermuxRun -> "act_termux"
+            FlashKind.HubSearched -> "act_search"
+            FlashKind.HubRunRerun, FlashKind.HubRunCancelled -> "act_build"
             else -> iconFor(f.kind.category)
         }
         return Line(d, state, f.kind.category, lang, start, icon = icon)

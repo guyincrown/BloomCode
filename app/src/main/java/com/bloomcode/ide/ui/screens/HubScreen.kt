@@ -77,8 +77,21 @@ fun HubScreen(vm: IdeViewModel, inset: Dp, onOpenCode: () -> Unit) {
 
     if (showSwitcher) ProfileSwitcherSheet(vm, hub, { showSwitcher = false }) { showSwitcher = false; section = "profile" }
     LaunchedEffect(profileId) { hub.reloadAccount() }
-    // Profile page => "Profile" activity; every other Hub section counts as Git/Hub work.
-    LaunchedEffect(section) { com.bloomcode.ide.rpc.RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.SectionChanged(if (section == "profile") com.bloomcode.ide.rpc.Section.Profile else com.bloomcode.ide.rpc.Section.Git)) }
+    // Another GitHub account (or a sign-out) must never show the previous account's repos, runs or search results.
+    LaunchedEffect(hub.login, hub.loggedIn) { val who = hub.login.takeIf { hub.loggedIn }; rv.bindAccount(who); tools.bindAccount(who) }
+    // A 401 from any Hub call makes the Hub re-check the saved token and sign out when it is dead.
+    LaunchedEffect(rv.error, tools.error) { if (rv.error != null || tools.error != null) hub.refreshProfile() }
+    // Discord shows what the user does on THIS Hub page and which GitHub repo it works on. A repo whose visibility is not known yet
+    // counts as private, so a name is never sent by mistake.
+    val activeRepo: String? = when (section) {
+        "repos" -> rv.repo?.fullName
+        "actions", "pages", "releases", "secrets" -> tools.repo
+        else -> null
+    }
+    val activeRepoPrivate = activeRepo != null && (if (rv.repo?.fullName == activeRepo) rv.repo?.isPrivate else rv.repos.firstOrNull { it.fullName == activeRepo }?.isPrivate) != false
+    LaunchedEffect(section, activeRepo, activeRepoPrivate) {
+        com.bloomcode.ide.rpc.RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.HubPageOpened(com.bloomcode.ide.rpc.HubPage.fromKey(section), activeRepo, activeRepoPrivate))
+    }
     // Discord can only show images from public URLs, so the small icon on the Profile page is the GitHub avatar.
     LaunchedEffect(hub.login) { com.bloomcode.ide.rpc.RpcAssets.profileImageUrl = hub.login?.takeIf { Regex("[A-Za-z0-9-]{1,39}").matches(it) }?.let { "https://github.com/$it.png?size=128" } }
     Column(Modifier.fillMaxSize()) {

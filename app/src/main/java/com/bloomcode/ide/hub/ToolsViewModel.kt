@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bloomcode.ide.BloomApp
+import com.bloomcode.ide.rpc.HubAction
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.RpcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -16,6 +19,7 @@ import kotlinx.coroutines.withContext
 class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as BloomApp).container
     private fun token() = c.secrets.gitToken()
+    private fun rpc(a: HubAction) = RpcManager.post(IdeEvent.Hub(a))
 
     /** The repository ("owner/name") the Actions, Pages, Releases and Secrets tabs work on. */
     var repo by mutableStateOf<String?>(null); private set
@@ -48,6 +52,17 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) { error = GhHttp.friendly(e)
             } finally { busy = false }
         }
+    }
+
+    private var boundLogin: String? = null
+    private var bound = false
+
+    /** Drops the repo, runs, secrets and search results of the previous account when the GitHub account changes or signs out. */
+    fun bindAccount(login: String?) {
+        val changed = bound && boundLogin != login
+        boundLogin = login; bound = true
+        if (!changed) return
+        selectRepo(null); hits = emptyList(); searched = false
     }
 
     fun selectRepo(r: String?) {
@@ -110,7 +125,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     fun rerunFailed() {
         val r = repo ?: return; val cur = run ?: return
         action({ GhActions.rerunFailed(token(), r, cur.id) }) {
-            info = "Re-running the failed jobs."
+            info = "Re-running the failed jobs."; rpc(HubAction.RunRerun)
             ActionsTracker.follow(getApplication<Application>(), r, null, cur.id)
             loadRuns(true); refreshJobs()
         }
@@ -118,7 +133,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelRun() {
         val r = repo ?: return; val cur = run ?: return
-        action({ GhActions.cancel(token(), r, cur.id) }) { info = "Cancel requested."; loadRuns(true) }
+        action({ GhActions.cancel(token(), r, cur.id) }) { info = "Cancel requested."; rpc(HubAction.RunCancelled); loadRuns(true) }
     }
 
     fun toggleWatch(name: String) {
@@ -142,7 +157,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun enablePages(branch: String, path: String) {
         val r = repo ?: return
-        action({ GhPages.enable(token(), r, branch.trim(), path) }) { info = "Pages is enabled. The first build can take a minute."; loadPages() }
+        action({ GhPages.enable(token(), r, branch.trim(), path) }) { info = "Pages is enabled. The first build can take a minute."; rpc(HubAction.PagesEnabled); loadPages() }
     }
     fun setCname(domain: String) {
         val r = repo ?: return
@@ -156,7 +171,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun disablePages() {
         val r = repo ?: return
-        action({ GhPages.disable(token(), r) }) { info = "Pages is turned off."; loadPages() }
+        action({ GhPages.disable(token(), r) }) { info = "Pages is turned off."; rpc(HubAction.PagesDisabled); loadPages() }
     }
 
     // ---------------- Releases ----------------
@@ -166,7 +181,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
         val r = repo ?: return
         if (tag.isBlank() || tag.any { it.isWhitespace() }) { error = "Write a tag name without spaces (for example v1.2.0)."; return }
         releaseUrl = null
-        action({ GhMisc.createRelease(token(), r, tag.trim(), name.trim(), notes, auto, prerelease, target.trim()) }) { releaseUrl = it; info = "Release created." }
+        action({ GhMisc.createRelease(token(), r, tag.trim(), name.trim(), notes, auto, prerelease, target.trim()) }) { releaseUrl = it; info = "Release created."; rpc(HubAction.ReleaseCreated) }
     }
 
     // ---------------- Secrets ----------------
@@ -178,11 +193,11 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun saveSecret(name: String, value: String) {
         val r = repo ?: return
-        action({ GhMisc.putSecret(token(), r, name.trim(), value) }) { info = "Secret ${name.trim()} saved (encrypted on this device before upload)."; loadSecrets() }
+        action({ GhMisc.putSecret(token(), r, name.trim(), value) }) { info = "Secret ${name.trim()} saved (encrypted on this device before upload)."; rpc(HubAction.SecretSaved); loadSecrets() }
     }
     fun deleteSecret(name: String) {
         val r = repo ?: return
-        action({ GhMisc.deleteSecret(token(), r, name) }) { info = "Secret $name deleted."; loadSecrets() }
+        action({ GhMisc.deleteSecret(token(), r, name) }) { info = "Secret $name deleted."; rpc(HubAction.SecretDeleted); loadSecrets() }
     }
 
     // ---------------- Search ----------------
@@ -197,6 +212,7 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 hits = withContext(Dispatchers.IO) { GhMisc.searchCode(token(), c.secrets.githubLogin(), term) }
                 searched = true
+                rpc(HubAction.Searched)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { error = GhHttp.friendly(e)
             } finally { searching = false }

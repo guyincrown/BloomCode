@@ -46,7 +46,7 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         val m = e.message.orEmpty()
         return when {
             "not authorized" in m || "Authentication is required" in m || "401" in m || "403" in m ->
-                "Authentication failed. Add a GitHub token in Git > More > GitHub setup."
+                "Authentication failed. Sign in with GitHub in Hub > GitHub, or add a token in Git > More > GitHub setup."
             "UnknownHost" in e.toString() || "Unable to resolve" in m || "connect" in m.lowercase() && "timed out" in m.lowercase() -> "Network error: could not reach the remote."
             "rejected" in m || "REJECTED" in m -> "Push rejected: pull the latest changes first."
             else -> m.ifBlank { e.javaClass.simpleName }
@@ -246,7 +246,7 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
     private fun pushInner(dir: File): String = guard {
         open(dir).use { git ->
             if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured. Add one first.")
-            if (token() == null) throw IdeException("Add a GitHub token in Git > More > GitHub setup.")
+            if (token() == null) throw IdeException("Sign in with GitHub in Hub > GitHub, or add a token in Git > More > GitHub setup.")
             val branch = git.repository.branch
             val results = git.push().setRemote("origin").add(branch).setCredentialsProvider(creds()).call()
             val bad = results.flatMap { it.remoteUpdates }.firstOrNull { it.status.name !in setOf("OK", "UP_TO_DATE") }

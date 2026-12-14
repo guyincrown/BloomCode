@@ -2,7 +2,21 @@ package com.bloomcode.ide.rpc
 
 import com.bloomcode.ide.editor.Language
 
-enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Profile("Profile"), Settings("Settings") }
+enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Hub("Hub"), Profile("Profile"), Settings("Settings") }
+
+/** The pages of the Hub tab. [key] is the id the Hub screen uses for the page. */
+enum class HubPage(val key: String) {
+    Profile("profile"), Account("account"), Repos("repos"), Actions("actions"), Pages("pages"),
+    Releases("releases"), Secrets("secrets"), Search("search"), Bot("bot"), Server("server"), Settings("settings");
+
+    /** Pages that work on one chosen repository. */
+    val needsRepo: Boolean get() = this == Actions || this == Pages || this == Releases || this == Secrets
+
+    companion object { fun fromKey(key: String): HubPage = entries.firstOrNull { it.key == key } ?: Settings }
+}
+
+/** Things done on GitHub from the Hub. Never carries names, messages, secret names or search terms. */
+enum class HubAction { Committed, PullRequestOpened, RunRerun, RunCancelled, PagesEnabled, PagesDisabled, ReleaseCreated, SecretSaved, SecretDeleted, Searched, SignedIn, SignedOut }
 
 enum class ProjectAction { Created, Opened, Closed, Switched, Imported, Exported }
 enum class FileAction { Created, Opened, Edited, Saved, Renamed, Deleted, Switched }
@@ -30,6 +44,15 @@ sealed interface IdeEvent {
     data object SearchStarted : IdeEvent
     data object Replaced : IdeEvent
     data object Formatted : IdeEvent
+
+    /**
+     * The user opened a Hub page. [repo] ("owner/name") is the repository that page is working on, if any; [isPrivate] is true
+     * when it is private or its visibility is not known yet, so the composer hides the name.
+     */
+    data class HubPageOpened(val page: HubPage, val repo: String?, val isPrivate: Boolean) : IdeEvent
+    data class Hub(val action: HubAction) : IdeEvent
+    /** The user touched the screen (throttled). Keeps "Idle" from starting while reading, scrolling or browsing. */
+    data object Touched : IdeEvent
 
     data object TerminalOpened : IdeEvent
     /** A command was sent to the Termux app (shown as a short "Running in Termux" activity; never the command text). */

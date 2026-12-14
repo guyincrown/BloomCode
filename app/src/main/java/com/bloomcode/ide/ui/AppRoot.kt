@@ -23,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bloomcode.ide.rpc.IdeEvent
@@ -43,7 +45,7 @@ private val Tabs = listOf(
 
 private fun sectionOf(key: String) = when (key) {
     "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal
-    "git", "hub" -> Section.Git; else -> Section.Settings
+    "git" -> Section.Git; "hub" -> Section.Hub; else -> Section.Settings
 }
 
 @Composable
@@ -65,6 +67,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
     vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
+    // The Hub reports its own page (HubScreen), so the tab change itself is only posted for the other tabs.
     LaunchedEffect(tab) { if (tab != "hub") RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
 
     fun select(key: String) { tab = key }
@@ -72,7 +75,10 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
 
     val inset = if (ime) 0.dp else NavBarClearance + navBottom - 0.dp
     CompositionLocalProvider(LocalMessage provides { vm.toast(it) }) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Watches every touch (without consuming it) so Discord only shows "Idle" after a real pause, not while reading or scrolling.
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); RpcManager.touch() } }
+        }) {
             Box(Modifier.fillMaxSize().imePadding()) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {

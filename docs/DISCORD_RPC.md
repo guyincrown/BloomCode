@@ -33,8 +33,29 @@ New assets can take a few minutes to appear.
 ## 3. What is shown
 Details/state lines describe what you do ("Editing index.js", "Installing dependencies", "Running a Discord.js bot",
 "Committing changes", "Pushing to GitHub"…), with the project name, language icon and elapsed time where permitted.
-Updates are debounced (edits 2.5 s, minimum 4 s between sends), deduplicated, cleared 60 s after the app goes to the
+"Idle" starts after 1 minute without any activity. Activity is any IDE event (typing, saving, opening) or any touch on the
+screen, so reading code or scrolling a log is not idle. Updates are debounced (edits 2.5 s, minimum 4 s between sends), deduplicated, cleared 60 s after the app goes to the
 background (unless a job or bot is running), and retried with backoff. Failures never crash the app.
+
+### Hub pages (GitHub management)
+Every Hub page has its own line, and the state line is the GitHub repo that page works on (name only, no owner):
+
+| Hub page | Details line | Small icon |
+|---|---|---|
+| Profile | Managing a profile | profile (GitHub avatar) |
+| GitHub | Managing a GitHub account | `act_git` |
+| Repos | Browsing GitHub repositories / Managing a GitHub repository | `act_git` |
+| Actions | Watching GitHub Actions | `act_build` |
+| Pages | Managing GitHub Pages | `act_git` |
+| Releases | Managing releases | `act_git` |
+| Secrets | Managing repository secrets | `act_git` |
+| Search | Searching GitHub code | `act_search` |
+| Bot / Server / Hub settings | Managing a Discord bot / Managing a server / Adjusting Hub settings | `act_bot` / `act_terminal` / none |
+
+Actions on GitHub show a short line for 8 seconds: committed, opened a pull request, re-running failed jobs, cancelled a run,
+enabled/disabled Pages, created a release, updated/removed a secret, searching code, signed in/out. Secret names, commit
+messages, search terms and your GitHub login are never sent. Repo names are hidden for private repos (and while a repo's
+visibility is not known yet). Hub pages follow the **Git & GitHub** switch; the Bot page follows the **Bot** switch.
 
 ## 4. Privacy (enforced in one place: `PresenceComposer`)
 Settings → Rich Presence: enable/disable, private mode (generic text), hide project, file names, language, elapsed time, and
@@ -64,7 +85,7 @@ By default BloomCode sends the raw GitHub URL of each image, so no Developer Por
 | `lang_php`, `lang_go`, `lang_rust`, `lang_sql`, `lang_shell`, `lang_yaml` | `lang_*.png` | editing `.php .go .rs .sql .sh/.bash .yaml/.yml` (recognised by extension only; the file name is never sent) |
 | `act_editing` | `act_editing.png` | editing a file in a language without its own icon |
 | `act_terminal`, `act_termux`, `act_git`, `act_build`, `act_bot`, `act_search` | `act_*.png` | terminal / Termux run / Git / build / bot / search activity |
-| `act_idle` | `images (22).png` | idle for 10 seconds |
+| `act_idle` | `act_idle.png` | idle: no typing and no touch on the screen for 1 minute |
 
 Language icons win over activity icons while you edit. Private mode and hidden categories show no small image.
 The activity text (details and state) links to https://github.com/guyincrown/BloomCode/releases/ ; the existing Website button is kept.
