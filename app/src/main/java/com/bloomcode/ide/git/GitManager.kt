@@ -17,7 +17,7 @@ enum class ChangeKind { Added, Modified, Removed, Untracked, Conflict, Missing }
 class FileChange(val path: String, val kind: ChangeKind, val staged: Boolean)
 class BranchInfo(val name: String, val current: Boolean, val remote: Boolean)
 class CommitInfo(val id: String, val message: String, val author: String, val time: Long)
-class GitStatus(val branch: String?, val changes: List<FileChange>, val ahead: Int, val behind: Int, val hasRemote: Boolean, val remoteUrl: String?, val detached: Boolean)
+class GitStatus(val branch: String?, val changes: List<FileChange>, val ahead: Int, val behind: Int, val hasRemote: Boolean, val remoteUrl: String?, val detached: Boolean, val merging: Boolean = false)
 
 /** Practical Git on top of JGit (pure Java; no git binary exists on Android). All calls block: run them off the main thread. */
 class GitManager(private val token: () -> String?, private val identity: () -> Pair<String, String>, private val guardOn: () -> Boolean = { true }) {
@@ -87,7 +87,8 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
             var ahead = 0; var behind = 0
             try { org.eclipse.jgit.lib.BranchTrackingStatus.of(repo, repo.branch)?.let { ahead = it.aheadCount; behind = it.behindCount } } catch (_: Exception) {}
             val url = repo.config.getString("remote", "origin", "url")
-            GitStatus(if (head == null && !detached) "$branch (no commits yet)" else branch, ch.sortedBy { it.path }, ahead, behind, url != null, url, detached)
+            val merging = repo.repositoryState.let { it == org.eclipse.jgit.lib.RepositoryState.MERGING || it == org.eclipse.jgit.lib.RepositoryState.MERGING_RESOLVED }
+            GitStatus(if (head == null && !detached) "$branch (no commits yet)" else branch, ch.sortedBy { it.path }, ahead, behind, url != null, url, detached, merging)
         }
     }
 
@@ -124,7 +125,9 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         if (name.isBlank() || email.isBlank()) throw IdeException("Set your name and email in Git > More > GitHub setup.")
         open(dir).use { git ->
             val st = git.status().call()
-            if (st.added.isEmpty() && st.changed.isEmpty() && st.removed.isEmpty()) throw IdeException("Nothing is staged")
+            val merging = git.repository.repositoryState == org.eclipse.jgit.lib.RepositoryState.MERGING_RESOLVED
+            if (st.conflicting.isNotEmpty()) throw IdeException("Resolve the conflicts first: " + st.conflicting.take(3).joinToString())
+            if (!merging && st.added.isEmpty() && st.changed.isEmpty() && st.removed.isEmpty()) throw IdeException("Nothing is staged")
             val allow = allowSecretsOnce; allowSecretsOnce = false
             if (guardOn() && !allow) {
                 // Scans the working-tree copy of every staged file (added or changed).
@@ -135,6 +138,13 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
                 }
             }
             git.commit().setMessage(message.trim()).setAuthor(name, email).setCommitter(name, email).call().name.take(7)
+        }
+    }
+
+    /** Throws away an unfinished merge (conflicts or "resolved but not committed") and goes back to the last commit. */
+    fun abortMerge(dir: File) = guard {
+        open(dir).use { git ->
+            git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).setRef(Constants.HEAD).call()
         }
     }
 
@@ -222,6 +232,17 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
     fun pull(dir: File): String = guard {
         open(dir).use { git ->
             if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured")
+            when (git.repository.repositoryState) {
+                org.eclipse.jgit.lib.RepositoryState.MERGING_RESOLVED -> {
+                    // Conflicts are already resolved; the merge only needs its commit. Finish it, then pull.
+                    val (name, email) = identity()
+                    if (name.isBlank() || email.isBlank()) throw IdeException("Set your name and email in Git > More > GitHub setup.")
+                    git.add().addFilepattern(".").call()
+                    git.commit().setAuthor(name, email).setCommitter(name, email).call()
+                }
+                org.eclipse.jgit.lib.RepositoryState.MERGING -> throw IdeException("A merge is still in progress. Resolve the conflicts and commit, or tap Abort merge.")
+                else -> {}
+            }
             val r = git.pull().setCredentialsProvider(creds()).call()
             if (!r.isSuccessful) {
                 val merge = r.mergeResult

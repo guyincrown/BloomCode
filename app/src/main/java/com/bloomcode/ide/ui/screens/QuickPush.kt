@@ -47,10 +47,10 @@ fun commitAndPush(git: GitManager, dir: File, message: String): String {
     val parts = ArrayList<String>()
     if (ensureGitIgnore(dir)) parts += "Added .env and node_modules to .gitignore"
     val st = git.status(dir)
-    if (st.changes.isNotEmpty()) {
-        git.stageAll(dir)
+    if (st.changes.isNotEmpty() || st.merging) {
+        if (st.changes.isNotEmpty()) git.stageAll(dir)
         val msg = message.trim().ifEmpty {
-            if (st.changes.size == 1) "Update ${st.changes[0].path.substringAfterLast('/')}" else "Update ${st.changes.size} files"
+            if (st.merging) "Merge remote changes" else if (st.changes.size == 1) "Update ${st.changes[0].path.substringAfterLast('/')}" else "Update ${st.changes.size} files"
         }
         parts += "Committed ${git.commit(dir, msg)}"
     }

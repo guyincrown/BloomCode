@@ -89,6 +89,8 @@ class RpcEngine(
     private fun onBackground() {
         foreground = false
         backgroundedAt = clock()
+        // Leaving the app counts as the last activity, so "Idle" starts exactly 1 minute later (not immediately).
+        state = state.copy(lastEventAt = backgroundedAt)
         scheduler.cancel(BG)
         // A running process (e.g. a bot) keeps its presence; everything else is cleared after a short grace period.
         if (settings.keepIdleInBackground) { lastSent = null; schedule(); report(); return }
@@ -115,7 +117,9 @@ class RpcEngine(
     private fun shouldShow(): Boolean = settings.enabled && sink.available && !sink.discordMissing &&
         (foreground || state.jobs.isNotEmpty() || (settings.keepIdleInBackground && backgroundedAt > 0))
 
-    private fun backgroundIdle() = !foreground && settings.keepIdleInBackground
+    /** In the background the current activity stays for [PresenceComposer.IDLE_AFTER_MS], then switches to "Idle". */
+    private fun backgroundIdle() = !foreground && settings.keepIdleInBackground && backgroundedAt > 0 &&
+        clock() - backgroundedAt >= PresenceComposer.IDLE_AFTER_MS
 
     private fun schedule() {
         if (!shouldShow()) { report(); return }

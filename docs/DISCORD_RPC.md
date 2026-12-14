@@ -90,3 +90,7 @@ By default BloomCode sends the raw GitHub URL of each image, so no Developer Por
 Language icons win over activity icons while you edit. Private mode and hidden categories show no small image.
 The activity text (details and state) links to https://github.com/guyincrown/BloomCode/releases/ ; the existing Website button is kept.
 This uses `Activity::SetDetailsUrl/SetStateUrl`, which exist in the bundled `discordpp.h`, but Discord's client decides how to display them: not verified on a device.
+
+## Background and closing
+
+When you leave BloomCode for another app, the current activity stays for 1 minute and then switches to "Idle". When you close BloomCode completely (swipe it away from recents), the presence is removed.

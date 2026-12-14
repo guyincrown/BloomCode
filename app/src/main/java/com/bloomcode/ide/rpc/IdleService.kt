@@ -33,6 +33,17 @@ class IdleService : Service() {
         return START_NOT_STICKY
     }
 
+    /** The app was swiped away from recents: remove the Discord presence completely and stop. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        running = false
+        try { RpcManager.shutdown() } catch (_: Throwable) {}
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() { running = false; super.onDestroy() }
+
     companion object {
         private const val CHANNEL = "bg_presence"
         private const val ID = 4107

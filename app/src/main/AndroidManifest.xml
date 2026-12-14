@@ -62,7 +62,7 @@
         <!-- Notification buttons (Re-run failed jobs, Restart bot). Not exported: only BloomCode's own PendingIntents reach it. -->
         <receiver android:name=".hub.HubReceiver" android:exported="false" />
 
-        <service android:name=".rpc.IdleService" android:exported="false" android:foregroundServiceType="specialUse">
+        <service android:name=".rpc.IdleService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Discord Rich Presence showing Idle while the IDE is in the background" />
         </service>
 

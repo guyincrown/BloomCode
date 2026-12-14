@@ -135,13 +135,20 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             SettingsRow(Icons.Rounded.Key, "Connect GitHub", "Needs " + missing.joinToString(", "), onClick = { sheet = "setup" })
                         }
                     }
+                    if (st.merging) item(key = "merge") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Merge in progress", style = MaterialTheme.typography.titleMedium)
+                            Text("Commit to finish the merge, or abort to go back to your last commit.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
+                            BloomButton("Abort merge", { run("Aborting", block = { git.abortMerge(dir) }) { vm.toast("Merge aborted"); vm.refreshTree() } }, Modifier.fillMaxWidth(), Icons.Rounded.Close, secondary = true, enabled = working == null)
+                        }
+                    }
                     item(key = "commit") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             BloomTextField(message, { message = it }, placeholder = "Commit message", singleLine = false)
                             BloomButton("Commit", {
                                 if (message.isBlank()) vm.toast("Write a commit message")
-                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty()) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
-                            }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = st.changes.isNotEmpty() && working == null)
+                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty() && !st.merging) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
+                            }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = (st.changes.isNotEmpty() || st.merging) && working == null)
                             BloomButton("Commit & push", {
                                 if (!ready) sheet = "setup"
                                 else if (working == null) {
@@ -151,7 +158,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
                         }
                     }
-                    if (st.changes.isEmpty()) item(key = "clean") {
+                    if (st.changes.isEmpty() && !st.merging) item(key = "clean") {
                         Text("Nothing to commit.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
                     }
                     if (staged.isNotEmpty()) {
