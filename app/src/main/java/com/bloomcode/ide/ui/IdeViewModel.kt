@@ -66,9 +66,26 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     var checkingUpdate by mutableStateOf(false); private set
     private val updatePrefs = app.getSharedPreferences("bloomcode_updates", Context.MODE_PRIVATE)
 
-    /** Update checks are temporarily disabled until the first public release. */
+    /** Automatic checks run at most every 12 hours and respect "Skip this version"; manual checks always run. */
     fun checkForUpdates(manual: Boolean = false) {
-        if (manual) toast("Update checks are disabled until the public release.")
+        if (checkingUpdate) return
+        val now = System.currentTimeMillis()
+        if (!manual && now - updatePrefs.getLong("last_check", 0L) < 12L * 3600_000L) return
+        viewModelScope.launch {
+            checkingUpdate = true
+            val result = withContext(Dispatchers.IO) { runCatching { Updates.fetchLatest() } }
+            checkingUpdate = false
+            val info = result.getOrNull()
+            if (result.isFailure) { if (manual) toast("Couldn't check for updates. Check your connection."); return@launch }
+            updatePrefs.edit().putLong("last_check", now).apply()
+            if (info != null && Updates.isNewer(info.version, BuildConfig.VERSION_NAME)) {
+                update = info
+                if (manual || updatePrefs.getString("skipped", "") != info.version) showUpdate = true
+            } else {
+                update = null
+                if (manual) toast("You're on the latest version (${BuildConfig.VERSION_NAME})")
+            }
+        }
     }
 
     fun dismissUpdate() { showUpdate = false }

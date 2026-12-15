@@ -2,11 +2,13 @@ package com.bloomcode.ide.ui.screens
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -404,6 +406,21 @@ fun WelcomeSheet(vm: IdeViewModel, onDone: () -> Unit) {
             Text("Everything works without an account: your profile and projects stay on this phone. Signing in with Google is optional and lets you back up to your own Drive and restore after a reinstall.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
             if (GoogleSync.available) BloomButton(if (busy) "Please wait…" else "Sign in with Google and restore", { signIn() }, enabled = !busy, icon = Icons.Rounded.Cloud)
             BloomButton("Continue without signing in", { c.backupPrefs.welcomeDone = true; onDone() }, secondary = true, enabled = !busy)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Privacy Policy",
+                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://guyincrown.github.io/BloomCode/privacy.html"))) },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                Text(
+                    "Terms of Service",
+                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://guyincrown.github.io/BloomCode/terms.html"))) },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             msg?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(16.dp))
         }
