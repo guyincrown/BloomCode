@@ -17,7 +17,7 @@ import java.security.spec.RSAPublicKeySpec
 import java.util.UUID
 
 /** The ChatGPT session cannot be used any more. [code] is what OpenAI answered, kept so the screen can say why. */
-class SignInRequired(val code: String) : Exception("SIGN_IN")
+class SignInRequired(val code: String, val detail: String = "") : Exception("SIGN_IN")
 
 private val reauthCodes = setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused")
 
@@ -53,13 +53,20 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         val saved = ""
         val listener = Thread {
             try {
-                while (!result.isCompleted) server.accept().use { s ->
-                    s.soTimeout = 5000
-                    val path = s.getInputStream().bufferedReader().readLine()?.split(" ")?.getOrNull(1) ?: return@use
-                    val ok = path.startsWith("/auth/callback") && Uri.parse(path).getQueryParameter("state") == state
-                    val body = if (ok) "Done. Return to BloomCode." else "Not found"
-                    s.getOutputStream().write("HTTP/1.1 ${if (ok) "200 OK" else "404 Not Found"}\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n$body".toByteArray())
-                    if (ok) result.complete(Uri.parse("http://127.0.0.1$path"))
+                while (!result.isCompleted) {
+                    val sock = server.accept()
+                    Thread {
+                        try {
+                            sock.use { s ->
+                                s.soTimeout = 5000
+                                val path = s.getInputStream().bufferedReader().readLine()?.split(" ")?.getOrNull(1) ?: return@use
+                                val ok = path.startsWith("/auth/callback") && Uri.parse(path).getQueryParameter("state") == state
+                                val body = if (ok) "Done. Return to BloomCode." else "Not found"
+                                s.getOutputStream().write("HTTP/1.1 ${if (ok) "200 OK" else "404 Not Found"}\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n$body".toByteArray())
+                                if (ok) result.complete(Uri.parse("http://127.0.0.1$path"))
+                            }
+                        } catch (_: Exception) { }
+                    }.start()
                 }
             } catch (_: Exception) { }
         }
@@ -89,7 +96,10 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
             } catch (e: SignInRequired) {
                 // This attempt itself was refused, so it is not a lost session. Forget the stored registration so the next try registers fresh.
                 store.setChatGpt(null)
-                throw IllegalStateException("OpenAI refused this sign-in (${e.code}). Tap Continue with ChatGPT to try again.")
+                // A stale device id can keep getting refused, so the next attempt gets a new one.
+                context.getSharedPreferences("chatgpt", Context.MODE_PRIVATE).edit().remove("host").apply()
+                val why = e.detail.takeIf { it.isNotBlank() && !it.startsWith("Request failed") }?.let { ": $it" }.orEmpty()
+                throw IllegalStateException("OpenAI refused this sign-in (${e.code}$why). Device registration was reset. Tap Continue with ChatGPT once more.")
             }
             val claims = verify(t.getString("id_token"), client, nonce)
             check("chatgpt.tokens.use.direct" in t.optString("scope")) { "Plan usage was not allowed. Sign in again and allow it." }
@@ -118,7 +128,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
     private fun explain(code: String, message: String, http: Int = 0): Exception = when {
         code == "subscription_sharing_usage_limit_exceeded" -> IllegalStateException("Usage limit reached. Check chatgpt.com/settings/usage.")
         code == "subscription_sharing_user_not_eligible" -> IllegalStateException("ChatGPT plan usage is not available for this account.")
-        code in reauthCodes || http == 401 -> SignInRequired(code.ifEmpty { "http_$http" })
+        code in reauthCodes || http == 401 -> SignInRequired(code.ifEmpty { "http_$http" }, message)
         else -> IllegalStateException(message)
     }
 
