@@ -80,8 +80,14 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
         val obj = load(); if (login.isNullOrEmpty()) obj.remove("github_login") else obj.put("github_login", login); save(obj)
     }
 
+    /** ChatGPT sign-in record. Left out of backups: its refresh token rotates and belongs to this device. */
+    @Synchronized fun chatGpt(): JSONObject? = load().optJSONObject("chatgpt")
+    @Synchronized fun setChatGpt(record: JSONObject?) {
+        val obj = load(); if (record == null) obj.remove("chatgpt") else obj.put("chatgpt", record); save(obj)
+    }
+
     /** Plain copy of every stored secret, only for a passphrase-encrypted backup. */
-    @Synchronized fun exportAll(): JSONObject = JSONObject(load().toString())
+    @Synchronized fun exportAll(): JSONObject = JSONObject(load().toString()).apply { remove("chatgpt") }
     @Synchronized fun importAll(o: JSONObject) { val cur = load(); for (k in o.keys()) cur.put(k, o.get(k)); save(cur) }
 
     /** Registers every secret value with the log redactor. Call at start-up and after changes. */

@@ -60,6 +60,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
     var showExplorer by remember { mutableStateOf(false) }
     var showLanguages by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
+    var showAi by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val imeVisible = WindowInsets.isImeVisible
     val of = vm.activeFile
@@ -74,12 +75,14 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
     }
 
     LaunchedEffect(project.id) { vm.refreshTree() }
+    if (showAi) com.bloomcode.ide.ai.AiScreen(vm, { showAi = false })
 
     Column(Modifier.fillMaxSize().imePadding()) {
         BloomTopBar(
             title = of?.name ?: project.name,
             subtitle = if (of != null) project.name else "${vm.tabs.size} open files",
             actions = {
+                BloomIconButton(Icons.Rounded.AutoAwesome, "Code with AI", { showAi = true })
                 if (of != null) {
                     BloomIconButton(Icons.Rounded.Undo, "Undo", { vm.undo(of) }, enabled = of.undo.canUndo)
                     BloomIconButton(Icons.Rounded.Redo, "Redo", { vm.redo(of) }, enabled = of.undo.canRedo)
