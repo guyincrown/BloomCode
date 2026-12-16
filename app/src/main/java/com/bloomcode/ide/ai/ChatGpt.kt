@@ -28,7 +28,19 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
     private val lock = Mutex()
     private var pasted: CompletableDeferred<Uri>? = null
 
-    fun account(): JSONObject? = store.chatGpt()?.takeIf { it.has("access_token") }
+    fun account(): JSONObject? = store.chatGpt()?.takeIf { it.has("access_token") || it.has("api_key") }
+
+    /** Signs in with a normal OpenAI API key (billed by OpenAI per use). No browser login involved. The key is checked before it is kept. */
+    suspend fun useApiKey(key: String) = withContext(Dispatchers.IO) {
+        check(key.startsWith("sk-") && key.length > 20) { "That does not look like an OpenAI API key. It starts with sk-." }
+        val c = open("$api/models")
+        c.setRequestProperty("Authorization", "Bearer $key")
+        when (c.responseCode) {
+            200 -> store.setChatGpt(JSONObject().put("api_key", key).put("email", "API key"))
+            401 -> error("OpenAI rejected this API key. Check it and try again.")
+            else -> throw fail(c)
+        }
+    }
     /** Clears everything, including the app registration, so a bad registration can never trap the next sign-in. */
     fun signOut() = store.setChatGpt(null)
     /** Fallback when Android paused the app and the browser could not reach the callback. */
@@ -43,14 +55,24 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         return p.getString("host", null) ?: "urn:uuid:${UUID.randomUUID()}".also { p.edit().putString("host", it).apply() }
     }
 
-    suspend fun signIn() = withContext(Dispatchers.IO) {
+    /** Thrown when a brand-new registration got a client_id but its first code was refused: OpenAI says to start over with that client_id. */
+    private class RetryWith(val client: String) : Exception()
+
+    /**
+     * First sign-in registers with dynamic_agent_client. If OpenAI refuses that first code with invalid_grant, its documented recovery
+     * is a fresh authorization using the client_id it just issued. Doing that here stops the retry loop users were stuck in.
+     */
+    suspend fun signIn() {
+        try { flow("") } catch (r: RetryWith) { flow(r.client) }
+    }
+
+    private suspend fun flow(saved: String) = withContext(Dispatchers.IO) {
         val server = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
         val result = CompletableDeferred<Uri>().also { pasted = it }
         val state = random(); val nonce = random(); val verifier = random()
         val redirect = "http://127.0.0.1:${server.localPort}/auth/callback"
-        // Every sign-in registers fresh: a stale saved registration (old redirect port, revoked client) made each retry fail the same way.
+        // Start clean: any old saved session is replaced by the result of this attempt.
         store.setChatGpt(null)
-        val saved = ""
         val listener = Thread {
             try {
                 while (!result.isCompleted) {
@@ -94,12 +116,11 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
                 token(mapOf("grant_type" to "authorization_code", "client_id" to client, "code" to back.getQueryParameter("code").orEmpty(),
                     "code_verifier" to verifier, "redirect_uri" to redirect, "resource" to api))
             } catch (e: SignInRequired) {
-                // This attempt itself was refused, so it is not a lost session. Forget the stored registration so the next try registers fresh.
+                // Documented recovery: restart authorization once with the client_id OpenAI just issued.
+                if (saved.isEmpty() && e.code == "invalid_grant") throw RetryWith(client)
                 store.setChatGpt(null)
-                // A stale device id can keep getting refused, so the next attempt gets a new one.
-                context.getSharedPreferences("chatgpt", Context.MODE_PRIVATE).edit().remove("host").apply()
                 val why = e.detail.takeIf { it.isNotBlank() && !it.startsWith("Request failed") }?.let { ": $it" }.orEmpty()
-                throw IllegalStateException("OpenAI refused this sign-in (${e.code}$why). Device registration was reset. Tap Continue with ChatGPT once more.")
+                throw IllegalStateException("OpenAI refused this sign-in (${e.code}$why). Tap Continue with ChatGPT to try again.")
             }
             val claims = verify(t.getString("id_token"), client, nonce)
             check("chatgpt.tokens.use.direct" in t.optString("scope")) { "Plan usage was not allowed. Sign in again and allow it." }
@@ -157,6 +178,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
 
     private suspend fun access(): String = lock.withLock {
         val a = account() ?: throw SignInRequired("no_session")
+        a.optString("api_key").takeIf { it.isNotEmpty() }?.let { return@withLock it }
         if (a.optLong("expires_at") > System.currentTimeMillis() + 60_000) return@withLock a.getString("access_token")
         // NonCancellable: refresh tokens rotate, so the new one must be saved once requested.
         withContext(NonCancellable) {
@@ -170,7 +192,16 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         val c = open("$api/models")
         c.setRequestProperty("Authorization", "Bearer ${access()}")
         if (c.responseCode != 200) throw fail(c)
-        val list = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("models")
+        val body = JSONObject(c.inputStream.bufferedReader().readText())
+        if (body.has("data")) {
+            // API-key accounts: keep chat-capable text models only.
+            val skip = Regex("audio|realtime|image|tts|transcribe|embedding|moderation|search|whisper|dall|instruct|codex-mini|computer")
+            val ids = body.getJSONArray("data")
+            return@withContext (0 until ids.length()).map { ids.getJSONObject(it).getString("id") }
+                .filter { Regex("^(gpt-|o\\d|chatgpt-)").containsMatchIn(it) && !skip.containsMatchIn(it) }
+                .sortedDescending().map { it to it }
+        }
+        val list = body.getJSONArray("models")
         (0 until list.length()).map { list.getJSONObject(it) }.filter { it.optString("visibility") == "list" }
             .map { it.getString("slug") to it.optString("display_name", it.getString("slug")) }
     }

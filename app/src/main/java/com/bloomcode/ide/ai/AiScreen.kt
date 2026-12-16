@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ai
 
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -75,6 +76,10 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
         login = viewModelScope.launch { attempt { client!!.signIn(); refresh() }; signingIn = false }
     }
     fun paste(url: String) = client?.paste(url)
+    fun useKey(key: String) {
+        login?.cancel()
+        login = viewModelScope.launch { attempt { client!!.useApiKey(key.trim()); refresh() } }
+    }
     fun signOut() { job?.cancel(); client?.signOut(); email = null; models = emptyList(); model = null; chat = emptyList() }
     fun stop() { job?.cancel() }
 
@@ -157,6 +162,8 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
     LaunchedEffect(ide.current?.id) { ai.bind(ide) }
     var ask by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }
+    var advanced by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val list = rememberLazyListState()
@@ -174,13 +181,21 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                         OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text("Browser address") }, singleLine = true)
                         TextButton({ ai.paste(link) }) { Text("Finish sign-in") }
                     }
+                    Text("Trouble signing in? Use Fix with ChatGPT in the editor. It sends your file to the ChatGPT app and needs no sign-in.", style = MaterialTheme.typography.bodySmall)
+                    TextButton({ advanced = !advanced }) { Text(if (advanced) "Hide advanced" else "Advanced (developers)") }
+                    if (advanced) {
+                        Text("Developers can sign in with an OpenAI API key instead. OpenAI bills it per use, separate from a ChatGPT plan.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("API key (sk-...)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                        Button({ ai.useKey(key); key = "" }, Modifier.fillMaxWidth(), enabled = key.isNotBlank()) { Text("Use API key") }
+                        TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.openai.com/api-keys"))) }) { Text("Get an API key") }
+                    }
                     return@Column
                 }
-                Text("Using ChatGPT plan · ${ai.email}", style = MaterialTheme.typography.bodySmall)
+                Text(if (ai.email == "API key") "Using your OpenAI API key" else "Using ChatGPT plan · ${ai.email}", style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton({ menu = true }) { Text(ai.model?.second ?: "Loading models") }
                     DropdownMenu(menu, { menu = false }) { ai.models.forEach { DropdownMenuItem({ Text(it.second) }, { ai.model = it; menu = false }) } }
-                    TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) }) { Text("Manage usage") }
+                    TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (ai.email == "API key") "https://platform.openai.com/usage" else "https://chatgpt.com/settings/usage"))) }) { Text("Manage usage") }
                     TextButton(ai::signOut) { Text("Sign out") }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
