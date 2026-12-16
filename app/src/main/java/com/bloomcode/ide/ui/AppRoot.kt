@@ -66,8 +66,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     LaunchedEffect(Unit) { vm.checkForUpdates() }
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
-    // The guided tour (Bloom) runs once on a fresh install, right after the welcome sheet is closed, and can be replayed from Settings.
-    var showTutorial by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.tutorialDone) }
+    // The guided tour (Bloom) runs once for anyone who has not seen it (fresh installs right after the welcome sheet, existing installs on their next launch), and can be replayed from Settings.
+    var showTutorial by remember { mutableStateOf(!vm.c.backupPrefs.tutorialDone) }
     var tourReturnTab by remember { mutableStateOf("projects") }
     val tourRequest by TourState.request.collectAsState()
     LaunchedEffect(tourRequest) { if (tourRequest) { tourReturnTab = tab; showTutorial = true; TourState.request.value = false } }
