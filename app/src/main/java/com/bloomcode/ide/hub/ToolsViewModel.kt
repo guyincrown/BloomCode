@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import com.bloomcode.ide.BloomApp
 import com.bloomcode.ide.rpc.HubAction
 import com.bloomcode.ide.rpc.IdeEvent
@@ -103,23 +104,59 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
         io(spin, repoName, { GhActions.jobs(token(), repoName, cur.id) }) { jobs = it }
     }
 
-    fun closeRun() { run = null; jobs = emptyList(); log = null }
-    fun closeLog() { log = null; logLoading = false }
+    fun closeRun() { stopLive(); run = null; jobs = emptyList(); log = null }
+    fun closeLog() { stopLive(); log = null; logLoading = false; logLive = false }
 
-    private fun loadLog(title: String, block: () -> String) {
+    var logLive by mutableStateOf(false); private set
+    private var liveJob: kotlinx.coroutines.Job? = null
+    private fun stopLive() { liveJob?.cancel(); liveJob = null; logLive = false }
+
+    /** Re-reads a running job's log every few seconds until the job finishes or the viewer closes. Transient errors are skipped. */
+    private fun startLive(repoName: String, runId: Long, jobId: Long) {
+        stopLive(); logLive = true
+        liveJob = viewModelScope.launch {
+            var failures = 0
+            while (true) {
+                delay(4_000)
+                if (log == null || repo != repoName) break
+                try {
+                    val (text, finished) = withContext(Dispatchers.IO) {
+                        val t = GhActions.jobLog(token(), repoName, jobId, lenient = true)
+                        val done = GhActions.jobs(token(), repoName, runId).firstOrNull { it.id == jobId }?.completed ?: true
+                        t to done
+                    }
+                    if (log == null) break
+                    if (text.isNotEmpty()) log = text
+                    failures = 0
+                    if (finished) break
+                } catch (e: CancellationException) { throw e
+                } catch (e: Exception) { if (++failures >= 5) break }
+            }
+            logLive = false
+        }
+    }
+
+    private fun loadLog(title: String, emptyText: String = "(empty log)", block: () -> String) {
+        stopLive()
         logTitle = title; log = ""; logLoading = true; error = null
         val forRepo = repo
         viewModelScope.launch {
             try {
                 val text = withContext(Dispatchers.IO) { block() }
-                if (forRepo == repo && log != null) log = text.ifEmpty { "(empty log)" }
+                if (forRepo == repo && log != null) log = text.ifEmpty { emptyText }
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { error = GhHttp.friendly(e); log = null
             } finally { logLoading = false }
         }
     }
 
-    fun openJobLog(j: ActionJob) { val r = repo ?: return; loadLog(j.name) { GhActions.jobLog(token(), r, j.id) } }
+    fun openJobLog(j: ActionJob) {
+        val r = repo ?: return
+        val live = !j.completed
+        loadLog(j.name, if (live) "Waiting for the job to write its first lines…" else "(empty log)") { GhActions.jobLog(token(), r, j.id, lenient = live) }
+        val runId = run?.id
+        if (live && runId != null) startLive(r, runId, j.id)
+    }
     fun openRunLog() { val r = repo ?: return; val cur = run ?: return; loadLog("${cur.name} (all jobs)") { GhActions.runLog(token(), r, cur.id) } }
 
     fun rerunFailed() {

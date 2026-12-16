@@ -18,6 +18,7 @@ class Run(
 }
 class StepInfo(val name: String, val status: String, val conclusion: String)
 class ActionJob(val id: Long, val name: String, val status: String, val conclusion: String, val steps: List<StepInfo>) {
+    val completed get() = status == "completed"
     val failedSteps get() = steps.filter { it.conclusion == "failure" }.map { it.name }
 }
 
@@ -66,13 +67,33 @@ object GhActions {
         GhHttp.ok(GhHttp.request("POST", GhHttp.api("/repos/$repo/actions/runs/$runId/cancel"), GhHttp.tok(token)))
     }
 
-    /** Both log endpoints answer with a redirect. Read the target without following it, then fetch it with NO token. */
-    private fun redirectTarget(token: String?, path: String): String {
-        val r = GhHttp.request("GET", GhHttp.api(path), GhHttp.tok(token), followRedirects = false)
-        val loc = r.headers["location"]
-        if (r.code in 300..399 && !loc.isNullOrEmpty()) return loc
-        if (r.code == 404 || r.code == 410) throw GhException("Logs are not available. GitHub deletes them after 90 days, and a run that has not started has none yet.", r.code)
-        throw GhHttp.failure(r)
+    /**
+     * Fetches the raw bytes behind a log endpoint. GitHub normally answers with a 302 to a short-lived pre-signed storage URL
+     * (fetched with NO token), but a job that is still running can be answered with the text directly (200). The signed URL can
+     * also expire or hiccup, so a failed download asks GitHub for a fresh one once. [lenient] turns "no log yet" into empty bytes.
+     */
+    private fun fetchLog(token: String?, path: String, lenient: Boolean): ByteArray {
+        var lastError: GhException? = null
+        repeat(2) { attempt ->
+            val r = GhHttp.request("GET", GhHttp.api(path), GhHttp.tok(token), accept = "application/vnd.github+json, text/plain, */*", followRedirects = false)
+            val loc = r.headers["location"]
+            when {
+                r.code in 300..399 && !loc.isNullOrEmpty() -> try {
+                    return GhHttp.download(loc)
+                } catch (e: GhException) {
+                    // Expired or rejected signature, or a storage hiccup: ask for a new link and try again.
+                    if (e.code in setOf(-1, 403, 408, 429, 500, 502, 503, 504) && attempt == 0) lastError = e else throw e
+                }
+                r.code == 200 -> return r.body.toByteArray(Charsets.UTF_8)
+                r.code == 404 || r.code == 410 || r.code == 204 -> {
+                    if (lenient) return ByteArray(0)
+                    throw GhException("Logs are not available. GitHub deletes them after 90 days, and a run that has not started has none yet.", r.code)
+                }
+                else -> throw GhHttp.failure(r)
+            }
+            Unit
+        }
+        throw lastError ?: GhException("Could not load the log.")
     }
 
     private fun tidy(text: String): String {
@@ -81,14 +102,14 @@ object GhActions {
     }
 
     /** Plain-text log of one job. */
-    fun jobLog(token: String?, repo: String, jobId: Long): String {
-        val bytes = GhHttp.download(redirectTarget(token, "/repos/$repo/actions/jobs/$jobId/logs"))
+    fun jobLog(token: String?, repo: String, jobId: Long, lenient: Boolean = false): String {
+        val bytes = fetchLog(token, "/repos/$repo/actions/jobs/$jobId/logs", lenient)
         return tidy(String(bytes, Charsets.UTF_8))
     }
 
     /** The whole run: GitHub returns a zip with one text file per job at the top level (folders hold per-step copies). */
     fun runLog(token: String?, repo: String, runId: Long): String {
-        val bytes = GhHttp.download(redirectTarget(token, "/repos/$repo/actions/runs/$runId/logs"))
+        val bytes = fetchLog(token, "/repos/$repo/actions/runs/$runId/logs", false)
         val parts = ArrayList<Pair<String, String>>()
         var budget = 30_000_000
         ZipInputStream(ByteArrayInputStream(bytes)).use { z ->

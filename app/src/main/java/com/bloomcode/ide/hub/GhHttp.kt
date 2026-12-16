@@ -84,9 +84,11 @@ object GhHttp {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000; readTimeout = 60_000; instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "BloomCode-Android")
+                setRequestProperty("Accept", "*/*")
             }
             val code = conn.responseCode
-            if (code !in 200..299) throw GhException("Could not download the log (HTTP $code).", code)
+            if (code !in 200..299) throw GhException(
+                if (code == 403) "The log link expired (HTTP 403)." else "Could not download the log (HTTP $code).", code)
             val out = ByteArrayOutputStream()
             conn.inputStream.use { ins ->
                 val buf = ByteArray(16_384); var total = 0

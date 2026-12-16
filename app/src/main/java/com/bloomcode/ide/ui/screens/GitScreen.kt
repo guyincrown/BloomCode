@@ -62,7 +62,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     } }
     LaunchedEffect(project.id) { refresh() }
 
-    fun <T> run(label: String, job: com.bloomcode.ide.rpc.JobKind? = null, block: () -> T, ok: (T) -> Unit = {}, newCommit: Boolean = false) {
+    fun <T> run(label: String, job: com.bloomcode.ide.rpc.JobKind? = null, block: () -> T, newCommit: Boolean = false, ok: (T) -> Unit = {}) {
         if (working != null) return
         working = label
         val id = "git-${System.nanoTime()}"
@@ -76,7 +76,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
             catch (e: com.bloomcode.ide.hub.SecretBlockedException) {
                 if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false))
                 blocked = e
-                retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, ok, newCommit) }
+                retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, newCommit, ok) }
             }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false)); vm.toast(e.message ?: "Git error") }
             finally { working = null; refresh() }

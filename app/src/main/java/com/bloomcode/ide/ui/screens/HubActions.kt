@@ -128,7 +128,7 @@ private fun ActionsBody(tools: ToolsViewModel, repo: String, inset: Dp) {
     androidx.activity.compose.BackHandler(open != null) { tools.closeRun() }
     androidx.activity.compose.BackHandler(log != null) { tools.closeLog() }
     when {
-        log != null -> LogViewer(tools.logTitle, log, tools.logLoading, tools.error, inset) { tools.closeLog() }
+        log != null -> LogViewer(tools.logTitle, log, tools.logLoading, tools.logLive, tools.error, inset) { tools.closeLog() }
         open != null -> RunDetail(tools, open, inset)
         else -> RunList(tools, inset)
     }
@@ -189,7 +189,7 @@ private fun RunDetail(tools: ToolsViewModel, run: Run, inset: Dp) {
 private val ErrLine = Regex("(?i)(##\\[error\\]|\\berror\\b|\\bfailed\\b|exception|\\bfatal\\b)")
 
 @Composable
-private fun LogViewer(title: String, text: String, loading: Boolean, error: String?, inset: Dp, onBack: () -> Unit) {
+private fun LogViewer(title: String, text: String, loading: Boolean, live: Boolean, error: String?, inset: Dp, onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var query by remember { mutableStateOf("") }
     var errorsOnly by remember { mutableStateOf(false) }
@@ -200,7 +200,7 @@ private fun LogViewer(title: String, text: String, loading: Boolean, error: Stri
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BloomIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (live) "$title · live" else title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BloomIconButton(Icons.Rounded.ContentCopy, "Copy shown lines", { clipboard.setText(AnnotatedString(shown.joinToString("\n").take(200_000))) }, enabled = !loading)
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +211,9 @@ private fun LogViewer(title: String, text: String, loading: Boolean, error: Stri
         if (loading) LoadingState()
         else {
             Text("${shown.size} of ${lines.size} lines", Modifier.padding(horizontal = 24.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = inset + 16.dp)) {
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(shown.size, live) { if (live && shown.isNotEmpty()) listState.scrollToItem(shown.size - 1) }
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = inset + 16.dp)) {
                 items(shown.size) { i ->
                     val l = shown[i]
                     Text(
