@@ -34,7 +34,7 @@ class AppContainer(val app: Application) {
     val offlineQueue = com.bloomcode.ide.hub.OfflineQueue(app)
 
     /** Latest settings, readable from any thread. Loaded once synchronously so the first frame uses the saved theme. */
-    @Volatile var settings: AppSettings = runBlocking { try { settingsRepo.flow.first() } catch (e: Exception) { AppSettings() } }
+    @Volatile var settings: AppSettings = runBlocking { try { settingsRepo.flow.first() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppSettings() } }
 
     val git = GitManager({ secrets.gitToken() }, { settings.gitName to settings.gitEmail }, { hubPrefs.guardEnabled })
 

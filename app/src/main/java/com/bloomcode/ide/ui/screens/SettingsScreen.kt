@@ -43,7 +43,6 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     val s by vm.settings.collectAsState()
     val ctx = LocalContext.current
     var page by remember { mutableStateOf<String?>(null) }
-    var showTour by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(RpcManager.status) }
     var shown by remember { mutableStateOf<RpcActivity?>(null) }
     DisposableEffect(Unit) { RpcManager.setStatusListener { st, a -> status = st; shown = a }; onDispose { RpcManager.setStatusListener(null) } }
@@ -55,10 +54,10 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             try {
                 ctx.contentResolver.openInputStream(uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                 android.graphics.Typeface.createFromFile(out) // throws if not a font
-            } catch (e: Exception) { out.delete(); throw e }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { out.delete(); throw e }
             dir.listFiles()?.filter { it.name.startsWith("custom") && it != out }?.forEach { it.delete() }
             vm.set(Keys.customFontPath, out.absolutePath); vm.set(Keys.editorFont, 2); vm.toast("Font imported")
-        } catch (e: Exception) { vm.toast("That file is not a usable font") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.toast("That file is not a usable font") }
     }
 
     if (page != null) {
@@ -76,7 +75,6 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
         return
     }
 
-    if (showTour) TutorialOverlay { showTour = false }
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Settings")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 16.dp)) {
@@ -154,7 +152,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             SectionLabel("About")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(Icons.Rounded.Info, "About", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
-                SettingsRow(Icons.Rounded.School, "App tour", "Replay Bloom's quick guide to BloomCode", onClick = { showTour = true })
+                SettingsRow(Icons.Rounded.School, "App tour", "Replay Bloom's quick guide to BloomCode", onClick = { TourState.replay() })
                 SettingsRow(
                     Icons.Rounded.SystemUpdate, "Check for updates",
                     when { vm.checkingUpdate -> "Checking..."; vm.update != null -> "Version ${vm.update?.version} is available"; else -> "You have ${BuildConfig.VERSION_NAME}" },
@@ -285,6 +283,7 @@ private fun AboutPage() {
         BloomLogo(64.dp)
         Column { Text("BloomCode", style = MaterialTheme.typography.headlineSmall); Text("Version ${BuildConfig.VERSION_NAME}", color = Bloom.colors.muted, style = MaterialTheme.typography.labelMedium) }
     }
+    SettingsCard { com.bloomcode.ide.ui.components.BloomMoodGallery() }
     SettingsCard {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Image(

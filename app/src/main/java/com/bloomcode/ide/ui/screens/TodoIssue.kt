@@ -43,7 +43,7 @@ fun TodoIssueBar(of: OpenFile, vm: IdeViewModel) {
                 try {
                     val url = withContext(Dispatchers.IO) { GhMisc.createIssue(vm.c.secrets.gitToken(), draft.repo, title, body) }
                     vm.toast("Issue created: $url")
-                } catch (e: Exception) { vm.toast(GhHttp.friendly(e)) }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.toast(GhHttp.friendly(e)) }
                 finally { busy = false }
             }
         }, leading = Icons.Rounded.BugReport)

@@ -28,7 +28,7 @@ class RemoteDrafts(ctx: Context) {
     fun draftFile(repo: String, path: String) = File(File(root, slug(repo)), safe(path))
     fun baseFile(repo: String, path: String) = File(File(baseRoot, slug(repo)), safe(path))
 
-    @Synchronized private fun load(): JSONObject = try { if (index.exists()) JSONObject(index.readText()) else JSONObject() } catch (e: Exception) { JSONObject() }
+    @Synchronized private fun load(): JSONObject = try { if (index.exists()) JSONObject(index.readText()) else JSONObject() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JSONObject() }
     @Synchronized private fun save(o: JSONObject) {
         root.mkdirs()
         val tmp = File(root, "index.tmp"); tmp.writeText(o.toString())

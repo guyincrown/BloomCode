@@ -215,7 +215,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             busy = label
             try { ok(withContext(Dispatchers.IO) { block() }) }
             catch (e: IdeException) { toast(e.message ?: "Failed") }
-            catch (e: Exception) { toast("$label failed: ${e.message ?: e.javaClass.simpleName}") }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { toast("$label failed: ${e.message ?: e.javaClass.simpleName}") }
             finally { busy = null }
         }
     }
@@ -282,7 +282,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         io("Cloning", {
             val p = c.projects.createEmpty(name)
             try { c.git.clone(url, c.projects.dir(p)) { _, pct -> viewModelScope.launch { if (busy != null) busy = "Cloning… $pct%" } }; ok = true; p }
-            catch (e: Exception) { c.projects.delete(p.id); throw e }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { c.projects.delete(p.id); throw e }
         }, { p -> reloadProjects(); openProject(p, announce = false); rpc(IdeEvent.JobFinished(job, true)); onDone(p) })
         viewModelScope.launch { delay(100); while (busy != null) delay(200); if (!ok) rpc(IdeEvent.JobFinished(job, false)) }
     }
@@ -555,7 +555,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             of.savedText = text; of.dirty = of.value.text != text
             if (announce) rpc(IdeEvent.File(FileAction.Saved, of.name, of.language))
             true
-        } catch (e: Exception) { toast(e.message ?: "Could not save ${of.name}"); false }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { toast(e.message ?: "Could not save ${of.name}"); false }
     }
 
     fun save(of: OpenFile) { viewModelScope.launch { if (saveNow(of)) toast("Saved ${of.name}") } }

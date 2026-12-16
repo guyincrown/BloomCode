@@ -40,7 +40,7 @@ internal enum class TermuxState { NotInstalled, NoRunPermission, NoStorage, Read
 internal class TermuxException(message: String) : Exception(message)
 
 internal fun termuxInstalled(ctx: Context): Boolean =
-    try { ctx.packageManager.getLaunchIntentForPackage(TERMUX) != null } catch (e: Exception) { false }
+    try { ctx.packageManager.getLaunchIntentForPackage(TERMUX) != null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
 
 internal fun hasRunPermission(ctx: Context): Boolean =
     ctx.checkSelfPermission(TERMUX_RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
@@ -79,7 +79,7 @@ internal fun isSensitiveForExport(name: String): Boolean {
 
 private val SKIPPED_DIRS = setOf("node_modules", ".git")
 
-private fun isLink(f: File): Boolean = try { Files.isSymbolicLink(f.toPath()) } catch (e: Exception) { true }
+private fun isLink(f: File): Boolean = try { Files.isSymbolicLink(f.toPath()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { true }
 
 // ---- export (BloomCode -> shared storage -> Termux) ----------------------------------------------------------------------
 
@@ -140,7 +140,7 @@ internal fun importFromTermux(projectDir: File, id: String, exportedAt: Long): S
     from.walkTopDown().filter { it.isFile }.forEach { f ->
         val rel = f.relativeTo(from).path
         val target = File(root, rel)
-        val inside = try { target.canonicalPath.startsWith(root.path + File.separator) } catch (e: Exception) { false }
+        val inside = try { target.canonicalPath.startsWith(root.path + File.separator) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { false }
         if (!inside || isLink(f) || isSensitiveForExport(f.name) || rel.split(File.separatorChar).any { it in SKIPPED_DIRS }) { skipped++; return@forEach }
         if (target.isFile && target.readBytes().contentEquals(f.readBytes())) return@forEach
         if (target.isFile && exportedAt > 0 && target.lastModified() > exportedAt + 2000) { conflicts += rel; return@forEach }

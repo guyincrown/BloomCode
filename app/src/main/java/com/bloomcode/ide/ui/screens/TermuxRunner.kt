@@ -76,7 +76,7 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
     }
 
     fun openTermux() {
-        val i = try { ctx.packageManager.getLaunchIntentForPackage(TERMUX) } catch (e: Exception) { null }
+        val i = try { ctx.packageManager.getLaunchIntentForPackage(TERMUX) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
         if (i == null) vm.toast("Termux is not installed") else start(i)
     }
 
@@ -103,7 +103,7 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
         try {
             (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Termux setup", TERMUX_SETUP))
             vm.toast("Setup command copied. Paste it in Termux and press Enter.")
-        } catch (e: Exception) { vm.toast("Could not copy: ${e.message ?: "clipboard unavailable"}") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.toast("Could not copy: ${e.message ?: "clipboard unavailable"}") }
     }
 
     fun dismissPrompt() { prompt = null; pending = null; waitingForSettings = false }
@@ -214,7 +214,7 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
                 )
             } catch (e: TermuxException) {
                 prompt = TermuxPrompt("Could not run in Termux", e.message ?: "Unknown error.", "Copy setup command") { copySetup() }
-            } catch (e: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 prompt = TermuxPrompt("Could not run in Termux", e.message ?: e.javaClass.simpleName, "OK")
             } finally { working = false }
         }
@@ -242,7 +242,7 @@ internal class TermuxRunner(private val vm: IdeViewModel, private val ctx: Conte
         }
     }
 
-    private fun start(intent: Intent): Boolean = try { ctx.startActivity(intent); true } catch (e: Exception) { vm.toast("Could not open that screen"); false }
+    private fun start(intent: Intent): Boolean = try { ctx.startActivity(intent); true } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.toast("Could not open that screen"); false }
 }
 
 @Composable

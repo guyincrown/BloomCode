@@ -13,7 +13,7 @@ import java.net.UnknownHostException
 
 class HttpResult(val code: Int, val body: String, val headers: Map<String, String>) {
     val ok get() = code in 200..299
-    fun json(): JSONObject = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+    fun json(): JSONObject = try { JSONObject(body) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JSONObject() }
 }
 
 /** A failure with a message that is safe and friendly to show to the user. [code] is the HTTP status, or -1 for network errors. */

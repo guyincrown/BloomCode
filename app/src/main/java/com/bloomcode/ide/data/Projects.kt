@@ -23,7 +23,7 @@ class ProjectRepository(private val context: Context) {
     fun dir(p: Project) = File(root, p.id)
 
     @Synchronized fun list(): List<Project> {
-        val arr = try { JSONArray(if (metaFile.exists()) metaFile.readText() else "[]") } catch (e: Exception) { JSONArray() }
+        val arr = try { JSONArray(if (metaFile.exists()) metaFile.readText() else "[]") } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JSONArray() }
         val known = (0 until arr.length()).map { arr.getJSONObject(it) }.map {
             Project(it.getString("id"), it.getString("name"), it.optString("template", "blank"), it.optLong("created"), it.optLong("opened"))
         }.filter { File(root, it.id).isDirectory }
@@ -134,7 +134,7 @@ class ProjectRepository(private val context: Context) {
                     }
                 }
             } ?: throw IdeException("Could not open the file")
-        } catch (t: Throwable) { dir.deleteRecursively(); throw if (t is IdeException) t else IdeException("Import failed: ${t.message}") }
+        } catch (t: Throwable) { dir.deleteRecursively(); throw if (t is IdeException || t is kotlinx.coroutines.CancellationException) t else IdeException("Import failed: ${t.message}") }
         synchronized(this) { save(list() + p) }
         return p
     }
@@ -142,7 +142,7 @@ class ProjectRepository(private val context: Context) {
     fun importFolder(tree: Uri): Project {
         val doc = DocumentFile.fromTreeUri(context, tree) ?: throw IdeException("Could not open the folder")
         val (p, dir) = newImported(doc.name ?: "Imported project")
-        try { copyTree(doc, dir, intArrayOf(0)) } catch (t: Throwable) { dir.deleteRecursively(); throw if (t is IdeException) t else IdeException("Import failed: ${t.message}") }
+        try { copyTree(doc, dir, intArrayOf(0)) } catch (t: Throwable) { dir.deleteRecursively(); throw if (t is IdeException || t is kotlinx.coroutines.CancellationException) t else IdeException("Import failed: ${t.message}") }
         synchronized(this) { save(list() + p) }
         return p
     }

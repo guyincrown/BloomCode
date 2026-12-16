@@ -23,7 +23,7 @@ object ActionsTracker {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val active = ConcurrentHashMap<String, Job>()
 
-    fun millis(iso: String): Long = try { Instant.parse(iso).toEpochMilli() } catch (e: Exception) { 0L }
+    fun millis(iso: String): Long = try { Instant.parse(iso).toEpochMilli() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { 0L }
 
     /** After a push through [GitManager]: find the repo from the remote URL, then follow. */
     fun followLocal(ctx: Context, git: GitManager, dir: File) {

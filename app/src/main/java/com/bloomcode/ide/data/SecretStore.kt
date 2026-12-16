@@ -46,7 +46,7 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
                 c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw.copyOfRange(0, 12)))
                 JSONObject(String(c.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
             }
-        } catch (e: Exception) { JSONObject() }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JSONObject() }
         cache = obj
         return obj
     }

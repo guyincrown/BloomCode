@@ -45,7 +45,7 @@ object GhRepos {
     fun listDir(token: String?, repo: String, path: String, ref: String): List<Entry> {
         val base = if (path.isEmpty()) "/repos/$repo/contents" else "/repos/$repo/contents/${enc(path)}"
         val body = ok(GhHttp.request("GET", GhHttp.api("$base?ref=${q(ref)}"), tok(token))).body
-        val arr = try { JSONArray(body) } catch (e: Exception) { throw GhException("That is a file, not a folder.") }
+        val arr = try { JSONArray(body) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { throw GhException("That is a file, not a folder.") }
         val out = (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             Entry(o.getString("name"), o.getString("path"), o.str("type") == "dir", o.optLong("size"), o.str("sha"))
@@ -56,7 +56,7 @@ object GhRepos {
     fun getFile(token: String?, repo: String, path: String, ref: String): RemoteFile {
         val t = tok(token)
         val url = GhHttp.api("/repos/$repo/contents/${enc(path)}?ref=${q(ref)}")
-        val j = try { JSONObject(ok(GhHttp.request("GET", url, t)).body) } catch (e: GhException) { throw e } catch (e: Exception) { throw GhException("That is a folder, not a file.") }
+        val j = try { JSONObject(ok(GhHttp.request("GET", url, t)).body) } catch (e: GhException) { throw e } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { throw GhException("That is a folder, not a file.") }
         if (j.str("type") != "file") throw GhException("That is not a regular file (it may be a link or submodule).")
         val size = j.optLong("size")
         if (size > MAX_EDIT_BYTES) throw GhException("Too large to edit here (${size / 1024} KB; the limit is 1.5 MB).")

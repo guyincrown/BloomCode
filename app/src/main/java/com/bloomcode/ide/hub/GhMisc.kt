@@ -27,7 +27,7 @@ object GhMisc {
         val r = GhHttp.request("GET", GhHttp.api("/repos/$repo/contents/${enc(path)}?ref=${URLEncoder.encode(ref, "UTF-8")}"), GhHttp.tok(token))
         if (r.code == 404) return null
         GhHttp.ok(r)
-        return try { JSONObject(r.body).optString("sha").ifEmpty { null } } catch (e: Exception) { null }
+        return try { JSONObject(r.body).optString("sha").ifEmpty { null } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
     }
 
     // ---- releases ----

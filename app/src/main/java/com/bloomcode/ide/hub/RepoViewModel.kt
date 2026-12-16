@@ -98,7 +98,7 @@ class RepoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newFile(p: String) {
         val r = repo ?: return
-        try { drafts.newFile(r.fullName, p.trim().trim('/'), branch, "") ; refreshChanges() } catch (e: Exception) { error = GhHttp.friendly(e) }
+        try { drafts.newFile(r.fullName, p.trim().trim('/'), branch, "") ; refreshChanges() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = GhHttp.friendly(e) }
     }
 
     fun deleteFile(e: Entry) {
@@ -188,7 +188,7 @@ class RepoViewModel(app: Application) : AndroidViewModel(app) {
                 blocked = e
                 HubNotifier.git(getApplication<Application>(), "Commit blocked", "Possible secrets in: " + e.findings.map { it.file }.distinct().take(3).joinToString(", "), "commit-blocked", "repos")
             } catch (e: ConflictException) { error = e.message + " Discard the draft and reopen the file to get the latest version, then redo your edit."
-            } catch (e: Exception) { error = GhHttp.friendly(e)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = GhHttp.friendly(e)
             } finally { committing = false; refreshChanges() }
         }
     }

@@ -128,7 +128,7 @@ fun syntaxColor(kind: Tok, dark: Boolean): Color = if (dark) when (kind) {
 /** Editor font: system monospace, the serif monospace face, or a font file the user imported. */
 fun editorFontFamily(s: AppSettings): FontFamily = when (s.editorFont) {
     1 -> FontFamily(Typeface.create("serif-monospace", Typeface.NORMAL))
-    2 -> try { FontFamily(Typeface.createFromFile(s.customFontPath)) } catch (e: Exception) { FontFamily.Monospace }
+    2 -> try { FontFamily(Typeface.createFromFile(s.customFontPath)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { FontFamily.Monospace }
     else -> FontFamily.Monospace
 }
 

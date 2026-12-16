@@ -11,7 +11,7 @@ class WatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val c = (applicationContext as BloomApp).container
         val token = c.secrets.gitToken() ?: return Result.success()
         for (repo in c.hubPrefs.watched) {
-            val latest: Run? = try { GhActions.latest(token, repo) } catch (e: Exception) { null }
+            val latest: Run? = try { GhActions.latest(token, repo) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             val run = latest ?: continue
             val sig = "${run.id}|${run.status}|${run.conclusion}"
             val prev = c.hubPrefs.lastSeen(repo)

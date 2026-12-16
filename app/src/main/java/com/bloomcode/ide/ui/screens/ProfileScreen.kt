@@ -166,7 +166,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 }
             } catch (e: GoogleException) { gError = e.message; busy = false }
             catch (e: java.io.IOException) { gError = "No internet connection. Try again when you are online."; busy = false }
-            catch (e: Exception) { gError = "Something went wrong (${e.javaClass.simpleName})."; busy = false }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { gError = "Something went wrong (${e.javaClass.simpleName})."; busy = false }
         }
     }
 
@@ -196,7 +196,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 busy = false; ev(ProfileAction.SignedIn); info = "Signed in as ${u.email}."
                 googleBackup()
             } catch (e: GoogleException) { gError = e.message; busy = false }
-            catch (e: Exception) { gError = "Google sign-in failed (${e.javaClass.simpleName})."; busy = false }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { gError = "Google sign-in failed (${e.javaClass.simpleName})."; busy = false }
         }
     }
 
@@ -207,7 +207,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 val sum = ctx.contentResolver.openOutputStream(uri)?.use { BackupManager(ctx, c).write(it, passphrase.ifEmpty { null }) }
                 c.backupPrefs.lastLocal = System.currentTimeMillis(); lastLocal = c.backupPrefs.lastLocal; ev(ProfileAction.BackupFile)
                 info = sum?.let { "Backup saved: ${it.profiles} profile(s), ${it.projects} project(s)" + if (it.withSecrets) ", secrets encrypted with your passphrase." else ". Secrets (tokens, passwords) are NOT included." } ?: "Could not write the file."
-            } catch (e: Exception) { info = "Backup failed: ${e.message ?: e.javaClass.simpleName}" }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { info = "Backup failed: ${e.message ?: e.javaClass.simpleName}" }
             passphrase = ""; busy = false
         }
     }
@@ -218,7 +218,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 val o = JSONObject().put("bloomcodeProfile", 1).put("profile", active.copy(googleEmail = "").toJson()).put("settings", c.settingsRepo.exportJson(active.id))
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(o.toString(2).toByteArray()) }
                 ev(ProfileAction.Exported); info = "Profile exported (no tokens or passwords)."
-            } catch (e: Exception) { info = "Export failed: ${e.message}" }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { info = "Export failed: ${e.message}" }
         }
     }
     val importProfile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -230,7 +230,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 c.profiles.update(created.copy(emoji = p.emoji, colorIndex = p.colorIndex, bio = p.bio, discord = p.discord, defaultBranch = p.defaultBranch))
                 o.optJSONObject("settings")?.let { c.settingsRepo.importJson(created.id, it) }
                 ev(ProfileAction.Imported); info = "Imported as a new profile. Switch to it from the list."
-            } catch (e: Exception) { info = "That file is not a BloomCode profile." }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { info = "That file is not a BloomCode profile." }
         }
     }
 
@@ -355,7 +355,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
                 else pendingRestoreUri?.let { uri -> scope.launch {
                     busy = true
                     try { info = ctx.contentResolver.openInputStream(uri)!!.use { BackupManager(ctx, c).read(it, pw.ifEmpty { null }) }; reloadAccount(); ev(ProfileAction.Restored) }
-                    catch (e: Exception) { info = "Restore failed: ${e.message ?: e.javaClass.simpleName}" }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { info = "Restore failed: ${e.message ?: e.javaClass.simpleName}" }
                     busy = false
                 } }
             },
@@ -389,7 +389,7 @@ fun WelcomeSheet(vm: IdeViewModel, onDone: () -> Unit) {
                         else { val res = BackupManager(ctx, c).read(ByteArrayInputStream(GoogleSync.download(a.value, r.id)), null); c.backupPrefs.welcomeDone = true; vm.toast(res); onDone() }
                     }
                 }
-            } catch (e: GoogleException) { msg = e.message; busy = false } catch (e: Exception) { msg = "Could not restore (${e.javaClass.simpleName})."; busy = false }
+            } catch (e: GoogleException) { msg = e.message; busy = false } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { msg = "Could not restore (${e.javaClass.simpleName})."; busy = false }
         }
     }
     fun signIn() {
@@ -397,7 +397,7 @@ fun WelcomeSheet(vm: IdeViewModel, onDone: () -> Unit) {
         busy = true; msg = null
         scope.launch {
             try { val u = GoogleSync.signIn(act); c.profiles.updateActive { it.copy(googleEmail = u.email, name = if (it.name == "Me") u.name else it.name) }; restore() }
-            catch (e: GoogleException) { msg = e.message; busy = false } catch (e: Exception) { msg = "Google sign-in failed (${e.javaClass.simpleName})."; busy = false }
+            catch (e: GoogleException) { msg = e.message; busy = false } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { msg = "Google sign-in failed (${e.javaClass.simpleName})."; busy = false }
         }
     }
     BloomSheet(onDismiss = { c.backupPrefs.welcomeDone = true; onDone() }) {

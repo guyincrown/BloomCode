@@ -58,7 +58,7 @@ class HubViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val name = withContext(Dispatchers.IO) { GitHubAuth.fetchLogin(token) }
                 store(token, name)
-            } catch (e: Exception) { error = GhHttp.friendly(e)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = GhHttp.friendly(e)
             } finally { busy = false }
         }
     }

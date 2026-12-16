@@ -58,7 +58,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
 
     fun refresh() { scope.launch {
         isRepo = git.isRepo(dir)
-        status = if (isRepo) try { withContext(Dispatchers.IO) { git.status(dir) } } catch (e: Exception) { vm.toast(e.message ?: "Git error"); null } else null
+        status = if (isRepo) try { withContext(Dispatchers.IO) { git.status(dir) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.toast(e.message ?: "Git error"); null } else null
     } }
     LaunchedEffect(project.id) { refresh() }
 
@@ -74,7 +74,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                 blocked = e
                 retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, ok) }
             }
-            catch (e: Exception) { if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false)); vm.toast(e.message ?: "Git error") }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false)); vm.toast(e.message ?: "Git error") }
             finally { working = null; refresh() }
         }
     }

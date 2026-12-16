@@ -16,7 +16,7 @@ object FindEngine {
     }
 
     fun find(text: String, o: FindOptions): Result {
-        val rx = try { build(o) } catch (e: Exception) { return Result(emptyList(), "Invalid regular expression") } ?: return Result(emptyList(), null)
+        val rx = try { build(o) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return Result(emptyList(), "Invalid regular expression") } ?: return Result(emptyList(), null)
         val out = ArrayList<IntRange>()
         try {
             for (m in rx.findAll(text)) {
@@ -24,19 +24,19 @@ object FindEngine {
                 out += m.range
                 if (out.size >= MAX_MATCHES) break
             }
-        } catch (e: Exception) { return Result(emptyList(), "Search failed") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return Result(emptyList(), "Search failed") }
         return Result(out, null)
     }
 
     /** Replaces one match range. In regex mode, $1-style groups are honoured. */
     fun replaceOne(text: String, range: IntRange, o: FindOptions, replacement: String): Pair<String, Int> {
         val found = text.substring(range)
-        val rep = if (o.regex) try { build(o)!!.replaceFirst(found, replacement) } catch (e: Exception) { replacement } else replacement
+        val rep = if (o.regex) try { build(o)!!.replaceFirst(found, replacement) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { replacement } else replacement
         return text.replaceRange(range.first, range.last + 1, rep) to range.first + rep.length
     }
 
     fun replaceAll(text: String, o: FindOptions, replacement: String): Pair<String, Int> {
-        val rx = try { build(o) } catch (e: Exception) { null } ?: return text to 0
+        val rx = try { build(o) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } ?: return text to 0
         var count = 0
         val out = rx.replace(text) { m ->
             if (m.value.isEmpty()) m.value

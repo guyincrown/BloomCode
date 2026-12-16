@@ -101,7 +101,7 @@ class BackupManager(private val ctx: Context, private val c: AppContainer) {
                 val s = JSONObject(String(decrypt(enc.readBytes(), passphrase)))
                 for (id in s.keys()) SecretStore(ctx) { id }.importAll(s.getJSONObject(id))
                 "Secrets restored."
-            } catch (e: Exception) { "Wrong passphrase: secrets were skipped." }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Wrong passphrase: secrets were skipped." }
         }
         tmp.deleteRecursively()
         c.secrets.syncRedactor()

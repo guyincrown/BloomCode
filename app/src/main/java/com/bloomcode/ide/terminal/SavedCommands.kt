@@ -10,7 +10,7 @@ class SavedCommands(app: Application) {
     private fun file(projectId: String) = File(dir, projectId.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".txt")
 
     fun list(projectId: String): List<String> =
-        try { file(projectId).readLines().map { it.trim() }.filter { it.isNotEmpty() } } catch (e: Exception) { emptyList() }
+        try { file(projectId).readLines().map { it.trim() }.filter { it.isNotEmpty() } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     /** Returns the new list. Duplicates are ignored; at most 30 commands are kept. */
     fun add(projectId: String, command: String): List<String> {

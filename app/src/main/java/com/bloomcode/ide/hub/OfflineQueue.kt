@@ -29,7 +29,7 @@ class OfflineQueue(ctx: Context) {
             val arr = JSONArray(file.readText())
             (0 until arr.length()).map { read(arr.getJSONObject(it)) }
         }
-    } catch (e: Exception) { emptyList() }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     @Synchronized private fun save(items: List<QueuedCommit>) {
         val arr = JSONArray(); items.forEach { arr.put(write(it)) }
@@ -70,7 +70,7 @@ class FlushWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                 c.offlineQueue.remove(item.id); done++
             } catch (e: OfflineException) { return Result.retry()
             } catch (e: ConflictException) { c.offlineQueue.replace(item.with("conflict", e.message.orEmpty())); conflicts++
-            } catch (e: Exception) { c.offlineQueue.replace(item.with("failed", GhHttp.friendly(e))); failed++ }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { c.offlineQueue.replace(item.with("failed", GhHttp.friendly(e))); failed++ }
         }
         if (done > 0) HubNotifier.git(applicationContext, "Queued commits sent", "$done commit${if (done == 1) "" else "s"} reached GitHub.", "queue-done")
         if (conflicts > 0) HubNotifier.git(applicationContext, "Queued commit needs attention", "GitHub changed since you made $conflicts queued commit${if (conflicts == 1) "" else "s"}. Open Hub settings to review.", "queue-conflict", "settings")

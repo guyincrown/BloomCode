@@ -40,11 +40,37 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
 
     private fun creds(): CredentialsProvider? = token()?.let { UsernamePasswordCredentialsProvider("x-access-token", it) }
 
-    private fun <T> guard(block: () -> T): T = try { block() } catch (e: IdeException) { throw e } catch (e: com.bloomcode.ide.hub.SecretBlockedException) { throw e } catch (e: Exception) { throw IdeException(friendly(e)) }
+    private fun passThrough(e: Exception) {
+        if (e is IdeException || e is com.bloomcode.ide.hub.SecretBlockedException || e is kotlinx.coroutines.CancellationException) throw e
+    }
+
+    /** JGit wraps the real problem ("Exception caught during execution of add command"); the useful text is in the cause chain. */
+    private fun rootMessage(e: Throwable): String {
+        val msgs = generateSequence(e) { it.cause }.take(8).mapNotNull { it.message?.takeIf { m -> m.isNotBlank() } }.toList()
+        return msgs.lastOrNull { !it.startsWith("Exception caught during execution") } ?: msgs.firstOrNull().orEmpty()
+    }
+
+    /** A killed or interrupted Git call can leave a stale .git/index.lock behind. Removes it (only if idle for a few seconds) and reports whether it did. */
+    private fun clearStaleLock(e: Exception): Boolean {
+        val lock = generateSequence<Throwable>(e) { it.cause }.take(8).filterIsInstance<org.eclipse.jgit.errors.LockFailedException>().firstOrNull() ?: return false
+        val f = lock.file ?: return false
+        return f.name.endsWith(".lock") && f.exists() && System.currentTimeMillis() - f.lastModified() > 5000 && f.delete()
+    }
+
+    private fun <T> guard(block: () -> T): T {
+        try { return block() } catch (e: Exception) {
+            passThrough(e)
+            if (clearStaleLock(e)) {
+                try { return block() } catch (e2: Exception) { passThrough(e2); throw IdeException(friendly(e2)) }
+            }
+            throw IdeException(friendly(e))
+        }
+    }
 
     private fun friendly(e: Exception): String {
-        val m = e.message.orEmpty()
+        val m = rootMessage(e)
         return when {
+            "Cannot lock" in m || "index.lock" in m -> "Git is busy or a lock file is stuck (.git/index.lock). Wait a few seconds and try again; if it keeps happening, delete .git/index.lock from the file tree."
             "not authorized" in m || "Authentication is required" in m || "401" in m || "403" in m ->
                 "Authentication failed. Sign in with GitHub in Hub > GitHub, or add a token in Git > More > GitHub setup."
             "UnknownHost" in e.toString() || "Unable to resolve" in m || "connect" in m.lowercase() && "timed out" in m.lowercase() -> "Network error: could not reach the remote."

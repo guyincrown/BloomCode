@@ -24,7 +24,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             Result.success()
         } catch (e: GoogleException) { c.backupPrefs.lastError = e.message ?: "Backup failed"; Result.success() }
         catch (e: java.io.IOException) { Result.retry() }
-        catch (e: Exception) { c.backupPrefs.lastError = "Backup failed: ${e.javaClass.simpleName}"; Result.success() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { c.backupPrefs.lastError = "Backup failed: ${e.javaClass.simpleName}"; Result.success() }
     }
 
     companion object {

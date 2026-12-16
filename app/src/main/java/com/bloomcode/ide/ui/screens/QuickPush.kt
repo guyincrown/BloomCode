@@ -76,7 +76,7 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
     var saving by remember { mutableStateOf(false) }
     val hasToken = remember { vm.c.secrets.gitToken() != null }
     LaunchedEffect(dir) {
-        remote = withContext(Dispatchers.IO) { try { if (git.isRepo(dir)) git.status(dir).remoteUrl.orEmpty() else "" } catch (e: Exception) { "" } }
+        remote = withContext(Dispatchers.IO) { try { if (git.isRepo(dir)) git.status(dir).remoteUrl.orEmpty() else "" } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "" } }
     }
     BloomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -104,7 +104,7 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
                             try {
                                 withContext(Dispatchers.IO) { if (!git.isRepo(dir)) git.init(dir); git.setRemote(dir, u) }
                                 vm.toast("GitHub is ready"); onSaved(); onDismiss()
-                            } catch (e: Exception) { error = e.message ?: "Could not save"; saving = false }
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "Could not save"; saving = false }
                         }
                     }
                 }

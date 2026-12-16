@@ -168,5 +168,5 @@ class SettingsRepository(private val context: Context, private val profiles: Pro
     suspend fun <T> set(key: Preferences.Key<T>, value: T) { store.edit { it[key] = value } }
 
     /** Fire-and-forget write that survives the caller's scope being cancelled. */
-    fun <T> save(key: Preferences.Key<T>, value: T) { writer.launch { try { set(key, value) } catch (e: Exception) { android.util.Log.w("BloomSettings", "Could not save setting ${key.name}", e) } } }
+    fun <T> save(key: Preferences.Key<T>, value: T) { writer.launch { try { set(key, value) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("BloomSettings", "Could not save setting ${key.name}", e) } } }
 }

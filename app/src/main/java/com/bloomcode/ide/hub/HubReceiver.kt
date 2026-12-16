@@ -21,7 +21,7 @@ class HubReceiver : BroadcastReceiver() {
                         GhActions.rerunFailed(token, repo, run)
                         HubNotifier.runProgress(app, repo, "Re-running failed jobs…", run)
                         ActionsTracker.follow(app, repo, null, run)
-                    } catch (e: Exception) {
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                         HubNotifier.git(app, "Re-run failed", GhHttp.friendly(e), key = "rerun:$repo", section = "actions", repo = repo)
                     } finally { pending.finish() }
                 }.start()
