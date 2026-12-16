@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      replace_release:
+        description: 'Replace the APK in the release for this version'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -71,13 +76,16 @@ jobs:
           name: BloomCode
           path: dist/*.apk
 
-
       - name: Publish APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          files: dist/*.apk
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          generate_release_notes: false
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.replace_release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls dist/*.apk)
+          TAG="v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes ""
+          gh release upload "$TAG" "$APK" --clobber
+          # Remove any older APK that had a different file name. Release notes stay as they are.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep '\.apk$' | while read -r name; do
+            if [ "$name" != "$(basename "$APK")" ]; then gh release delete-asset "$TAG" "$name" --yes; fi
+          done

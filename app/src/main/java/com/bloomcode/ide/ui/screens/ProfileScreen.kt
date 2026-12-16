@@ -402,7 +402,7 @@ fun WelcomeSheet(vm: IdeViewModel, onDone: () -> Unit) {
     }
     BloomSheet(onDismiss = { c.backupPrefs.welcomeDone = true; onDone() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            com.bloomcode.ide.ui.components.BloomMascot(size = 168.dp)
+            com.bloomcode.ide.ui.components.BloomMascot(size = 168.dp, calm = true)
             Text("Welcome to BloomCode!", style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text("Everything works without an account: your profile and projects stay on this phone. Signing in with Google is optional and lets you back up to your own Drive and restore after a reinstall.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (GoogleSync.available) BloomButton(if (busy) "Please wait…" else "Sign in with Google and restore", { signIn() }, Modifier.fillMaxWidth(), enabled = !busy, icon = Icons.Rounded.Cloud)

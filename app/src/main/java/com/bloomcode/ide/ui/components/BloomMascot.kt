@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
@@ -42,6 +43,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -102,23 +106,14 @@ private class Arm {
     var wrist by mutableFloatStateOf(0f)
 }
 
-/** 1 while [t] (seconds) is inside [from, to), repeating every [every] seconds. */
-private fun during(t: Float, from: Float, to: Float, every: Float): Boolean = (t % every).let { it >= from && it < to }
-
-/** What the arm is trying to do [t] seconds into a mood. Like a person: gesture, then let it drop and relax. */
+/** What the arm does [t] seconds into a mood. One short gesture, then it drops and stays down. */
 private fun armTarget(mood: BloomMood, t: Float): ArmAngles = when (mood) {
-    BloomMood.Wave, BloomMood.Peek ->
-        if (during(t, 0.3f, 2.4f, 8f)) Raised.copy(wrist = 18f * sin(t * 11f)) else Rest
-    BloomMood.Talk -> when {
-        during(t, 0.4f, 1.9f, 6f) -> Explain.copy(fore = 125f + 9f * sin(t * 5f))
-        during(t, 3.2f, 4.3f, 6f) -> Open
-        else -> Rest
-    }
-    BloomMood.Present -> if (during(t, 0.3f, 3f, 7f)) Open.copy(wrist = 4f * sin(t * 3f)) else Rest
-    BloomMood.Think -> if (during(t, 0.3f, 4.5f, 7f)) OnChin else Rest
-    BloomMood.Nod, BloomMood.Wink -> if (during(t, 0.5f, 2f, 6f)) Thumb else Rest
-    BloomMood.Cheer, BloomMood.Excited, BloomMood.Surprised ->
-        if (during(t, 0.1f, 1.6f, 4f)) Raised.copy(wrist = 10f * sin(t * 13f)) else Rest
+    BloomMood.Wave, BloomMood.Peek -> if (t in 0.35f..1.8f) Raised.copy(wrist = 16f * sin((t - 0.35f) * 12f)) else Rest
+    BloomMood.Talk -> if (t in 0.3f..1.5f) Explain else Rest
+    BloomMood.Present -> if (t in 0.25f..1.8f) Open else Rest
+    BloomMood.Think -> if (t in 0.3f..2.6f) OnChin else Rest
+    BloomMood.Nod, BloomMood.Wink -> if (t in 0.45f..1.6f) Thumb else Rest
+    BloomMood.Cheer, BloomMood.Excited, BloomMood.Surprised -> if (t in 0.1f..1.3f) Raised else Rest
     BloomMood.Dance -> ArmAngles(35f + 20f * sin(t * 4.8f), 100f + 40f * sin(t * 4.8f - 0.6f))
     else -> Rest
 }
@@ -179,8 +174,8 @@ private fun ArmLayer(arm: Arm) {
  * all in one 240x240 viewport. Static when Settings > animations is off.
  */
 @Composable
-fun BloomMascot(modifier: Modifier = Modifier, size: Dp = 160.dp, mood: BloomMood = BloomMood.Wave) {
-    if (LocalSettings.current.animations) LiveMascot(modifier, size, mood)
+fun BloomMascot(modifier: Modifier = Modifier, size: Dp = 160.dp, mood: BloomMood = BloomMood.Wave, calm: Boolean = false, talking: Boolean = false) {
+    if (LocalSettings.current.animations) LiveMascot(modifier, size, mood, calm, talking)
     else MascotLayers(modifier, size, Pose(), remember { Arm() })
 }
 
@@ -219,7 +214,7 @@ private fun InfiniteTransition.loop(ms: Int, label: String): State<Float> =
     animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing)), label = label)
 
 @Composable
-private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
+private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood, calm: Boolean, talking: Boolean) {
     val clock = rememberInfiniteTransition(label = "bloom-mascot")
     val bob = clock.loop(3400, "bob")        // slow breathing
     val slow = clock.loop(2600, "slow")      // dance, float, present, sleepy
@@ -364,13 +359,30 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
             },
         )
     }
-    MascotLayers(modifier, size, pose, rememberArm(mood), { blink.value })
+    // Runs 0..1 once each time the mood changes.
+    val react = remember { Animatable(1f) }
+    LaunchedEffect(mood) { react.snapTo(0f); react.animateTo(1f, tween(650, easing = LinearEasing)) }
+    val calmPose = Pose(
+        body = {
+            val p = react.value
+            val pop = bump(p, 0f, 0.6f)
+            transformOrigin = TransformOrigin(0.5f, 1f)
+            translationY = -pop * (if (mood == BloomMood.Wave || mood == BloomMood.Nod) 5f else 9f) * density
+            scaleY = 1f + 0.012f * sin(bob.value * TAU) + 0.03f * pop - 0.05f * bump(p, 0.6f, 0.4f)
+            scaleX = 1f - 0.02f * pop + 0.035f * bump(p, 0.6f, 0.4f)
+            rotationZ = if (mood == BloomMood.Think) 5f * ease(p) else 0f
+        },
+        lids = { if (mood == BloomMood.Wink) bump(react.value, 0.35f, 0.6f).let { if (it > 0.2f) 1f else 0f } else 0f },
+        wink = mood == BloomMood.Wink,
+    )
+    MascotLayers(modifier, size, if (calm) calmPose else pose, rememberArm(if (calm) BloomMood.Float else mood), { blink.value }, talking)
 }
 
 @Composable
-private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, arm: Arm, blink: () -> Float = { 0f }) {
+private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, arm: Arm, blink: () -> Float = { 0f }, talking: Boolean = false) {
     Box(modifier.size(size).graphicsLayer(pose.body)) {
         Image(painterResource(R.drawable.bloom_mascot_base), "Bloom, the BloomCode mascot", Modifier.fillMaxSize())
+        Mouth(talking)
         // Eyelids close from the top of the eyes (y = 101 of 240). A wink clips them to the left half of the face.
         Image(
             painterResource(R.drawable.bloom_mascot_blink), null,
@@ -382,6 +394,39 @@ private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, arm: Arm, bli
             },
         )
         ArmLayer(arm)
+    }
+}
+
+/** The mouth. A smile at rest; opens and closes like syllables while [talking]. */
+@Composable
+private fun Mouth(talking: Boolean) {
+    var open by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(talking) {
+        val start = withFrameNanos { it }
+        while (talking) {
+            val t = (withFrameNanos { it } - start) / 1e9f
+            open = (0.65f * abs(sin(t * 12f)) + 0.35f * abs(sin(t * 19f + 1f))).coerceIn(0.05f, 1f)
+        }
+        open = 0f
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val u = this.size.width / 240f
+        val talk = talking
+        val left = if (talk) 109f else 106.5f
+        val top = if (talk) 134f - 3f * open else 137.5f
+        val bottom = if (talk) 139f + 17f * open else 149f
+        val lips = Path().apply {
+            moveTo(left * u, 133f * u)
+            quadraticBezierTo(120f * u, top * u, (240f - left) * u, 133f * u)
+            quadraticBezierTo(120f * u, bottom * u, left * u, 133f * u)
+            close()
+        }
+        drawPath(lips, Color(if (talk) 0xFF8E3A4A else 0xFFC4606F))
+        if (!talk || open > 0.35f) {
+            val y = (133f + bottom) / 2f
+            drawOval(Color(0xFFFF8FA0), Offset(114.8f * u, (y - 3.5f) * u), Size(10.4f * u, 4f * u))
+        }
+        drawPath(lips, Color(0xFFC4606F), style = Stroke(2.6f * u, join = StrokeJoin.Round))
     }
 }
 

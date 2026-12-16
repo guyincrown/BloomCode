@@ -19,6 +19,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -80,6 +82,11 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
     val last = index == Tour.lastIndex
     LaunchedEffect(index) { onTab(step.tab) }
     BackHandler { onDone() }
+    val voice = com.bloomcode.ide.ui.components.rememberBloomVoice()
+    var muted by remember { mutableStateOf(false) }
+    LaunchedEffect(index, muted, voice.ready) {
+        if (muted) voice.stop() else voice.say("${step.title}. ${step.body}")
+    }
 
     val accent = MaterialTheme.colorScheme.primary
     val pulse by rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
@@ -111,7 +118,7 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
                 .padding(bottom = navBottom + NavBarHeight + 28.dp).padding(horizontal = 16.dp),
         ) {
             // Bloom, bottom-left of the cloud, in a different mood for each step.
-            BloomMascot(Modifier.padding(start = 8.dp), size = 118.dp, mood = step.mood)
+            BloomMascot(Modifier.padding(start = 8.dp), size = 118.dp, mood = step.mood, calm = true, talking = voice.speaking)
             Spacer(Modifier.height(6.dp))
             Cloud(accent) {
                 AnimatedContent(index, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "bubble") { i ->
@@ -131,6 +138,12 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
                     modifier = Modifier.clip(BloomShape.pill).clickable(remember { MutableInteractionSource() }, null) { onDone() }.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
                 Spacer(Modifier.weight(1f))
+                androidx.compose.material3.IconButton(onClick = { muted = !muted }) {
+                    androidx.compose.material3.Icon(
+                        if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                        if (muted) "Turn voice on" else "Turn voice off", tint = Color.White,
+                    )
+                }
                 Text("${index + 1} / ${Tour.size}", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.width(12.dp))
                 BloomButton(if (last) "Start coding" else "Next", { if (last) onDone() else index++ }, icon = if (last) Icons.Rounded.Check else null)
