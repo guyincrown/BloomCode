@@ -101,7 +101,7 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
             Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            drawRect(Color.Black.copy(alpha = 0.55f))
+            drawRect(Color.Black.copy(alpha = 0.82f))
             if (tabIndex >= 0) {
                 val h = NavBarHeight.toPx() - 16.dp.toPx()
                 val top = size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()

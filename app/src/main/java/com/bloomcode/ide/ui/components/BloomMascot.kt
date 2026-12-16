@@ -13,6 +13,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -100,6 +102,36 @@ private val Explain = ArmAngles(30f, 125f)   // small talking gesture
 private val OnChin = ArmAngles(-14f, -145f)  // thinking
 private val Thumb = ArmAngles(40f, 160f)
 
+private val HairUp = ArmAngles(148f, 203f)    // hand beside the hair, at ear height
+
+/** Small, quiet things Bloom does now and then while she waits: fixing her hair, a soft smile. */
+private enum class Idle { HairTuck, HairSmooth, SoftSmile }
+
+private val IdleMoods = setOf(BloomMood.Wave, BloomMood.Talk, BloomMood.Present, BloomMood.Think, BloomMood.Nod, BloomMood.Wink, BloomMood.Float)
+
+private class IdleState {
+    var kind by mutableStateOf<Idle?>(null)
+    var start = 0L
+    var tilt by mutableFloatStateOf(0f)   // head tilt in degrees
+    var lids by mutableFloatStateOf(0f)   // soft double blink
+}
+
+private fun idleSeconds(k: Idle) = when (k) { Idle.HairTuck -> 2.6f; Idle.HairSmooth -> 3.4f; Idle.SoftSmile -> 2.2f }
+
+private fun idleArm(k: Idle, t: Float): ArmAngles = when (k) {
+    Idle.HairTuck -> if (t in 0.2f..2.2f) HairUp.copy(wrist = 12f * sin((t - 0.2f) * 9f)) else Rest
+    Idle.HairSmooth -> if (t in 0.2f..3.0f) HairUp.copy(fore = 203f - 10f * (0.5f + 0.5f * sin((t - 0.2f) * 4.2f)), wrist = 6f) else Rest
+    Idle.SoftSmile -> Rest
+}
+
+private fun idleTilt(k: Idle, t: Float): Float = when (k) {
+    Idle.HairTuck -> -3.5f * bump(t, 0.1f, 2.3f)
+    Idle.HairSmooth -> -3f * bump(t, 0.1f, 3.2f)
+    Idle.SoftSmile -> 4f * bump(t, 0.1f, 2f)
+}
+
+private fun idleLids(k: Idle, t: Float): Float = if (k == Idle.SoftSmile && (t in 0.9f..1.05f || t in 1.25f..1.4f)) 1f else 0f
+
 private class Arm {
     var upper by mutableFloatStateOf(Rest.upper)
     var fore by mutableFloatStateOf(Rest.fore)
@@ -108,7 +140,7 @@ private class Arm {
 
 /** What the arm does [t] seconds into a mood. One short gesture, then it drops and stays down. */
 private fun armTarget(mood: BloomMood, t: Float): ArmAngles = when (mood) {
-    BloomMood.Wave, BloomMood.Peek -> if (t in 0.35f..1.8f) Raised.copy(wrist = 16f * sin((t - 0.35f) * 12f)) else Rest
+    BloomMood.Wave, BloomMood.Peek -> if (t in 0.3f..2.4f) Raised.copy(wrist = 18f * sin((t - 0.3f) * 12f)) else Rest
     BloomMood.Talk -> if (t in 0.3f..1.5f) Explain else Rest
     BloomMood.Present -> if (t in 0.25f..1.8f) Open else Rest
     BloomMood.Think -> if (t in 0.3f..2.6f) OnChin else Rest
@@ -120,7 +152,7 @@ private fun armTarget(mood: BloomMood, t: Float): ArmAngles = when (mood) {
 
 /** Moves the arm toward its target each frame, so changing step or gesture never snaps. */
 @Composable
-private fun rememberArm(mood: BloomMood): Arm {
+private fun rememberArm(mood: BloomMood, idle: IdleState): Arm {
     val arm = remember { Arm() }
     LaunchedEffect(mood) {
         val start = withFrameNanos { it }
@@ -129,7 +161,11 @@ private fun rememberArm(mood: BloomMood): Arm {
             val now = withFrameNanos { it }
             val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
             last = now
-            val to = armTarget(mood, (now - start) / 1e9f)
+            val k = idle.kind
+            val to = if (k != null) idleArm(k, (now - idle.start) / 1e9f) else armTarget(mood, (now - start) / 1e9f)
+            val tiltTo = if (k != null) idleTilt(k, (now - idle.start) / 1e9f) else 0f
+            idle.tilt += (tiltTo - idle.tilt) * (1f - exp(-10f * dt))
+            idle.lids = if (k != null) idleLids(k, (now - idle.start) / 1e9f) else 0f
             // The shoulder leads and the forearm follows a touch later.
             arm.upper += (to.upper - arm.upper) * (1f - exp(-9f * dt))
             arm.fore += (to.fore - arm.fore) * (1f - exp(-7f * dt))
@@ -149,7 +185,7 @@ private fun ArmLayer(arm: Arm) {
             val r = degrees * PI_F / 180f
             return Offset(o.x + sin(r) * length * u, o.y + cos(r) * length * u)
         }
-        val shoulder = Offset(180f * u, 190f * u)
+        val shoulder = Offset(178f * u, 198f * u)
         val elbow = from(shoulder, arm.upper, 32f)
         val wrist = from(elbow, arm.fore, 44f)
         clipRect(-240f * u, -240f * u, 480f * u, 240f * u) {
@@ -375,7 +411,31 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood, calm: Bool
         lids = { if (mood == BloomMood.Wink) bump(react.value, 0.35f, 0.6f).let { if (it > 0.2f) 1f else 0f } else 0f },
         wink = mood == BloomMood.Wink,
     )
-    MascotLayers(modifier, size, if (calm) calmPose else pose, rememberArm(if (calm) BloomMood.Float else mood), { blink.value }, talking)
+    // Quiet idle moves (hair, soft smile) every so often, only in calm moods and never while she is speaking.
+    val idle = remember { IdleState() }
+    val speaking by rememberUpdatedState(talking)
+    LaunchedEffect(mood) {
+        if (mood !in IdleMoods) return@LaunchedEffect
+        try {
+            var wait = 5_500L
+            while (true) {
+                delay(wait); wait = (9_000L..14_000L).random()
+                if (speaking) continue
+                val k = Idle.values().random()
+                idle.start = withFrameNanos { it }; idle.kind = k
+                delay((idleSeconds(k) * 1000).toLong())
+                idle.kind = null
+            }
+        } finally { idle.kind = null }
+    }
+    val base = if (calm) calmPose else pose
+    val withIdle = Pose(
+        body = { base.body(this); rotationZ += idle.tilt },
+        lids = { max(base.lids(), idle.lids) },
+        wink = base.wink,
+    )
+    // In calm mode (tour, welcome) the arm still gestures, such as waving hello, except for the big dance swing.
+    MascotLayers(modifier, size, withIdle, rememberArm(if (calm && mood == BloomMood.Dance) BloomMood.Float else mood, idle), { blink.value }, talking)
 }
 
 @Composable
@@ -427,19 +487,5 @@ private fun Mouth(talking: Boolean) {
             drawOval(Color(0xFFFF8FA0), Offset(114.8f * u, (y - 3.5f) * u), Size(10.4f * u, 4f * u))
         }
         drawPath(lips, Color(0xFFC4606F), style = Stroke(2.6f * u, join = StrokeJoin.Round))
-    }
-}
-
-/** Every mood on one card: tap a name to see Bloom do it. Used in Settings > About. */
-@Composable
-fun BloomMoodGallery(modifier: Modifier = Modifier) {
-    var mood by remember { mutableStateOf(BloomMood.Wave) }
-    Column(modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        BloomMascot(size = 150.dp, mood = mood)
-        Text("Bloom's moves", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text("Tap one to watch", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-        Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BloomMood.values().forEach { m -> BloomChip(m.label, m == mood, { mood = m }) }
-        }
     }
 }

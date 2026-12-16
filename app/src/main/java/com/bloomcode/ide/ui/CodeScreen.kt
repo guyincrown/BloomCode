@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bloomcode.ide.data.TreeRow
@@ -87,7 +90,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
             },
         )
         if (!imeVisible) com.bloomcode.ide.ui.components.ProjectPicker(vm)
-        TabsRow(vm)
+        TabsRow(vm, onAdd = { vm.refreshTree(); showExplorer = true })
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
         if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)
 
@@ -130,19 +133,43 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
                 SheetItem(Icons.Rounded.FormatAlignLeft, "Format", "Re-indent and trim whitespace (no semantic changes)") { showMore = false; vm.format(of) }
                 SheetItem(Icons.Rounded.FindReplace, "Find and replace", null) { showMore = false; vm.openFind(true) }
                 SheetItem(Icons.Rounded.Translate, "Language: ${lang.label}", lang.capabilityLine()) { showMore = false; showLanguages = true }
+                val appCtx = LocalContext.current
+                val gptHere = remember { ChatGptFix.installed(appCtx) }
+                SheetItem(
+                    Icons.Rounded.AutoAwesome, "Fix with ChatGPT",
+                    if (gptHere) "Sends ${of.name} to ChatGPT as an attachment with a fix prompt" else "ChatGPT app not found: copies the code and prompt to paste",
+                    leading = { ChatGptLogo() },
+                ) {
+                    showMore = false
+                    if (ChatGptFix.send(appCtx, of.name, of.value.text) == ChatGptFix.Outcome.Copied) vm.toast("Code and prompt copied. Paste them into the ChatGPT message box.")
+                }
+                SheetItem(Icons.Rounded.ContentCopy, "Copy code and prompt", "For when the ChatGPT attachment limit is full") {
+                    showMore = false
+                    ChatGptFix.copy(appCtx, of.name, of.value.text); ChatGptFix.open(appCtx)
+                    vm.toast("Copied. Paste it into the ChatGPT message box.")
+                }
             }
         }
     }
 }
 
 @Composable
-fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String?, enabled: Boolean = true, destructive: Boolean = false, onClick: () -> Unit) {
+private fun ChatGptLogo() {
+    val ctx = LocalContext.current
+    val bmp = remember { ChatGptFix.icon(ctx)?.toBitmap(96, 96)?.asImageBitmap() }
+    if (bmp != null) androidx.compose.foundation.Image(bmp, "ChatGPT", Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
+    else Icon(Icons.Rounded.AutoAwesome, "ChatGPT")
+}
+
+@Composable
+fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String?, enabled: Boolean = true, destructive: Boolean = false, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-        Icon(icon, null, tint = if (enabled) tint else Bloom.colors.placeholder)
+        if (leading != null) Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leading() }
+        else Icon(icon, null, tint = if (enabled) tint else Bloom.colors.placeholder)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) tint else Bloom.colors.placeholder)
@@ -152,9 +179,10 @@ fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Stri
 }
 
 @Composable
-private fun TabsRow(vm: IdeViewModel) {
+private fun TabsRow(vm: IdeViewModel, onAdd: () -> Unit) {
     if (vm.tabs.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         vm.tabs.forEachIndexed { i, t ->
             val selected = i == vm.active
             val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else Bloom.colors.field, tween(200), label = "tab")
@@ -171,6 +199,17 @@ private fun TabsRow(vm: IdeViewModel) {
                 }
             }
         }
+    }
+    // Open another file. Up to MAX_OPEN_FILES tabs at once.
+    val full = vm.tabs.size >= MAX_OPEN_FILES
+    Spacer(Modifier.width(8.dp))
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(Bloom.colors.field)
+            .clickable { if (full) vm.toast("You can have up to $MAX_OPEN_FILES files open at once. Close one to open another.") else onAdd() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.Add, "Open another file", Modifier.size(18.dp), tint = if (full) Bloom.colors.placeholder else MaterialTheme.colorScheme.onSurface)
+    }
     }
 }
 
@@ -273,7 +312,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                 Text("Project folder", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BloomChip("New file", false, { dialog = FileDialog.NewFile(f.root) }, leading = Icons.Rounded.NoteAdd)
             BloomChip("Folder", false, { dialog = FileDialog.NewFolder(f.root) }, leading = Icons.Rounded.CreateNewFolder)
             BloomChip("Add", false, { addFiles(f.root) }, leading = Icons.Rounded.UploadFile)

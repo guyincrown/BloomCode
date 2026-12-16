@@ -287,7 +287,6 @@ private fun AboutPage() {
         BloomLogo(64.dp)
         Column { Text("BloomCode", style = MaterialTheme.typography.headlineSmall); Text("Version ${BuildConfig.VERSION_NAME}", color = Bloom.colors.muted, style = MaterialTheme.typography.labelMedium) }
     }
-    SettingsCard { com.bloomcode.ide.ui.components.BloomMoodGallery() }
     SettingsCard {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Image(

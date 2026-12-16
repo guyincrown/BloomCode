@@ -43,6 +43,10 @@ import androidx.core.app.NotificationManagerCompat
 
 class UnsavedPrompt(val title: String, val proceed: () -> Unit)
 
+/** Most files that can be open as tabs at once. */
+const val MAX_OPEN_FILES = 10
+private const val LIMIT_MESSAGE = "You can have up to 10 files open at once. Close one to open another."
+
 class IdeViewModel(app: Application) : AndroidViewModel(app) {
     val c: AppContainer = (app as BloomApp).container
 
@@ -443,6 +447,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         val f = files ?: return
         val existing = tabs.indexOfFirst { it.file.path == file.path }
         if (existing >= 0) { switchTab(existing); return }
+        if (tabs.size >= MAX_OPEN_FILES) { toast(LIMIT_MESSAGE); return }
         viewModelScope.launch {
             when (val r = withContext(Dispatchers.IO) { ProjectFiles.read(file) }) {
                 is ReadResult.Refused -> toast("${file.name}: ${r.reason}")
@@ -461,6 +466,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             for (file in picked) {
                 if (tabs.any { it.file.path == file.path }) continue
+                if (tabs.size >= MAX_OPEN_FILES) { toast(LIMIT_MESSAGE); break }
                 when (val r = withContext(Dispatchers.IO) { ProjectFiles.read(file) }) {
                     is ReadResult.Refused -> toast("${file.name}: ${r.reason}")
                     is ReadResult.Ok -> tabs.add(OpenFile(file, f.rel(file), r.text.replace("\r\n", "\n"), Language.fromFileName(file.name)))
@@ -476,6 +482,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         if (current == null) { toast("Open a project first: the editor needs one."); return false }
         val existing = tabs.indexOfFirst { it.file.path == file.path }
         if (existing >= 0) { switchTab(existing); return true }
+        if (tabs.size >= MAX_OPEN_FILES) { toast(LIMIT_MESSAGE); return false }
         val clean = text.replace("\r\n", "\n")
         val of = OpenFile(file, label, clean, Language.fromFileName(file.name))
         if (line > 1) {
