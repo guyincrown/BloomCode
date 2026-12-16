@@ -16,6 +16,11 @@ import java.security.*
 import java.security.spec.RSAPublicKeySpec
 import java.util.UUID
 
+/** The ChatGPT session cannot be used any more. [code] is what OpenAI answered, kept so the screen can say why. */
+class SignInRequired(val code: String) : Exception("SIGN_IN")
+
+private val reauthCodes = setOf("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused")
+
 /** "Sign in with ChatGPT" for open-source local apps: PKCE, loopback callback, Responses API on the user's plan. */
 class ChatGpt(private val context: Context, private val store: SecretStore) {
     private val auth = "https://auth.openai.com"
@@ -24,8 +29,8 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
     private var pasted: CompletableDeferred<Uri>? = null
 
     fun account(): JSONObject? = store.chatGpt()?.takeIf { it.has("access_token") }
-    /** Keeps the issued client id so the next sign-in reuses the same registration. */
-    fun signOut() = store.setChatGpt(store.chatGpt()?.let { JSONObject().put("client_id", it.optString("client_id")) })
+    /** Clears everything, including the app registration, so a bad registration can never trap the next sign-in. */
+    fun signOut() = store.setChatGpt(null)
     /** Fallback when Android paused the app and the browser could not reach the callback. */
     fun paste(url: String) { pasted?.complete(Uri.parse(url.trim())) }
 
@@ -43,7 +48,9 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         val result = CompletableDeferred<Uri>().also { pasted = it }
         val state = random(); val nonce = random(); val verifier = random()
         val redirect = "http://127.0.0.1:${server.localPort}/auth/callback"
-        val saved = store.chatGpt()?.optString("client_id").orEmpty()
+        // Every sign-in registers fresh: a stale saved registration (old redirect port, revoked client) made each retry fail the same way.
+        store.setChatGpt(null)
+        val saved = ""
         val listener = Thread {
             try {
                 while (!result.isCompleted) server.accept().use { s ->
@@ -76,8 +83,14 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
             val issued = back.getQueryParameter("client_id")
             check(saved.isEmpty() || issued == null || issued == saved) { "OpenAI returned a different app registration." }
             val client = saved.ifEmpty { issued ?: error("Registration was incomplete. Try again.") }
-            val t = token(mapOf("grant_type" to "authorization_code", "client_id" to client, "code" to back.getQueryParameter("code").orEmpty(),
-                "code_verifier" to verifier, "redirect_uri" to redirect, "resource" to api))
+            val t = try {
+                token(mapOf("grant_type" to "authorization_code", "client_id" to client, "code" to back.getQueryParameter("code").orEmpty(),
+                    "code_verifier" to verifier, "redirect_uri" to redirect, "resource" to api))
+            } catch (e: SignInRequired) {
+                // This attempt itself was refused, so it is not a lost session. Forget the stored registration so the next try registers fresh.
+                store.setChatGpt(null)
+                throw IllegalStateException("OpenAI refused this sign-in (${e.code}). Tap Continue with ChatGPT to try again.")
+            }
             val claims = verify(t.getString("id_token"), client, nonce)
             check("chatgpt.tokens.use.direct" in t.optString("scope")) { "Plan usage was not allowed. Sign in again and allow it." }
             save(t, JSONObject().put("client_id", client).put("email", claims.optString("email")))
@@ -92,19 +105,21 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 20_000; readTimeout = 180_000 }
 
-    private fun failure(c: HttpURLConnection): String {
+    private fun fail(c: HttpURLConnection): Exception {
         val body = c.errorStream?.bufferedReader()?.readText().orEmpty()
         val j = runCatching { JSONObject(body) }.getOrNull()
         val e = j?.optJSONObject("error")
-        return explain(e?.optString("code").orEmpty().ifEmpty { j?.optString("error").orEmpty() },
-            e?.optString("message").orEmpty().ifEmpty { j?.optString("detail").orEmpty() }.ifEmpty { "Request failed (${c.responseCode})" })
+        val code = e?.optString("code").orEmpty().ifEmpty { j?.optString("error").orEmpty() }
+        val message = e?.optString("message").orEmpty().ifEmpty { j?.optString("error_description").orEmpty() }
+            .ifEmpty { j?.optString("detail").orEmpty() }.ifEmpty { "Request failed (${c.responseCode})" }
+        return explain(code, message, c.responseCode)
     }
 
-    private fun explain(code: String, message: String) = when (code) {
-        "subscription_sharing_usage_limit_exceeded" -> "Usage limit reached. Check chatgpt.com/settings/usage."
-        "subscription_sharing_user_not_eligible" -> "ChatGPT plan usage is not available for this account."
-        "invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused" -> "SIGN_IN"
-        else -> message
+    private fun explain(code: String, message: String, http: Int = 0): Exception = when {
+        code == "subscription_sharing_usage_limit_exceeded" -> IllegalStateException("Usage limit reached. Check chatgpt.com/settings/usage.")
+        code == "subscription_sharing_user_not_eligible" -> IllegalStateException("ChatGPT plan usage is not available for this account.")
+        code in reauthCodes || http == 401 -> SignInRequired(code.ifEmpty { "http_$http" })
+        else -> IllegalStateException(message)
     }
 
     private fun token(form: Map<String, String>): JSONObject {
@@ -112,7 +127,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         c.outputStream.use { o -> o.write(form.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }.toByteArray()) }
-        if (c.responseCode !in 200..299) error(failure(c))
+        if (c.responseCode !in 200..299) throw fail(c)
         return JSONObject(c.inputStream.bufferedReader().readText())
     }
 
@@ -131,7 +146,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
     }
 
     private suspend fun access(): String = lock.withLock {
-        val a = account() ?: error("SIGN_IN")
+        val a = account() ?: throw SignInRequired("no_session")
         if (a.optLong("expires_at") > System.currentTimeMillis() + 60_000) return@withLock a.getString("access_token")
         // NonCancellable: refresh tokens rotate, so the new one must be saved once requested.
         withContext(NonCancellable) {
@@ -144,7 +159,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
     suspend fun models(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val c = open("$api/models")
         c.setRequestProperty("Authorization", "Bearer ${access()}")
-        if (c.responseCode != 200) error(failure(c))
+        if (c.responseCode != 200) throw fail(c)
         val list = JSONObject(c.inputStream.bufferedReader().readText()).getJSONArray("models")
         (0 until list.length()).map { list.getJSONObject(it) }.filter { it.optString("visibility") == "list" }
             .map { it.getString("slug") to it.optString("display_name", it.getString("slug")) }
@@ -160,7 +175,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         val stop = coroutineContext.job.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { if (it != null) c.disconnect() }
         try {
             c.outputStream.use { it.write(JSONObject().put("model", model).put("instructions", instructions).put("input", input).put("store", false).put("stream", true).toString().toByteArray()) }
-            if (c.responseCode != 200) error(failure(c))
+            if (c.responseCode != 200) throw fail(c)
             val out = StringBuilder()
             var done = false
             c.inputStream.bufferedReader().useLines { lines ->
@@ -173,7 +188,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
                         "response.completed" -> { done = true; break }
                         "response.failed", "response.incomplete", "error" -> {
                             val x = e.optJSONObject("response")?.optJSONObject("error") ?: e.optJSONObject("error") ?: e
-                            error(explain(x.optString("code"), x.optString("message", "The reply was cut off.")))
+                            throw explain(x.optString("code"), x.optString("message", "The reply was cut off."))
                         }
                     }
                 }

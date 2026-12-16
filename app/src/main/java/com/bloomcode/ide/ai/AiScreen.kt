@@ -66,7 +66,7 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
         catch (e: TimeoutCancellationException) { error = "Sign-in timed out." }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            if (e.message == "SIGN_IN") { signOut(); error = "Your session ended. Sign in again." } else { error = e.message ?: "Something went wrong." }
+            if (e is SignInRequired || e.message == "SIGN_IN") { signOut(); error = "Your session ended. Sign in again." + ((e as? SignInRequired)?.code?.let { " ($it)" } ?: "") } else { error = e.message ?: "Something went wrong." }
         }
     }
 
