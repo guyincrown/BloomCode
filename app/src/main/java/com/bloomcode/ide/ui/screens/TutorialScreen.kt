@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.bloomcode.ide.ui.components.BloomButton
 import com.bloomcode.ide.ui.components.BloomMascot
 import com.bloomcode.ide.ui.components.BloomMood
-import com.bloomcode.ide.ui.components.BloomShape
+import com.bloomcode.ide.ui.theme.BloomShape
 import com.bloomcode.ide.ui.components.NavBarHeight
 import com.bloomcode.ide.ui.theme.Bloom
 import kotlinx.coroutines.flow.MutableStateFlow
