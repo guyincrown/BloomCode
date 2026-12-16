@@ -36,7 +36,22 @@ class AppContainer(val app: Application) {
     /** Latest settings, readable from any thread. Loaded once synchronously so the first frame uses the saved theme. */
     @Volatile var settings: AppSettings = runBlocking { try { settingsRepo.flow.first() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppSettings() } }
 
-    val git = GitManager({ secrets.gitToken() }, { settings.gitName to settings.gitEmail }, { hubPrefs.guardEnabled })
+    val git = GitManager({ secrets.gitToken() }, { commitIdentity() }, { hubPrefs.guardEnabled })
+
+    @Volatile private var accountIdentity: Pair<String, Pair<String, String>>? = null
+
+    /** What the user typed wins; anything left empty comes from their GitHub account. Called on background threads. */
+    private fun commitIdentity(): Pair<String, String> {
+        val name = settings.gitName; val email = settings.gitEmail
+        if (name.isNotBlank() && email.isNotBlank()) return name to email
+        val token = secrets.gitToken() ?: return name to email
+        val account = accountIdentity?.takeIf { it.first == token }?.second
+            ?: runCatching { com.bloomcode.ide.hub.GitHubAuth.fetchIdentity(token) }.getOrNull()?.also { accountIdentity = token to it }
+            // Offline: fall back to the saved login.
+            ?: secrets.githubLogin()?.let { it to "$it@users.noreply.github.com" }
+            ?: return name to email
+        return name.ifBlank { account.first } to email.ifBlank { account.second }
+    }
 
     init {
         secrets.syncRedactor(); RpcManager.updateSettings(settings.rpc)

@@ -410,14 +410,14 @@ fun WelcomeSheet(vm: IdeViewModel, onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Privacy Policy",
-                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://guyincrown.github.io/BloomCode/privacy.html"))) },
+                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bloomcodeapp.vercel.app/privacy.html"))) },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
                 Text(
                     "Terms of Service",
-                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://guyincrown.github.io/BloomCode/terms.html"))) },
+                    modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bloomcodeapp.vercel.app/terms.html"))) },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

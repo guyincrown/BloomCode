@@ -253,6 +253,8 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
     val f = vm.files ?: return
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     var menuFor by remember { mutableStateOf<TreeRow?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(listOf<File>()) }
     val settings by vm.settings.collectAsState()
     var query by remember { mutableStateOf("") }
     var addInto by remember { mutableStateOf(f.root) }
@@ -275,6 +277,12 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
             BloomChip("New file", false, { dialog = FileDialog.NewFile(f.root) }, leading = Icons.Rounded.NoteAdd)
             BloomChip("Folder", false, { dialog = FileDialog.NewFolder(f.root) }, leading = Icons.Rounded.CreateNewFolder)
             BloomChip("Add", false, { addFiles(f.root) }, leading = Icons.Rounded.UploadFile)
+            BloomChip("Select", selecting, { selecting = !selecting; picked = emptyList() }, leading = Icons.Rounded.Checklist)
+        }
+        if (selecting && picked.isNotEmpty()) {
+            com.bloomcode.ide.ui.components.BloomButton("Open ${picked.size} file${if (picked.size == 1) "" else "s"}", {
+                vm.openFiles(picked); picked = emptyList(); selecting = false; onDismiss?.invoke()
+            }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         }
         BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), placeholder = "Search files", leading = Icons.Rounded.Search)
         if (vm.tree.isEmpty()) {
@@ -285,7 +293,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                 val interaction = remember { MutableInteractionSource() }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
-                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir) vm.toggleFolder(row) else onOpen(row.file) }
+                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
                         .padding(start = (12 + row.depth * 18).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -295,6 +303,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                     Spacer(Modifier.width(12.dp))
                     Text(if (query.isBlank()) row.file.name else f.rel(row.file), Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = dim)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!row.isDir && vm.tabs.any { it.file.path == row.file.path && it.dirty }) Tag("unsaved")
+                    if (selecting && !row.isDir && row.file in picked) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     if (row.isDir) IconButton(onClick = { dialog = FileDialog.NewFile(row.file) }) { Icon(Icons.Rounded.Add, "New file in ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                     IconButton(onClick = { menuFor = row }) { Icon(Icons.Rounded.MoreVert, "Actions for ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                 }

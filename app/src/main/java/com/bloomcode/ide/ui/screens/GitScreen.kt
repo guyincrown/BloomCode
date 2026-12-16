@@ -62,17 +62,21 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     } }
     LaunchedEffect(project.id) { refresh() }
 
-    fun <T> run(label: String, job: com.bloomcode.ide.rpc.JobKind? = null, block: () -> T, ok: (T) -> Unit = {}) {
+    fun <T> run(label: String, job: com.bloomcode.ide.rpc.JobKind? = null, block: () -> T, ok: (T) -> Unit = {}, newCommit: Boolean = false) {
         if (working != null) return
         working = label
         val id = "git-${System.nanoTime()}"
-        if (job != null) RpcManager.post(IdeEvent.JobStarted(id, job))
         scope.launch {
+            if (job != null) {
+                val number = if (job == com.bloomcode.ide.rpc.JobKind.GitCommit || job == com.bloomcode.ide.rpc.JobKind.GitPush)
+                    withContext(Dispatchers.IO) { git.commitCount(dir) } + (if (newCommit) 1 else 0) else null
+                RpcManager.post(IdeEvent.JobStarted(id, job, commit = number?.takeIf { it > 0 }))
+            }
             try { val r = withContext(Dispatchers.IO) { block() }; if (job != null) RpcManager.post(IdeEvent.JobFinished(id, true)); ok(r) }
             catch (e: com.bloomcode.ide.hub.SecretBlockedException) {
                 if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false))
                 blocked = e
-                retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, ok) }
+                retryBlocked = { git.allowSecretsOnce = true; run(label, job, block, ok, newCommit) }
             }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (job != null) RpcManager.post(IdeEvent.JobFinished(id, false)); vm.toast(e.message ?: "Git error") }
             finally { working = null; refresh() }
@@ -80,7 +84,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     }
 
     val appSettings by vm.settings.collectAsState()
-    val identityOk = appSettings.gitName.isNotBlank() && appSettings.gitEmail.isNotBlank()
+    val identityOk = hasToken || appSettings.gitName.isNotBlank() && appSettings.gitEmail.isNotBlank()
     val ready = hasToken && status?.hasRemote == true && identityOk
 
     blocked?.let { b ->
@@ -147,13 +151,13 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             BloomTextField(message, { message = it }, placeholder = "Commit message", singleLine = false)
                             BloomButton("Commit", {
                                 if (message.isBlank()) vm.toast("Write a commit message")
-                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty() && !st.merging) git.stageAll(dir); git.commit(dir, message.trim()) }) { vm.toast("Committed $it"); message = "" }
+                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty() && !st.merging) git.stageAll(dir); git.commit(dir, message.trim()) }, newCommit = true, ok = { vm.toast("Committed $it"); message = "" })
                             }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = (st.changes.isNotEmpty() || st.merging) && working == null)
                             BloomButton("Commit & push", {
                                 if (!ready) sheet = "setup"
                                 else if (working == null) {
                                     val m = message
-                                    scope.launch { vm.saveAllBlocking(); run("Pushing", JobKind.GitPush, { commitAndPush(git, dir, m) }) { vm.toast(it); message = ""; vm.refreshTree() } }
+                                    scope.launch { vm.saveAllBlocking(); run("Pushing", JobKind.GitPush, { commitAndPush(git, dir, m) }, newCommit = st.changes.isNotEmpty() || st.merging, ok = { vm.toast(it); message = ""; vm.refreshTree() }) }
                                 }
                             }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
                         }

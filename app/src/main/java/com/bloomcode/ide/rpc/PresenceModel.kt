@@ -25,7 +25,7 @@ enum class FlashKind(val category: Category) {
     HubSecretDeleted(Category.GitHub), HubSearched(Category.GitHub), HubSignedIn(Category.GitHub), HubSignedOut(Category.GitHub),
 }
 
-data class ActiveJob(val id: String, val kind: JobKind, val startedAt: Long, val script: String?, val lang: Language?, val percent: Int?) {
+data class ActiveJob(val id: String, val kind: JobKind, val startedAt: Long, val script: String?, val lang: Language?, val percent: Int?, val commit: Int? = null) {
     val category: Category get() = when (kind) {
         JobKind.Command, JobKind.NpmInstall, JobKind.Script -> Category.Terminal
         JobKind.Test, JobKind.Build -> Category.Build
@@ -34,7 +34,7 @@ data class ActiveJob(val id: String, val kind: JobKind, val startedAt: Long, val
     }
 }
 
-data class Flash(val kind: FlashKind, val subject: String?, val until: Long)
+data class Flash(val kind: FlashKind, val subject: String?, val until: Long, val commit: Int? = null)
 
 data class PresenceState(
     val section: Section = Section.Projects,
@@ -127,7 +127,7 @@ object PresenceModel {
             IdeEvent.Formatted -> flash(FlashKind.Formatting)
             IdeEvent.TermuxRun -> flash(FlashKind.TermuxRun).copy(section = Section.Terminal, editing = false)
             IdeEvent.TerminalOpened -> flash(FlashKind.TerminalOpened).copy(section = Section.Terminal, editing = false)
-            is IdeEvent.JobStarted -> base.copy(jobs = s.jobs + (e.id to ActiveJob(e.id, e.kind, now, e.script, e.lang, null)), flash = null)
+            is IdeEvent.JobStarted -> base.copy(jobs = s.jobs + (e.id to ActiveJob(e.id, e.kind, now, e.script, e.lang, null, e.commit)), flash = null)
             is IdeEvent.JobProgress -> s.jobs[e.id]?.let { s.copy(jobs = s.jobs + (e.id to it.copy(percent = e.percent.coerceIn(0, 100)))) } ?: s
             is IdeEvent.JobFinished -> {
                 val job = s.jobs[e.id]
@@ -147,7 +147,7 @@ object PresenceModel {
                         }
                     }
                     // Remember what finished so the flash can name it ("Pushed to GitHub").
-                    rest.copy(flash = Flash(k, job.kind.name, now + FLASH_MS))
+                    rest.copy(flash = Flash(k, job.kind.name, now + FLASH_MS, job.commit))
                 }
             }
             is IdeEvent.Bot -> when (e.action) {

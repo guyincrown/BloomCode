@@ -56,6 +56,16 @@ object GitHubAuth {
         }
     }
 
+    /** Commit name and private no-reply email of the account behind [token]. */
+    fun fetchIdentity(token: String): Pair<String, String> {
+        val r = GhHttp.request("GET", GhHttp.api("/user"), token)
+        if (!r.ok) throw GhHttp.failure(r)
+        val j = r.json()
+        val login = j.getString("login")
+        val name = if (j.isNull("name")) login else j.optString("name").ifBlank { login }
+        return name to "${j.getLong("id")}+$login@users.noreply.github.com"
+    }
+
     /** Returns the login name for [token], or throws if GitHub rejects it. */
     fun fetchLogin(token: String): String {
         val r = GhHttp.request("GET", GhHttp.api("/user"), token)

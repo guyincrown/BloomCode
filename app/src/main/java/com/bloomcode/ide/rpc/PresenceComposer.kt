@@ -233,8 +233,8 @@ object PresenceComposer {
             JobKind.Test -> "Running tests$pct" to join(v.project)
             JobKind.Command -> "Running a command" to join(v.project)
             JobKind.GitClone -> "Cloning a repository" to null
-            JobKind.GitCommit -> "Committing changes" to join(v.project)
-            JobKind.GitPush -> "Pushing to GitHub" to join(v.project)
+            JobKind.GitCommit -> "Committing changes" to join(v.project, j.commit?.let { "Commit #$it" })
+            JobKind.GitPush -> "Pushing to GitHub" to join(v.project, j.commit?.let { "Commit #$it" })
             JobKind.GitPull -> "Pulling changes" to join(v.project)
             JobKind.GitFetch -> "Fetching changes" to join(v.project)
         }
@@ -315,10 +315,10 @@ object PresenceComposer {
             FlashKind.GitInit -> d = "Initializing a Git repository"
             FlashKind.GitBranchCreated -> d = "Creating a Git branch"
             FlashKind.GitBranchSwitched -> d = "Switching Git branches"
-            FlashKind.GitDone -> d = when (f.subject) {
+            FlashKind.GitDone -> { state = join(proj, f.commit?.let { "Commit #$it" }); d = when (f.subject) {
                 JobKind.GitClone.name -> "Cloned a repository"; JobKind.GitCommit.name -> "Committed changes"
                 JobKind.GitPush.name -> "Pushed to GitHub"; JobKind.GitPull.name -> "Pulled changes"; else -> "Fetched changes"
-            }
+            } }
             FlashKind.GitFailed -> { d = "Git operation failed"; state = join(proj, "Operation unsuccessful") }
             FlashKind.HubCommitted -> d = "Committed to GitHub"
             FlashKind.HubPullRequest -> d = "Opened a pull request"

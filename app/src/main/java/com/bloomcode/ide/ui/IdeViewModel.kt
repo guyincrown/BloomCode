@@ -455,6 +455,22 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opens several files as tabs, in the order picked, and shows the last one. */
+    fun openFiles(picked: List<File>) {
+        val f = files ?: return
+        viewModelScope.launch {
+            for (file in picked) {
+                if (tabs.any { it.file.path == file.path }) continue
+                when (val r = withContext(Dispatchers.IO) { ProjectFiles.read(file) }) {
+                    is ReadResult.Refused -> toast("${file.name}: ${r.reason}")
+                    is ReadResult.Ok -> tabs.add(OpenFile(file, f.rel(file), r.text.replace("\r\n", "\n"), Language.fromFileName(file.name)))
+                }
+            }
+            val last = tabs.indexOfFirst { it.file.path == picked.lastOrNull()?.path }
+            if (last >= 0) switchTab(last)
+        }
+    }
+
     /** Opens a file that lives outside the project (a remote GitHub draft). The editor needs an open project to be shown. */
     fun openExternal(file: File, label: String, text: String, line: Int = 0): Boolean {
         if (current == null) { toast("Open a project first: the editor needs one."); return false }

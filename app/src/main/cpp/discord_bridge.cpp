@@ -112,7 +112,7 @@ Java_com_bloomcode_ide_rpc_DiscordNative_update(JNIEnv* env, jobject, jstring de
         // BloomCode website link shown as a Discord Rich Presence button.
         discordpp::ActivityButton websiteButton;
         websiteButton.SetLabel("Website");
-        websiteButton.SetUrl("https://guyincrown.github.io/BloomCode/");
+        websiteButton.SetUrl("https://bloomcodeapp.vercel.app/");
         activity.AddButton(std::move(websiteButton));
 
         gLastResult.store(0);

@@ -79,6 +79,9 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         }
     }
 
+    /** Commits reachable from HEAD, or 0 when there are none. */
+    fun commitCount(dir: File): Int = runCatching { open(dir).use { git -> git.log().call().count() } }.getOrDefault(0)
+
     fun isRepo(dir: File) = File(dir, ".git").exists()
 
     fun init(dir: File) = guard { Git.init().setDirectory(dir).setInitialBranch(defaultBranch().ifBlank { "main" }).call().close() }
@@ -295,6 +298,7 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
             if (git.repository.config.getString("remote", "origin", "url") == null) throw IdeException("No remote is configured. Add one first.")
             if (token() == null) throw IdeException("Sign in with GitHub in Hub > GitHub, or add a token in Git > More > GitHub setup.")
             val branch = git.repository.branch
+            if (git.repository.resolve(Constants.HEAD) == null) throw IdeException("Nothing to push yet: make your first commit.")
             val results = git.push().setRemote("origin").add(branch).setCredentialsProvider(creds()).call()
             val bad = results.flatMap { it.remoteUpdates }.firstOrNull { it.status.name !in setOf("OK", "UP_TO_DATE") }
             if (bad != null) throw IdeException(when (bad.status.name) {
@@ -302,6 +306,11 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
                 "REJECTED_OTHER_REASON" -> "Push rejected: ${bad.message ?: "the remote refused it"}"
                 else -> "Push failed: ${bad.status}"
             })
+            // Remember the upstream so "to push" / "to pull" counts work.
+            val cfg = git.repository.config
+            cfg.setString("branch", branch, "remote", "origin")
+            cfg.setString("branch", branch, "merge", "refs/heads/$branch")
+            cfg.save()
             "Pushed $branch to origin"
         }
     }

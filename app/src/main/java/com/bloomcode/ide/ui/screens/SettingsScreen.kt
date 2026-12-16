@@ -279,6 +279,10 @@ private fun DiscordRow() {
 
 @Composable
 private fun AboutPage() {
+    val ctx = LocalContext.current
+    fun open(url: String) {
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         BloomLogo(64.dp)
         Column { Text("BloomCode", style = MaterialTheme.typography.headlineSmall); Text("Version ${BuildConfig.VERSION_NAME}", color = Bloom.colors.muted, style = MaterialTheme.typography.labelMedium) }
@@ -293,10 +297,19 @@ private fun AboutPage() {
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(DEVELOPER, style = MaterialTheme.typography.titleMedium)
-                Text("Developer of BloomCode", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                Text("Div · also isdivreal", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
             }
         }
         DiscordRow()
+    }
+    SettingsCard {
+        Text(
+            "Hey, I'm Div. Indie dev making Android apps and developer tools, mostly BloomCode right now. Also building Folio and Aero Client.",
+            Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted,
+        )
+        SettingsRow(Icons.Rounded.Person, "Developer portfolio", "crownwtf.vercel.app", onClick = { open("https://crownwtf.vercel.app/") })
+        SettingsRow(Icons.Rounded.Code, "GitHub", "github.com/guyincrown", onClick = { open("https://github.com/guyincrown") })
+        SettingsRow(Icons.Rounded.Public, "BloomCode website", "bloomcodeapp.vercel.app", onClick = { open("https://bloomcodeapp.vercel.app/") })
     }
     SettingsCard {
         SettingsRow(Icons.Rounded.Code, "Source", "github.com/guyincrown/BloomCode")

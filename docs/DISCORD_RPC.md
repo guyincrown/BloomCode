@@ -72,7 +72,7 @@ per-category sharing (editing, terminal, bot, Git, builds). Command text, env va
 
 ## Rich Presence buttons
 
-BloomCode adds two standard activity buttons: **Website** (`https://guyincrown.github.io/BloomCode/`) and **Discord** (`https://discord.gg/a5MYaZCCdk`).
+BloomCode adds two standard activity buttons: **Website** (`https://bloomcodeapp.vercel.app/`) and **Discord** (`https://discord.gg/a5MYaZCCdk`).
 
 ## Images used (loaded from github.com/guyincrown/BloomCodeassets, nothing to upload)
 By default BloomCode sends the raw GitHub URL of each image, so no Developer Portal upload is needed. Verified present in the repo:

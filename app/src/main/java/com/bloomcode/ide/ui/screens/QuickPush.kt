@@ -62,7 +62,7 @@ fun commitAndPush(git: GitManager, dir: File, message: String): String {
     return parts.joinToString(" · ")
 }
 
-/** Everything needed to push, in one place: repository URL, GitHub token, commit name and email. */
+/** Everything needed to push, in one place: repository URL and GitHub token. Name and email are optional. */
 @Composable
 fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val git = vm.c.git
@@ -84,8 +84,8 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
             BloomTextField(remote, { remote = it; error = null }, placeholder = "https://github.com/you/your-bot.git", label = "Repository URL", monospace = true)
             BloomTextField(token, { token = it; error = null }, placeholder = if (hasToken) "Saved. Leave empty to keep it" else "ghp_… or github_pat_…", label = "GitHub access token", secret = true, monospace = true)
             Text("Fine-grained token with Contents: read and write. Stored encrypted on this phone.", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-            BloomTextField(name, { name = it; error = null }, placeholder = "Your name", label = "Commit name")
-            BloomTextField(email, { email = it; error = null }, placeholder = "you@example.com", label = "Commit email", keyboardType = androidx.compose.ui.text.input.KeyboardType.Email)
+            BloomTextField(name, { name = it; error = null }, placeholder = "From your GitHub account", label = "Commit name (optional)")
+            BloomTextField(email, { email = it; error = null }, placeholder = "From your GitHub account", label = "Commit email (optional)", keyboardType = androidx.compose.ui.text.input.KeyboardType.Email)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium) }
             BloomButton(if (saving) "Saving…" else "Save", {
                 val u = remote.trim()
@@ -93,11 +93,10 @@ fun GitSetupSheet(vm: IdeViewModel, dir: File, onDismiss: () -> Unit, onSaved: (
                     saving -> {}
                     u.isEmpty() -> error = "Enter your GitHub repository URL"
                     !u.startsWith("https://") -> error = "Use an https:// URL, like https://github.com/you/your-bot.git"
-                    name.isBlank() || email.isBlank() -> error = "Enter the name and email for your commits"
                     token.isBlank() && !hasToken -> error = "Paste a GitHub access token"
                     else -> {
                         saving = true
-                        if (token.isNotBlank()) vm.c.secrets.setGitToken(token.trim())
+                        if (token.isNotBlank()) { vm.c.secrets.setGitToken(token.trim()); vm.c.secrets.setGithubLogin(null); vm.c.secrets.syncRedactor() }
                         vm.set(Keys.gitName, name.trim()); vm.set(Keys.gitEmail, email.trim())
                         vm.c.settings = vm.c.settings.copy(gitName = name.trim(), gitEmail = email.trim())
                         scope.launch {

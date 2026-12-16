@@ -57,7 +57,7 @@ sealed interface IdeEvent {
     data object TerminalOpened : IdeEvent
     /** A command was sent to the Termux app (shown as a short "Running in Termux" activity; never the command text). */
     data object TermuxRun : IdeEvent
-    data class JobStarted(val id: String, val kind: JobKind, val script: String? = null, val lang: Language? = null) : IdeEvent
+    data class JobStarted(val id: String, val kind: JobKind, val script: String? = null, val lang: Language? = null, val commit: Int? = null) : IdeEvent
     data class JobProgress(val id: String, val percent: Int) : IdeEvent
     data class JobFinished(val id: String, val ok: Boolean, val stopped: Boolean = false) : IdeEvent
 
