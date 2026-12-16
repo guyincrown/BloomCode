@@ -66,6 +66,9 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     LaunchedEffect(Unit) { vm.checkForUpdates() }
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
+    // The guided tour (Bloom) runs once on a fresh install, right after the welcome sheet is closed.
+    var showTutorial by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.tutorialDone) }
+    if (showTutorial && !showWelcome) TutorialOverlay { vm.c.backupPrefs.tutorialDone = true; showTutorial = false }
     vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
     // The Hub reports its own page (HubScreen), so the tab change itself is only posted for the other tabs.
     LaunchedEffect(tab) { if (tab != "hub") RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }

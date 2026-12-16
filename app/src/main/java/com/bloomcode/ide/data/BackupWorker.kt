@@ -44,4 +44,5 @@ class BackupPrefs(ctx: Context) {
     var lastLocal: Long get() = sp.getLong("last_local", 0L); set(v) { sp.edit().putLong("last_local", v).apply() }
     var lastError: String get() = sp.getString("last_error", "") ?: ""; set(v) { sp.edit().putString("last_error", v).apply() }
     var welcomeDone: Boolean get() = sp.getBoolean("welcome_done", false); set(v) { sp.edit().putBoolean("welcome_done", v).apply() }
+    var tutorialDone: Boolean get() = sp.getBoolean("tutorial_done", false); set(v) { sp.edit().putBoolean("tutorial_done", v).apply() }
 }

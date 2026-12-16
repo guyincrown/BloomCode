@@ -43,6 +43,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     val s by vm.settings.collectAsState()
     val ctx = LocalContext.current
     var page by remember { mutableStateOf<String?>(null) }
+    var showTour by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(RpcManager.status) }
     var shown by remember { mutableStateOf<RpcActivity?>(null) }
     DisposableEffect(Unit) { RpcManager.setStatusListener { st, a -> status = st; shown = a }; onDispose { RpcManager.setStatusListener(null) } }
@@ -75,6 +76,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
         return
     }
 
+    if (showTour) TutorialOverlay { showTour = false }
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Settings")
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 16.dp)) {
@@ -152,6 +154,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             SectionLabel("About")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(Icons.Rounded.Info, "About", "Version ${BuildConfig.VERSION_NAME}", onClick = { page = "about" })
+                SettingsRow(Icons.Rounded.School, "App tour", "Replay Bloom's quick guide to BloomCode", onClick = { showTour = true })
                 SettingsRow(
                     Icons.Rounded.SystemUpdate, "Check for updates",
                     when { vm.checkingUpdate -> "Checking..."; vm.update != null -> "Version ${vm.update?.version} is available"; else -> "You have ${BuildConfig.VERSION_NAME}" },
