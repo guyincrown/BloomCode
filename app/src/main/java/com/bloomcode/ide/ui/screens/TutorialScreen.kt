@@ -59,13 +59,13 @@ private val Tour = listOf(
     TourStep("projects", BloomMood.Wave, "Hi, I'm Bloom!", "Welcome to BloomCode. I'll walk you through every page, one by one. Tap Next, or Skip if you'd rather explore yourself."),
     TourStep("projects", BloomMood.Present, "Projects", "This is home base. Create a new project from a template or open an existing one. Everything stays on your phone."),
     TourStep("code", BloomMood.Talk, "Code", "Your editor. Open files from the file tree, type with syntax highlighting, and use the symbol bar for brackets and quotes."),
-    TourStep("code", BloomMood.Excited, "Run and Preview", "Hit Run to execute a script in the Terminal, or Preview to open a web page right inside the app. Don't forget to save!"),
+    TourStep("code", BloomMood.Present, "Run and Preview", "Hit Run to execute a script in the Terminal, or Preview to open a web page right inside the app. Don't forget to save!"),
     TourStep("terminal", BloomMood.Think, "Terminal", "A built-in terminal that opens in your project folder. Commands you use often can be saved so you never retype them."),
     TourStep("git", BloomMood.Nod, "Git", "Check your changes, commit, pull and push from here. It shows how many commits you're ahead or behind. Set your name and email in Settings first."),
-    TourStep("hub", BloomMood.Twirl, "Hub", "Your GitHub home. Sign in to browse your repositories, watch Actions runs, manage Pages and releases, and edit files on the remote."),
-    TourStep("settings", BloomMood.Dance, "Settings", "Make BloomCode yours: theme, accent colour, editor font and options, and language icons."),
+    TourStep("hub", BloomMood.Talk, "Hub", "Your GitHub home. Sign in to browse your repositories, watch Actions runs, manage Pages and releases, and edit files on the remote."),
+    TourStep("settings", BloomMood.Present, "Settings", "Make BloomCode yours: theme, accent colour, editor font and options, and language icons."),
     TourStep("settings", BloomMood.Wink, "Profile and Discord", "Back up your profile to your own Google Drive, and show what you're building with Discord Rich Presence. Both are optional."),
-    TourStep("projects", BloomMood.Flip, "You're ready!", "That's everything. Create your first project and start coding. You can replay this tour any time from Settings > About > App tour."),
+    TourStep("projects", BloomMood.Wave, "You're ready!", "That's everything. Create your first project and start coding. You can replay this tour any time from Settings > About > App tour."),
 )
 
 /**

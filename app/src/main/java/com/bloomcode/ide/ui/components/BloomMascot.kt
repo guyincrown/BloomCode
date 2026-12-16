@@ -8,6 +8,16 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,11 +57,13 @@ import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.LocalSettings
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** What Bloom is doing. Every mood is a pure graphicsLayer transform on the same four layers (no recomposition per frame). */
+/** What Bloom is doing. Body moves are graphicsLayer transforms; the arm follows armTarget. */
 enum class BloomMood(val label: String) {
     Wave("Wave"),           // breathing + a waving burst every few seconds (default)
     Talk("Talk"),           // little bobs and sways with a light arm gesture
@@ -74,21 +86,107 @@ enum class BloomMood(val label: String) {
     Excited("Excited"),     // jittery bounce with a fast wave
 }
 
+/** Arm joint angles in degrees. 0 = pointing straight down, positive = away from the body, 180 = straight up. */
+private data class ArmAngles(val upper: Float, val fore: Float, val wrist: Float = 0f)
+
+private val Rest = ArmAngles(10f, 4f)
+private val Raised = ArmAngles(68f, 170f)    // waving height
+private val Open = ArmAngles(45f, 115f)      // "here, look"
+private val Explain = ArmAngles(30f, 125f)   // small talking gesture
+private val OnChin = ArmAngles(-14f, -145f)  // thinking
+private val Thumb = ArmAngles(40f, 160f)
+
+private class Arm {
+    var upper by mutableFloatStateOf(Rest.upper)
+    var fore by mutableFloatStateOf(Rest.fore)
+    var wrist by mutableFloatStateOf(0f)
+}
+
+/** 1 while [t] (seconds) is inside [from, to), repeating every [every] seconds. */
+private fun during(t: Float, from: Float, to: Float, every: Float): Boolean = (t % every).let { it >= from && it < to }
+
+/** What the arm is trying to do [t] seconds into a mood. Like a person: gesture, then let it drop and relax. */
+private fun armTarget(mood: BloomMood, t: Float): ArmAngles = when (mood) {
+    BloomMood.Wave, BloomMood.Peek ->
+        if (during(t, 0.3f, 2.4f, 8f)) Raised.copy(wrist = 18f * sin(t * 11f)) else Rest
+    BloomMood.Talk -> when {
+        during(t, 0.4f, 1.9f, 6f) -> Explain.copy(fore = 125f + 9f * sin(t * 5f))
+        during(t, 3.2f, 4.3f, 6f) -> Open
+        else -> Rest
+    }
+    BloomMood.Present -> if (during(t, 0.3f, 3f, 7f)) Open.copy(wrist = 4f * sin(t * 3f)) else Rest
+    BloomMood.Think -> if (during(t, 0.3f, 4.5f, 7f)) OnChin else Rest
+    BloomMood.Nod, BloomMood.Wink -> if (during(t, 0.5f, 2f, 6f)) Thumb else Rest
+    BloomMood.Cheer, BloomMood.Excited, BloomMood.Surprised ->
+        if (during(t, 0.1f, 1.6f, 4f)) Raised.copy(wrist = 10f * sin(t * 13f)) else Rest
+    BloomMood.Dance -> ArmAngles(35f + 20f * sin(t * 4.8f), 100f + 40f * sin(t * 4.8f - 0.6f))
+    else -> Rest
+}
+
+/** Moves the arm toward its target each frame, so changing step or gesture never snaps. */
+@Composable
+private fun rememberArm(mood: BloomMood): Arm {
+    val arm = remember { Arm() }
+    LaunchedEffect(mood) {
+        val start = withFrameNanos { it }
+        var last = start
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
+            last = now
+            val to = armTarget(mood, (now - start) / 1e9f)
+            // The shoulder leads and the forearm follows a touch later.
+            arm.upper += (to.upper - arm.upper) * (1f - exp(-9f * dt))
+            arm.fore += (to.fore - arm.fore) * (1f - exp(-7f * dt))
+            arm.wrist += (to.wrist - arm.wrist) * (1f - exp(-20f * dt))
+        }
+    }
+    return arm
+}
+
+/** Sleeve, cuff and hand, drawn in the mascot's 240x240 viewport. Cut off at the bottom edge like the body. */
+@Composable
+private fun ArmLayer(arm: Arm) {
+    val hand = painterResource(R.drawable.bloom_mascot_hand)
+    Canvas(Modifier.fillMaxSize()) {
+        val u = this.size.width / 240f
+        fun from(o: Offset, degrees: Float, length: Float): Offset {
+            val r = degrees * PI_F / 180f
+            return Offset(o.x + sin(r) * length * u, o.y + cos(r) * length * u)
+        }
+        val shoulder = Offset(180f * u, 190f * u)
+        val elbow = from(shoulder, arm.upper, 32f)
+        val wrist = from(elbow, arm.fore, 44f)
+        clipRect(-240f * u, -240f * u, 480f * u, 240f * u) {
+            fun limb(a: Offset, b: Offset, color: Color, width: Float) =
+                drawLine(color, a, b, width * u, StrokeCap.Round)
+            val edge = Color(0xFF74A56C)
+            val cloth = Color(0xFF8FBF86)
+            limb(shoulder, elbow, edge, 27f); limb(elbow, wrist, edge, 23f)
+            limb(shoulder, elbow, cloth, 23f); limb(elbow, wrist, cloth, 19f)
+            // The hand art has its wrist at (207,148) with the fingers pointing up.
+            val pivot = Offset(207f * u, 148f * u)
+            translate(wrist.x - pivot.x, wrist.y - pivot.y) {
+                rotate(180f - arm.fore + arm.wrist, pivot) { with(hand) { draw(this@Canvas.size) } }
+            }
+            limb(from(elbow, arm.fore, 38f), wrist, edge, 19f)
+        }
+    }
+}
+
 /**
- * Bloom, the BloomCode mascot. Four flat vector layers (base, blink lids, arm, hand) that share one 240x240 viewport,
- * so every animation is a pure graphicsLayer transform. Static when Settings > animations is off.
+ * Bloom, the BloomCode mascot. Vector base, blink lids and hand plus a jointed arm,
+ * all in one 240x240 viewport. Static when Settings > animations is off.
  */
 @Composable
 fun BloomMascot(modifier: Modifier = Modifier, size: Dp = 160.dp, mood: BloomMood = BloomMood.Wave) {
     if (LocalSettings.current.animations) LiveMascot(modifier, size, mood)
-    else MascotLayers(modifier, size, Pose())
+    else MascotLayers(modifier, size, Pose(), remember { Arm() })
 }
 
 /** Where each moving part is right now. All lambdas are read inside graphicsLayer blocks only. */
 private class Pose(
     val body: GraphicsLayerScope.() -> Unit = {},
-    val arm: () -> Float = { 0f },     // arm rotation around the shoulder, degrees
-    val hand: () -> Float = { 0f },    // hand rotation around the wrist, degrees
     val lids: () -> Float = { 0f },    // extra eyelid closure 0..1 (on top of the natural blink)
     val wink: Boolean = false,         // lids close over the left eye only
 )
@@ -100,13 +198,6 @@ private fun ease(p: Float): Float { val x = p.coerceIn(0f, 1f); return x * x * (
 /** 0 outside [start, start+width], a smooth 0..1..0 hump inside it. */
 private fun bump(p: Float, start: Float, width: Float): Float = if (p < start || p > start + width) 0f else sin(PI_F * (p - start) / width)
 
-/** 0..1 progress -> -1..1 swing: three smooth waves in the first 60% of the cycle, then rest. */
-private fun waveSwing(p: Float): Float {
-    val burst = 0.6f
-    if (p < 0f || p >= burst) return 0f
-    val u = p / burst
-    return sin(PI_F * u) * sin(6f * PI_F * u)
-}
 
 private val LeftEyeOnly = object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
@@ -130,12 +221,10 @@ private fun InfiniteTransition.loop(ms: Int, label: String): State<Float> =
 @Composable
 private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
     val clock = rememberInfiniteTransition(label = "bloom-mascot")
-    val wave = clock.loop(4600, "wave")      // waving burst + idle rest
     val bob = clock.loop(3400, "bob")        // slow breathing
     val slow = clock.loop(2600, "slow")      // dance, float, present, sleepy
     val cycle = clock.loop(3200, "cycle")    // one-shot moves with a rest: twirl, flip, nod, shake, wink, surprised, peek
     val beat = clock.loop(1300, "beat")      // hops and heartbeat
-    val quick = clock.loop(1500, "quick")    // fast waving
     val talk = clock.loop(760, "talk")       // talking bounce
     val fast = clock.loop(420, "fast")       // laugh and excited jitter
     val blink = clock.animateFloat(
@@ -146,16 +235,13 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
     val pose = when (mood) {
         BloomMood.Wave -> Pose(
             body = { translationY = sin(bob.value * TAU) * 2.5f * density },
-            arm = { 3.5f * waveSwing(wave.value - 0.012f) }, hand = { 17f * waveSwing(wave.value) },
         )
         BloomMood.Talk -> Pose(
             body = { val t = talk.value * TAU; translationY = sin(t) * 3f * density; rotationZ = sin(t * 0.5f) * 2.5f; scaleY = 1f + 0.018f * sin(t * 2f) },
-            arm = { 1.6f * waveSwing(wave.value - 0.012f) }, hand = { 7.5f * waveSwing(wave.value) },
         )
         BloomMood.Hop -> Pose(body = { hop(beat.value, 14f) })
         BloomMood.Cheer -> Pose(
             body = { hop(beat.value, 20f); rotationZ = sin(beat.value * TAU) * 5f },
-            arm = { 3.5f * waveSwing(quick.value - 0.012f) }, hand = { 17f * waveSwing(quick.value) },
         )
         BloomMood.Think -> Pose(body = {
             translationY = sin(bob.value * TAU + 1f) * 2f * density
@@ -170,7 +256,6 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 translationY = -abs(sin(t)) * 5f * density
                 scaleY = 1f + 0.03f * sin(t * 2f)
             },
-            arm = { sin(slow.value * TAU + 1f) * 14f }, hand = { sin(slow.value * TAU * 2f) * 18f },
         )
         BloomMood.Twirl -> Pose(body = {
             val p = cycle.value
@@ -192,7 +277,7 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
         })
         BloomMood.Nod -> Pose(body = {
             val p = cycle.value
-            val nod = if (p < 0.4f) (1f - kotlin.math.cos(TAU * 2f * (p / 0.4f))) / 2f else 0f
+            val nod = if (p < 0.4f) (1f - cos(TAU * 2f * (p / 0.4f))) / 2f else 0f
             transformOrigin = TransformOrigin(0.5f, 1f)
             translationY = nod * 6f * density
             scaleY = 1f - 0.04f * nod
@@ -220,7 +305,6 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
         BloomMood.Wink -> Pose(
             body = { translationY = sin(bob.value * TAU) * 2f * density; rotationZ = 4f * bump(cycle.value, 0.30f, 0.30f) },
             lids = { bump(cycle.value, 0.30f, 0.30f).let { if (it > 0.05f) 1f else 0f } },
-            hand = { 10f * bump(cycle.value, 0.30f, 0.30f) },
             wink = true,
         )
         BloomMood.Surprised -> Pose(
@@ -231,7 +315,6 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 translationY = -12f * pop * density
                 if (p >= 0.35f) translationY = sin(bob.value * TAU) * 2f * density
             },
-            arm = { val p = cycle.value; -9f * (if (p < 0.1f) ease(p / 0.1f) else if (p < 0.35f) 1f - ease((p - 0.1f) / 0.25f) else 0f) },
         )
         BloomMood.Laugh -> Pose(
             body = {
@@ -241,11 +324,10 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 rotationZ = sin(t) * 3f
                 scaleY = 1f + 0.03f * sin(t)
             },
-            lids = { 0.6f }, arm = { sin(fast.value * TAU) * 3f }, hand = { sin(fast.value * TAU * 2f) * 14f },
+            lids = { 0.6f },
         )
         BloomMood.Present -> Pose(
             body = { val t = slow.value * TAU; translationY = sin(bob.value * TAU) * 2f * density; rotationZ = -sin(t) * 2f },
-            arm = { sin(slow.value * TAU) * 9f - 7f }, hand = { sin(slow.value * TAU + 1f) * 14f },
         )
         BloomMood.Float -> Pose(
             body = {
@@ -254,7 +336,6 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 rotationZ = sin(t + 1.5f) * 4f
                 scaleX = 1f + 0.015f * sin(t); scaleY = scaleX
             },
-            arm = { sin(slow.value * TAU) * 4f }, hand = { sin(slow.value * TAU + 1f) * 8f },
         )
         BloomMood.Love -> Pose(body = {
             val p = beat.value
@@ -273,7 +354,6 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 }
                 translationY = down * 0.5f * this.size.height
             },
-            arm = { 3.5f * waveSwing((cycle.value - 0.2f) * 1.5f - 0.012f) }, hand = { 17f * waveSwing((cycle.value - 0.2f) * 1.5f) },
         )
         BloomMood.Excited -> Pose(
             body = {
@@ -282,14 +362,13 @@ private fun LiveMascot(modifier: Modifier, size: Dp, mood: BloomMood) {
                 rotationZ = sin(t) * 3f
                 scaleY = 1f + 0.02f * sin(t * 2f)
             },
-            arm = { 3.5f * waveSwing(quick.value - 0.012f) }, hand = { 17f * waveSwing(quick.value) },
         )
     }
-    MascotLayers(modifier, size, pose, { blink.value })
+    MascotLayers(modifier, size, pose, rememberArm(mood), { blink.value })
 }
 
 @Composable
-private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, blink: () -> Float = { 0f }) {
+private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, arm: Arm, blink: () -> Float = { 0f }) {
     Box(modifier.size(size).graphicsLayer(pose.body)) {
         Image(painterResource(R.drawable.bloom_mascot_base), "Bloom, the BloomCode mascot", Modifier.fillMaxSize())
         // Eyelids close from the top of the eyes (y = 101 of 240). A wink clips them to the left half of the face.
@@ -302,14 +381,7 @@ private fun MascotLayers(modifier: Modifier, size: Dp, pose: Pose, blink: () -> 
                 clip = pose.wink
             },
         )
-        // Arm sways around the shoulder (176,196); the hand flicks around the wrist (207,148) and is tucked under the cuff.
-        Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin = TransformOrigin(176f / 240f, 196f / 240f); rotationZ = pose.arm() }) {
-            Image(
-                painterResource(R.drawable.bloom_mascot_hand), null,
-                Modifier.fillMaxSize().graphicsLayer { transformOrigin = TransformOrigin(207f / 240f, 148f / 240f); rotationZ = pose.hand() },
-            )
-            Image(painterResource(R.drawable.bloom_mascot_arm), null, Modifier.fillMaxSize())
-        }
+        ArmLayer(arm)
     }
 }
 
