@@ -2,9 +2,28 @@ package com.bloomcode.ide.ai
 
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import com.bloomcode.ide.editor.Highlighter
+import com.bloomcode.ide.editor.Language
+import com.bloomcode.ide.ui.theme.Bloom
+import com.bloomcode.ide.ui.theme.LocalIsDark
+import com.bloomcode.ide.ui.theme.syntaxColor
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -139,12 +158,13 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Writes the proposed files into the open project. Refuses anything unsafe or changed since it was read. */
-    fun apply(ide: IdeViewModel, m: Msg) = viewModelScope.launch {
+    fun apply(ide: IdeViewModel, m: Msg, only: String? = null) = viewModelScope.launch {
         attempt {
             val files = ide.files ?: return@attempt
             ide.saveAllBlocking()
             val old = withContext(Dispatchers.IO) {
-                val targets = m.edits.map { (rel, text) ->
+                val picked = if (only == null) m.edits else m.edits.filterKeys { it == only }
+                val targets = picked.map { (rel, text) ->
                     val f = File(files.root, rel)
                     check(files.inside(f) && !Secret.containsMatchIn(rel) && rel.split('/').none { it == ".git" || it == ".." }) { "Blocked path: $rel" }
                     val now = if (f.exists()) (ProjectFiles.read(f) as? ReadResult.Ok)?.text ?: error("Cannot edit $rel") else null
@@ -155,7 +175,7 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
                 targets.associate { it.first to it.second }
             }
             undo = old
-            chat = chat.map { if (it === m) it.copy(edits = emptyMap()) else it }
+            chat = chat.map { if (it === m) it.copy(edits = if (only == null) emptyMap() else it.edits - only) else it }
             ide.reloadFromDisk(old.keys.map { files.rel(it) }); ide.refreshTree()
         }
     }
@@ -168,6 +188,118 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { old.forEach { (f, text) -> if (text == null) f.delete() else ProjectFiles.write(f, text) } }
             undo = null
             ide.reloadFromDisk(old.keys.map { files.rel(it) }); ide.refreshTree()
+        }
+    }
+}
+
+private sealed class Part {
+    class Prose(val text: String) : Part()
+    /** [edit] = a project file the AI wants to write; otherwise a plain code snippet from the reply. */
+    class Code(val path: String, val body: String, val done: Boolean, val edit: Boolean) : Part()
+}
+private val OpenTag = Regex("<<<FILE (.+?)>>>\\r?\\n")
+private val Fence = Regex("```([\\w+#.-]*)[ \\t]*\\r?\\n")
+private val FenceAlias = mapOf("kotlin" to "kt", "javascript" to "js", "typescript" to "ts", "python" to "py", "markdown" to "md", "c++" to "cpp", "shell" to "sh", "bash" to "sh")
+
+/** Splits ordinary text into prose and ``` fenced snippets (an unclosed fence is a snippet still streaming). */
+private fun fences(text: String, out: MutableList<Part>) {
+    var i = 0
+    while (true) {
+        val m = Fence.find(text, i) ?: break
+        if (m.range.first > i) out += Part.Prose(text.substring(i, m.range.first))
+        val tag = m.groupValues[1].lowercase()
+        val name = "snippet." + (FenceAlias[tag] ?: tag.ifEmpty { "txt" })
+        val start = m.range.last + 1
+        val end = text.indexOf("```", start)
+        if (end < 0) { out += Part.Code(name, text.substring(start), false, false); return }
+        out += Part.Code(name, text.substring(start, end).trimEnd(), true, false)
+        i = end + 3
+    }
+    if (i < text.length) out += Part.Prose(text.substring(i))
+}
+
+/** Splits a reply into prose, snippets and file blocks (including one that is still streaming). */
+private fun parts(text: String): List<Part> {
+    val out = mutableListOf<Part>()
+    var i = 0
+    while (true) {
+        val m = OpenTag.find(text, i) ?: break
+        if (m.range.first > i) fences(text.substring(i, m.range.first), out)
+        val start = m.range.last + 1
+        val end = text.indexOf("<<<END>>>", start)
+        val path = m.groupValues[1].trim()
+        if (end < 0) { out += Part.Code(path, text.substring(start), false, true); i = text.length; break }
+        out += Part.Code(path, text.substring(start, end).trimEnd(), true, true)
+        i = end + "<<<END>>>".length
+    }
+    if (i < text.length) fences(text.substring(i), out)
+    return out.filter { it !is Part.Prose || it.text.isNotBlank() }
+}
+
+private const val PREVIEW_LINES = 10
+
+@Composable
+private fun CodeCard(p: Part.Code, canApply: Boolean, busy: Boolean, canOpen: Boolean, onApply: () -> Unit, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val dark = LocalIsDark.current
+    val lang = remember(p.path) { Language.fromFileName(p.path.substringAfterLast('/')) }
+    var expanded by remember { mutableStateOf(false) }
+    var wrap by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    val lineCount = remember(p.body) { p.body.count { it == '\n' } + 1 }
+    val collapsible = p.done && lineCount > PREVIEW_LINES + 2
+
+    // Colours come from BloomCode's own editor highlighter, only once the block is complete.
+    val styled = remember(p.body, lang, dark, p.done) {
+        if (!p.done || !lang.highlighted) AnnotatedString(p.body) else {
+            val spans = Highlighter.highlight(p.body, lang)
+            buildAnnotatedString {
+                append(p.body)
+                for (s in spans) if (s.end <= p.body.length && s.start < s.end) addStyle(SpanStyle(color = syntaxColor(s.kind, dark)), s.start, s.end)
+            }
+        }
+    }
+    val shown = remember(styled, expanded, collapsible, p.done) {
+        when {
+            !p.done -> AnnotatedString(p.body.split('\n').takeLast(8).joinToString("\n"))   // live tail while it types
+            collapsible && !expanded -> {
+                var cut = 0
+                repeat(PREVIEW_LINES) { cut = styled.text.indexOf('\n', cut) + 1 }
+                styled.subSequence(0, (cut - 1).coerceAtLeast(0))
+            }
+            else -> styled
+        }
+    }
+    val pad = PaddingValues(horizontal = 10.dp)
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Bloom.colors.editorBg, border = BorderStroke(1.dp, Bloom.colors.divider)) {
+        Column {
+            Row(Modifier.fillMaxWidth().background(Bloom.colors.tile).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text(if (p.edit) p.path else lang.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (p.done) "${lang.label} · $lineCount lines" else "Writing… $lineCount lines", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                }
+                if (p.done) TextButton({
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("code", p.body)); copied = true
+                }, contentPadding = pad) { Text(if (copied) "Copied" else "Copy") }
+            }
+            if (!p.done) LinearProgressIndicator(Modifier.fillMaxWidth())
+            SelectionContainer {
+                Text(
+                    shown, Modifier.padding(12.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+                    color = MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, softWrap = wrap,
+                )
+            }
+            if (p.done) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (collapsible) TextButton({ expanded = !expanded }, contentPadding = pad) { Text(if (expanded) "Collapse" else "Show all $lineCount lines") }
+                TextButton({ wrap = !wrap }, contentPadding = pad) { Text(if (wrap) "No wrap" else "Wrap") }
+                TextButton({
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, p.body) }
+                    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, contentPadding = pad) { Text("Share") }
+                if (canOpen) TextButton(onOpen, contentPadding = pad) { Text("Open in editor") }
+                if (canApply) Button(onApply, enabled = !busy, contentPadding = pad) { Text("Apply") }
+            }
         }
     }
 }
@@ -217,7 +349,19 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                     items(ai.chat) { m ->
                         Column {
                             Text(if (m.user) "You" else "ChatGPT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            SelectionContainer { Text(m.text) }
+                            parts(m.text).forEach { part ->
+                                when (part) {
+                                    is Part.Prose -> SelectionContainer { Text(part.text.trim()) }
+                                    is Part.Code -> CodeCard(
+                                        part,
+                                        canApply = part.edit && m.edits.containsKey(part.path),
+                                        busy = ai.busy,
+                                        canOpen = part.edit && ide.files?.let { f -> File(f.root, part.path).let { x -> f.inside(x) && x.isFile } } == true,
+                                        onApply = { ai.apply(ide, m, part.path) },
+                                        onOpen = { ide.files?.let { f -> ide.openFile(File(f.root, part.path)); onDismiss() } },
+                                    )
+                                }
+                            }
                             if (m.edits.isNotEmpty()) Button({ ai.apply(ide, m) }, enabled = !ai.busy) { Text("Apply changes to ${m.edits.keys.joinToString()}") }
                         }
                     }
