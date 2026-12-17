@@ -4,62 +4,61 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
-import android.widget.TextView
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.bloomcode.ide.BloomApp
 import com.bloomcode.ide.MainActivity
 import com.bloomcode.ide.R
-import com.bloomcode.ide.data.ProjectFiles
-import com.bloomcode.ide.data.ReadResult
-import com.bloomcode.ide.editor.Language
+import com.bloomcode.ide.ui.theme.Bloom
+import com.bloomcode.ide.ui.theme.BloomTheme
 import java.io.File
 import kotlin.math.abs
-
-/** "Ask in the ChatGPT app": no API and no sign-in. The prompt goes to the app, the reply comes back through the clipboard. */
-object Handoff {
-    private const val PKG = "com.openai.chatgpt"
-
-    /** Copies the prompt and opens the ChatGPT app with it. Returns a short message for the user. */
-    fun launch(ctx: Context, prompt: String): String {
-        try {
-            (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("BloomCode prompt", prompt))
-        } catch (_: Throwable) {}
-        val installed = try { ctx.packageManager.getPackageInfo(PKG, 0); true } catch (_: Throwable) { false }
-        if (installed) {
-            try {
-                ctx.startActivity(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, prompt).setPackage(PKG).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return "Sent to ChatGPT. When it finishes, copy its reply and tap Import."
-            } catch (_: Throwable) {}
-            try {
-                ctx.packageManager.getLaunchIntentForPackage(PKG)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return "Prompt copied. Paste it into ChatGPT, then copy its reply and tap Import." }
-            } catch (_: Throwable) {}
-        }
-        return try {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            "Prompt copied. Paste it into ChatGPT, then copy its reply and tap Import."
-        } catch (_: Throwable) { "Prompt copied. Open ChatGPT, paste it, then copy the reply and tap Import." }
-    }
-}
 
 /** Carries "the user came back from ChatGPT with a reply on the clipboard" from the activity to the AI screen. */
 object HandoffBus {
@@ -77,14 +76,34 @@ object HandoffBus {
     }
 }
 
-/** Floats an "Import" button over other apps (and posts a notification with the same button) while the user is in ChatGPT. */
-class HandoffService : Service() {
+/**
+ * The BloomCode logo floating over ChatGPT. Tapping it opens a panel to attach project files, import the reply,
+ * go back or close. A notification offers Import and Close too.
+ */
+class HandoffService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val saved = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+
     private var bubble: View? = null
+    private var panel: View? = null
+    private var picker by mutableStateOf<PickerState?>(null)
+    private var picking by mutableStateOf(false)
+    private var bubbleX = -1
+    private var bubbleY = -1
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stopSelf() }
     private val wm get() = getSystemService(WINDOW_SERVICE) as WindowManager
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        saved.performRestore(null)
+        registry.currentState = Lifecycle.State.RESUMED
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
@@ -94,191 +113,155 @@ class HandoffService : Service() {
         val importPi = PendingIntent.getActivity(this, 1, importIntent(this), pf)
         val stopPi = PendingIntent.getService(this, 2, Intent(this, HandoffService::class.java).setAction(ACTION_STOP), pf)
         val n = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_bloom)
-            .setContentTitle("Waiting for ChatGPT")
-            .setContentText("Copy ChatGPT's reply, then tap Import to bring it into BloomCode.")
+            .setContentTitle("BloomCode + ChatGPT")
+            .setContentText("Copy ChatGPT's reply, then tap Import.")
             .setOngoing(true).setContentIntent(importPi)
-            .addAction(0, "Import reply", importPi).addAction(0, "Cancel", stopPi).build()
+            .addAction(0, "Import reply", importPi).addAction(0, "Close", stopPi).build()
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         } catch (_: Throwable) { stopSelf(); return START_NOT_STICKY }
-        showBubble()
-        handler.removeCallbacks(timeout); handler.postDelayed(timeout, 30 * 60_000L)
+        val root = intent?.getStringExtra(EXTRA_ROOT)?.let(::File)
+        if (root != null && picker?.root != root) picker = PickerState(root, intent.getStringExtra(EXTRA_ACTIVE))
+        if (panel == null) showBubble()
+        keepAlive()
         return START_NOT_STICKY
     }
 
+    private fun keepAlive() { handler.removeCallbacks(timeout); handler.postDelayed(timeout, 30 * 60_000L) }
+
+    private fun remove(v: View?) { if (v != null) try { wm.removeView(v) } catch (_: Throwable) {} }
+
     private fun showBubble() {
+        remove(panel); panel = null
         if (bubble != null || !Settings.canDrawOverlays(this)) return
-        val size = (68 * resources.displayMetrics.density).toInt()
-        val tv = TextView(this).apply {
-            text = "Import\nreply"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF02F6BFF.toInt()) }
+        val size = dp(58)
+        val screenW = resources.displayMetrics.widthPixels
+        if (bubbleX < 0) { bubbleX = screenW - size - dp(8); bubbleY = resources.displayMetrics.heightPixels / 3 }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.bloom_logo)
+            contentDescription = "Open BloomCode tools"
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) = o.setOval(0, 0, v.width, v.height) }
+            clipToOutline = true
+            elevation = dp(8).toFloat()
+            foreground = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(dp(2), 0x66FFFFFF) }
         }
         val lp = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 420 }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = bubbleX; y = bubbleY }
         var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
-        tv.setOnTouchListener { v, e ->
+        logo.setOnClickListener { showPanel() }
+        logo.setOnTouchListener { v, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = lp.x; oy = lp.y; moved = false; true }
+                MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; ox = lp.x; oy = lp.y; moved = false }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (e.rawX - sx).toInt(); val dy = (e.rawY - sy).toInt()
-                    if (abs(dx) + abs(dy) > 12) moved = true
-                    lp.x = ox + dx; lp.y = oy + dy
-                    try { wm.updateViewLayout(v, lp) } catch (_: Throwable) {}
-                    true
+                    if (abs(dx) + abs(dy) > dp(8)) moved = true
+                    if (moved) { lp.x = ox + dx; lp.y = oy + dy; try { wm.updateViewLayout(v, lp) } catch (_: Throwable) {} }
                 }
-                MotionEvent.ACTION_UP -> { if (!moved) try { startActivity(importIntent(this@HandoffService)) } catch (_: Throwable) {}; true }
-                else -> false
+                MotionEvent.ACTION_UP -> if (!moved) v.performClick() else {
+                    // Rest against the nearest side so it does not cover the chat.
+                    lp.x = if (lp.x + size / 2 < screenW / 2) dp(8) else screenW - size - dp(8)
+                    bubbleX = lp.x; bubbleY = lp.y
+                    try { wm.updateViewLayout(v, lp) } catch (_: Throwable) {}
+                }
+            }
+            true
+        }
+        try { wm.addView(logo, lp); bubble = logo } catch (_: Throwable) {}
+    }
+
+    private fun showPanel() {
+        keepAlive()
+        remove(bubble); bubble = null
+        val frame = object : FrameLayout(this) {
+            override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+                if (e.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e)
+                if (e.action == KeyEvent.ACTION_UP) { if (picking) picking = false else showBubble() }
+                return true
             }
         }
-        try { wm.addView(tv, lp); bubble = tv } catch (_: Throwable) {}
+        frame.setViewTreeLifecycleOwner(this)
+        frame.setViewTreeSavedStateRegistryOwner(this)
+        frame.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) { showBubble(); true } else false }
+        val theme = (application as BloomApp).container.settings
+        frame.addView(ComposeView(this).apply { setContent { BloomTheme(theme) { Panel() } } })
+        val lp = WindowManager.LayoutParams(
+            minOf(dp(380), resources.displayMetrics.widthPixels - dp(20)), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(24)
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        try { wm.addView(frame, lp); panel = frame } catch (_: Throwable) { showBubble() }
     }
+
+    @Composable
+    private fun Panel() {
+        val state = picker
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (picking) IconButton({ picking = false }) { Icon(Icons.Rounded.ArrowBack, "Back") }
+                    Image(painterResource(R.drawable.bloom_logo), null, Modifier.size(34.dp).clip(CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (picking) "Attach files" else "BloomCode", style = MaterialTheme.typography.titleMedium)
+                        Text(state?.root?.name ?: "No project", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                    }
+                    IconButton({ showBubble() }) { Icon(Icons.Rounded.Remove, "Minimise") }
+                }
+                if (picking && state != null) FilePicker(state, onSent = { picking = false; showBubble() })
+                else {
+                    Option(Icons.Rounded.AttachFile, "Attach files", "Pick files or folders, sent as a zip", state != null) { picking = true }
+                    Option(Icons.Rounded.Download, "Import reply", "Copy ChatGPT's answer first", true) { launch(importIntent(this@HandoffService)) }
+                    Option(Icons.Rounded.Code, "Back to BloomCode", "Return to your editor", true) {
+                        launch(Intent(this@HandoffService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        stopSelf()
+                    }
+                    Option(Icons.Rounded.Close, "Close", "Remove the floating logo", true) { stopSelf() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Option(icon: ImageVector, title: String, subtitle: String, enabled: Boolean, onClick: () -> Unit) {
+        Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick), color = Bloom.colors.tileHigh) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(title, style = MaterialTheme.typography.bodyLarge)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                }
+            }
+        }
+    }
+
+    private fun launch(i: Intent) { showBubble(); try { startActivity(i) } catch (_: Throwable) {} }
 
     override fun onDestroy() {
         handler.removeCallbacks(timeout)
-        bubble?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
-        bubble = null
+        remove(panel); remove(bubble); panel = null; bubble = null
+        registry.currentState = Lifecycle.State.DESTROYED
         super.onDestroy()
     }
 
     companion object {
         const val ACTION_IMPORT = "com.bloomcode.ide.IMPORT_REPLY"
         private const val ACTION_STOP = "com.bloomcode.ide.STOP_HANDOFF"
+        private const val EXTRA_ROOT = "root"
+        private const val EXTRA_ACTIVE = "active"
         private const val CHANNEL = "chatgpt_handoff"
         private const val ID = 4108
         private fun importIntent(ctx: Context) = Intent(ctx, MainActivity::class.java).setAction(ACTION_IMPORT)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        fun start(ctx: Context) { try { ctx.startForegroundService(Intent(ctx, HandoffService::class.java)) } catch (_: Throwable) {} }
+        fun start(ctx: Context, root: File, active: String?) {
+            try { ctx.startForegroundService(Intent(ctx, HandoffService::class.java).putExtra(EXTRA_ROOT, root.path).putExtra(EXTRA_ACTIVE, active)) } catch (_: Throwable) {}
+        }
         fun stop(ctx: Context) { try { ctx.stopService(Intent(ctx, HandoffService::class.java)) } catch (_: Throwable) {} }
-    }
-}
-
-/**
- * Turns whatever ChatGPT wrote into files for this project. It understands BloomCode's own <<<FILE>>> blocks first, then falls back to
- * ordinary code fences labelled by a path line above them or a path comment on their first line, and matches paths against the project.
- */
-object ReplyParser {
-    class Parsed(val prose: String, val edits: Map<String, String>, val seen: Map<String, String>, val notes: Map<String, String>, val problem: String?)
-
-    private val Blocks = Regex("<<<FILE (.+?)>>>\\r?\\n(.*?)\\r?\\n?<<<END>>>", RegexOption.DOT_MATCHES_ALL)
-    private val Fence = Regex("```([\\w+#.-]*)[ \\t]*\\n(.*?)\\n?```", RegexOption.DOT_MATCHES_ALL)
-    private val FirstLinePath = Regex("^\\s*(?://|#|<!--|/\\*|--)\\s*(?:file(?:name)?\\s*[:=]?\\s*)?([\\w./\\\\-]+\\.[A-Za-z0-9]{1,8})\\s*(?:-->|\\*/)?\\s*$", RegexOption.IGNORE_CASE)
-    private val PathToken = Regex("[\\w./\\\\-]+\\.[A-Za-z]{1,8}")
-    private val Placeholder = Regex("(?i)(\\.{3}|…)\\s*\\(?\\s*(rest|existing|unchanged|remaining|same|other|previous)|(rest|remainder) of (the )?(file|code|class|function)")
-    private val KnownExt = setOf("xml", "gradle", "kts", "yml", "yaml", "toml", "txt", "properties", "sh", "sql", "svg", "csv", "cfg", "ini", "pro", "gitignore", "env")
-    private val Alias = mapOf("kotlin" to "kt", "javascript" to "js", "typescript" to "ts", "python" to "py", "markdown" to "md", "c++" to "cpp")
-
-    private fun index(root: File): List<String> = root.walkTopDown().onEnter { it == root || it.name !in Skip }
-        .filter { it.isFile }.map { it.relativeTo(root).path.replace(File.separatorChar, '/') }.take(5000).toList()
-
-    private fun knownExt(p: String): Boolean {
-        val ext = p.substringAfterLast('.', "").lowercase()
-        return Language.fromFileName(p).highlighted || ext in KnownExt
-    }
-
-    /** Maps a path from the reply to a project path: exact, then unique suffix or file name, otherwise a new file. Null = unsafe or ambiguous. */
-    private fun resolve(raw: String, files: ProjectFiles, idx: List<String>, strict: Boolean): String? {
-        val p = raw.trim().trim('`', '*', '"', '\'', ':', '(', ')', ',').replace('\\', '/').removePrefix("./").trimStart('/')
-        if (p.isEmpty() || p.split('/').any { it == ".." || it == ".git" } || Secret.containsMatchIn(p)) return null
-        if (File(files.root, p).isFile) return p
-        val suffix = idx.filter { it.endsWith("/$p") }
-        if (suffix.size == 1) return suffix[0]
-        if (suffix.size > 1) return null
-        if (!p.contains('/')) {
-            val same = idx.filter { it.substringAfterLast('/') == p }
-            if (same.size == 1) return same[0]
-            if (same.size > 1) return null
-        }
-        if (strict && !knownExt(p)) return null
-        return if (files.inside(File(files.root, p))) p else null
-    }
-
-    private fun oldText(files: ProjectFiles, rel: String): String? = (ProjectFiles.read(File(files.root, rel)) as? ReadResult.Ok)?.text
-
-    private fun sameKind(tag: String, active: String): Boolean {
-        val t = tag.lowercase()
-        if (t.isEmpty()) return false
-        val l = Language.fromFileName("x." + (Alias[t] ?: t))
-        return l.highlighted && l == Language.fromFileName(active)
-    }
-
-    fun parse(raw: String, files: ProjectFiles, active: String?): Parsed {
-        val text = raw.replace("\r\n", "\n")
-        val idx = index(files.root)
-        val found = LinkedHashMap<String, String>()
-        val prose = StringBuilder()
-        var problem: String? = null
-
-        val blocks = Blocks.findAll(text).toList()
-        if (blocks.isNotEmpty()) {
-            var last = 0
-            for (m in blocks) {
-                prose.append(text, last, m.range.first); last = m.range.last + 1
-                val rel = resolve(m.groupValues[1], files, idx, strict = false)
-                if (rel == null) { problem = "Skipped a file with an unsafe or ambiguous path: ${m.groupValues[1].trim()}"; continue }
-                found[rel] = m.groupValues[2]
-            }
-            prose.append(text, last, text.length)
-        } else {
-            val fences = Fence.findAll(text).toList()
-            var last = 0
-            for (m in fences) {
-                val between = text.substring(last, m.range.first)
-                var body = m.groupValues[2]
-                val lines = body.split('\n')
-                var hint = FirstLinePath.matchEntire(lines[0])?.groupValues?.get(1)
-                val fromComment = hint != null
-                if (hint == null) {
-                    val before = between.trimEnd().split('\n').lastOrNull().orEmpty()
-                    if (before.length in 1..200) hint = PathToken.findAll(before).lastOrNull()?.value
-                }
-                var rel = hint?.let { resolve(it, files, idx, strict = true) }
-                if (rel == null && hint == null && fences.size == 1 && active != null && sameKind(m.groupValues[1], active)) rel = active
-                if (rel == null) { prose.append(text, last, m.range.last + 1); last = m.range.last + 1; continue }
-                if (fromComment && oldText(files, rel)?.startsWith(lines[0]) != true) body = lines.drop(1).joinToString("\n")
-                prose.append(between); last = m.range.last + 1
-                found[rel] = body
-            }
-            prose.append(text, last, text.length)
-        }
-
-        val edits = LinkedHashMap<String, String>()
-        val seen = LinkedHashMap<String, String>()
-        val notes = LinkedHashMap<String, String>()
-        var unchanged = 0
-        for ((rel, body0) in found) {
-            val body = if (body0.endsWith("\n")) body0 else body0 + "\n"
-            val f = File(files.root, rel)
-            if (f.isFile) {
-                val old = oldText(files, rel)
-                if (old == null) { problem = "$rel can't be edited here (too large or not text)."; continue }
-                if (old == body) { unchanged++; continue }
-                seen[rel] = old
-            }
-            edits[rel] = body
-            notes[rel] = noteFor(files.root, rel, body)
-        }
-        if (edits.isEmpty() && unchanged > 0 && problem == null) problem = "That reply matches your current files, so there is nothing to apply."
-        return Parsed(prose.toString(), edits, seen, notes, problem)
-    }
-
-    /** "New file", or what changed, plus warnings when applying could damage the file. */
-    fun noteFor(root: File, rel: String, new: String): String {
-        val f = File(root, rel)
-        val b = new.split('\n')
-        if (!f.isFile) return "New file · ${b.size - if (new.endsWith("\n")) 1 else 0} lines"
-        val old = (ProjectFiles.read(f) as? ReadResult.Ok)?.text ?: return "Modified"
-        val a = old.split('\n')
-        var s = 0
-        while (s < a.size && s < b.size && a[s] == b[s]) s++
-        var e = 0
-        while (e < a.size - s && e < b.size - s && a[a.size - 1 - e] == b[b.size - 1 - e]) e++
-        var out = "Modified · +${b.size - s - e} −${a.size - s - e} lines"
-        val warn = mutableListOf<String>()
-        if (a.size > 30 && b.size < a.size * 0.5) warn += "much shorter than your file, so it may be a partial snippet"
-        if (Placeholder.containsMatchIn(new) && !Placeholder.containsMatchIn(old)) warn += "has a “rest unchanged” placeholder, so applying would delete code"
-        if (warn.isNotEmpty()) out += "\n⚠ " + warn.joinToString("; ")
-        return out
     }
 }

@@ -80,10 +80,9 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
         val obj = load(); if (login.isNullOrEmpty()) obj.remove("github_login") else obj.put("github_login", login); save(obj)
     }
 
-    /** ChatGPT sign-in record. Left out of backups: its refresh token rotates and belongs to this device. */
-    @Synchronized fun chatGpt(): JSONObject? = load().optJSONObject("chatgpt")
-    @Synchronized fun setChatGpt(record: JSONObject?) {
-        val obj = load(); if (record == null) obj.remove("chatgpt") else obj.put("chatgpt", record); save(obj)
+    /** Deletes the OpenAI sign-in or API key that older versions stored. */
+    @Synchronized fun removeOldChatGptLogin() {
+        val obj = load(); if (obj.has("chatgpt")) { obj.remove("chatgpt"); save(obj) }
     }
 
     /** Plain copy of every stored secret, only for a passphrase-encrypted backup. */
