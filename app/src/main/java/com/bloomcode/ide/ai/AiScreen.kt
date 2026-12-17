@@ -84,11 +84,11 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
     fun stop() { job?.cancel() }
 
     /** Project listing plus file contents (open file and mentioned files first), capped so requests stay small. */
-    private fun context(root: File, ask: String, active: String?): Pair<String, Map<String, String>> {
+    private fun context(root: File, ask: String, active: String?, budget: Int): Pair<String, Map<String, String>> {
         val all = root.walkTopDown().onEnter { it == root || it.name !in Skip }.filter { it.isFile }
             .map { it.relativeTo(root).path to it }.filter { !Secret.containsMatchIn(it.first) }.take(400).toList()
         val seen = linkedMapOf<String, String>()
-        var left = 80_000
+        var left = budget
         for ((rel, f) in all.sortedBy { if (it.first == active) 0 else if (ask.contains(it.second.name)) 1 else 2 }) {
             if (f.length() > left) continue
             val r = ProjectFiles.read(f) as? ReadResult.Ok ?: continue
@@ -109,12 +109,27 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
             attempt {
                 ide.saveAllBlocking()
                 val active = ide.activeFile?.rel
-                val (info, seen) = withContext(Dispatchers.IO) { context(root, ask, active) }
-                val input = JSONArray()
-                history.takeLast(8).forEach { input.put(JSONObject().put("role", if (it.user) "user" else "assistant").put("content", it.text)) }
-                input.put(JSONObject().put("role", "user").put("content", "$info\n\nRequest: $ask"))
                 val base = chat
-                val reply = client!!.respond(slug, RULES, input) { part -> viewModelScope.launch { if (busy && job?.isActive == true) chat = base + Msg(false, part) } }
+                var reply = ""
+                var seen: Map<String, String> = emptyMap()
+                // Past replies carry whole files; keep only their text, capped, so history stays small.
+                val past = history.takeLast(6).map { it.user to Block.replace(it.text, "[file omitted]").take(3_000) }
+                // If the model's context window is smaller than expected, retry with less project content.
+                val budgets = listOf(60_000, 20_000, 6_000, 0)
+                for ((i, budget) in budgets.withIndex()) {
+                    val (info, s2) = withContext(Dispatchers.IO) { context(root, ask, active, budget) }
+                    val input = JSONArray()
+                    past.forEach { (user, text) -> input.put(JSONObject().put("role", if (user) "user" else "assistant").put("content", text)) }
+                    input.put(JSONObject().put("role", "user").put("content", "$info\n\nRequest: $ask"))
+                    try {
+                        reply = client!!.respond(slug, RULES, input) { part -> viewModelScope.launch { if (busy && job?.isActive == true) chat = base + Msg(false, part) } }
+                        seen = s2; break
+                    } catch (e: IllegalStateException) {
+                        val m = e.message.orEmpty().lowercase()
+                        val tooLong = "context window" in m || "context length" in m || "context_length" in m || "too long" in m
+                        if (!tooLong || i == budgets.lastIndex) throw e
+                    }
+                }
                 val edits = Block.findAll(reply).associate { it.groupValues[1].trim() to it.groupValues[2] + "\n" }
                 busy = false
                 chat = base + Msg(false, reply, edits, seen)

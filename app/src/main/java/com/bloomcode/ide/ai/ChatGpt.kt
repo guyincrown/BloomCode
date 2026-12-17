@@ -195,7 +195,7 @@ class ChatGpt(private val context: Context, private val store: SecretStore) {
         val body = JSONObject(c.inputStream.bufferedReader().readText())
         if (body.has("data")) {
             // API-key accounts: keep chat-capable text models only.
-            val skip = Regex("audio|realtime|image|tts|transcribe|embedding|moderation|search|whisper|dall|instruct|codex-mini|computer")
+            val skip = Regex("audio|realtime|live|voice|image|tts|transcribe|embedding|moderation|search|whisper|dall|instruct|codex-mini|computer")
             val ids = body.getJSONArray("data")
             return@withContext (0 until ids.length()).map { ids.getJSONObject(it).getString("id") }
                 .filter { Regex("^(gpt-|o\\d|chatgpt-)").containsMatchIn(it) && !skip.containsMatchIn(it) }
