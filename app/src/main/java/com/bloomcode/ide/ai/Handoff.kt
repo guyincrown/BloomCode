@@ -64,6 +64,14 @@ import kotlin.math.abs
 object HandoffBus {
     var pending by mutableStateOf<String?>(null)
     var openRequested by mutableStateOf(false)
+    var pickZip by mutableStateOf(false)
+
+    /** Opens Code with AI and its file chooser, for the zip downloaded from ChatGPT. */
+    fun chooseZip(ctx: Context) {
+        pickZip = true
+        openRequested = true
+        HandoffService.stop(ctx)
+    }
 
     /** Must run while BloomCode has window focus; Android only lets the focused app read the clipboard. */
     fun take(ctx: Context) {
@@ -114,9 +122,9 @@ class HandoffService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val stopPi = PendingIntent.getService(this, 2, Intent(this, HandoffService::class.java).setAction(ACTION_STOP), pf)
         val n = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_bloom)
             .setContentTitle("BloomCode + ChatGPT")
-            .setContentText("Copy ChatGPT's reply, then tap Import.")
+            .setContentText("Download ChatGPT's zip, then tap Import zip.")
             .setOngoing(true).setContentIntent(importPi)
-            .addAction(0, "Import reply", importPi).addAction(0, "Close", stopPi).build()
+            .addAction(0, "Import zip", PendingIntent.getActivity(this, 3, importIntent(this).setAction(ACTION_IMPORT_ZIP), pf)).addAction(0, "Close", stopPi).build()
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         } catch (_: Throwable) { stopSelf(); return START_NOT_STICKY }
@@ -216,7 +224,8 @@ class HandoffService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 if (picking && state != null) FilePicker(state, onSent = { picking = false; showBubble() })
                 else {
                     Option(Icons.Rounded.AttachFile, "Attach files", "Pick files or folders, sent as a zip", state != null) { picking = true }
-                    Option(Icons.Rounded.Download, "Import reply", "Copy ChatGPT's answer first", true) { launch(importIntent(this@HandoffService)) }
+                    Option(Icons.Rounded.FolderZip, "Import zip", "Download ChatGPT's zip first", true) { launch(importIntent(this@HandoffService).setAction(ACTION_IMPORT_ZIP)) }
+                    Option(Icons.Rounded.ContentPaste, "Import copied text", "If ChatGPT replied with code", true) { launch(importIntent(this@HandoffService)) }
                     Option(Icons.Rounded.Code, "Back to BloomCode", "Return to your editor", true) {
                         launch(Intent(this@HandoffService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                         stopSelf()
@@ -252,6 +261,7 @@ class HandoffService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     companion object {
         const val ACTION_IMPORT = "com.bloomcode.ide.IMPORT_REPLY"
+        const val ACTION_IMPORT_ZIP = "com.bloomcode.ide.IMPORT_ZIP"
         private const val ACTION_STOP = "com.bloomcode.ide.STOP_HANDOFF"
         private const val EXTRA_ROOT = "root"
         private const val EXTRA_ACTIVE = "active"

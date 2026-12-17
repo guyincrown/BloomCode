@@ -24,8 +24,9 @@ object ProjectBundle {
     private const val MAX_TEXT_BYTES = 2L * 1024 * 1024
 
     /** Sent with every attachment so the reply can be imported again. */
-    const val NOTE = "The attachment holds files from my project. When you change a file, reply with its complete new content " +
-        "between a line <<<FILE path>>> and a line <<<END>>>, not inside code fences."
+    const val NOTE = "The attachment holds files from my project. After making changes, give me a downloadable .zip " +
+        "containing only the changed and new files, each complete. Keep the same relative paths, with no extra top-level folder. " +
+        "Only if you cannot create a file, reply with each one between a line <<<FILE path>>> and a line <<<END>>>."
 
     fun installed(ctx: Context): Boolean = ctx.packageManager.getLaunchIntentForPackage(PACKAGE) != null
 

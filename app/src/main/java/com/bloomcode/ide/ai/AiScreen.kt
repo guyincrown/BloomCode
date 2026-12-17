@@ -8,6 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -89,15 +91,34 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
             if (r.edits.isEmpty()) {
                 chat = chat + Msg(raw.trim())
                 error = r.problem ?: "No files found in that reply. Copy ChatGPT's whole answer and try again."
-            } else {
-                val text = buildString {
-                    if (r.prose.isNotBlank()) append(r.prose.trim()).append("\n\n")
-                    r.edits.forEach { (rel, body) -> append("<<<FILE ").append(rel).append(">>>\n").append(body).append("<<<END>>>\n") }
+            } else show(r)
+        }
+    }
+
+    /** Same review step for a zip downloaded from ChatGPT. */
+    fun importZip(ide: IdeViewModel, uri: Uri) {
+        val files = ide.files ?: return
+        notice = null; error = null
+        viewModelScope.launch {
+            attempt {
+                ide.saveAllBlocking()
+                val r = withContext(Dispatchers.IO) {
+                    val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: error("Could not open that file.")
+                    input.use { ZipReply.parse(it, files) }
                 }
-                chat = chat + Msg(text, r.edits, r.seen, r.notes)
-                notice = "Found ${r.edits.size} file${if (r.edits.size == 1) "" else "s"}. Check the notes, then tap Apply." + (r.problem?.let { " $it" } ?: "")
+                check(r.edits.isNotEmpty()) { r.problem.orEmpty() }
+                show(r)
             }
         }
+    }
+
+    private fun show(r: ReplyParser.Parsed) {
+        val text = buildString {
+            if (r.prose.isNotBlank()) append(r.prose.trim()).append("\n\n")
+            r.edits.forEach { (rel, body) -> append("<<<FILE ").append(rel).append(">>>\n").append(body).append("<<<END>>>\n") }
+        }
+        chat = chat + Msg(text, r.edits, r.seen, r.notes)
+        notice = "Found ${r.edits.size} file${if (r.edits.size == 1) "" else "s"}. Check the notes, then tap Apply." + (r.problem?.let { " $it" } ?: "")
     }
 
     /** Writes the proposed files into the open project. Refuses anything unsafe or changed since it was read. */
@@ -260,6 +281,12 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) ai.importZip(ide, uri) }
+    fun pickZip() = zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+    val zipWanted = HandoffBus.pickZip
+    LaunchedEffect(zipWanted) {
+        if (zipWanted) { HandoffBus.pickZip = false; HandoffBus.openRequested = false; ai.bind(ide); pickZip() }
+    }
     LaunchedEffect(ai.chat.size) { if (ai.chat.isNotEmpty()) list.animateScrollToItem(ai.chat.lastIndex) }
 
     /** Saves first so the zip has the latest edits, then either floats the logo over ChatGPT or picks files right here. */
@@ -296,7 +323,7 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                         Image(painterResource(R.drawable.bloom_logo), "BloomCode", Modifier.size(128.dp).clip(CircleShape))
                         Text("Your project, in ChatGPT", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "1. Open ChatGPT\n2. Tap the BloomCode logo and attach files\n3. Copy the reply and tap Import",
+                            "1. Open ChatGPT\n2. Tap the BloomCode logo and attach files\n3. Download its zip and tap Import zip",
                             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Start,
                         )
                         Text("No sign-in. No API key.", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
@@ -324,10 +351,11 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                 }
                 if (ai.undo != null) TextButton({ ai.undoLast(ide) }) { Text("Undo last apply") }
                 Button({ if (Settings.canDrawOverlays(context)) openChatGpt(true) else askOverlay = true }, Modifier.fillMaxWidth().height(52.dp)) { Text("Open ChatGPT") }
-                OutlinedButton({
+                OutlinedButton({ pickZip() }, Modifier.fillMaxWidth()) { Text("Import zip") }
+                TextButton({
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     ai.importReply(ide, cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty())
-                }, Modifier.fillMaxWidth()) { Text("Import reply") }
+                }, Modifier.fillMaxWidth()) { Text("Import copied text") }
                 if (askOverlay) AlertDialog(
                     onDismissRequest = { askOverlay = false },
                     title = { Text("Float BloomCode over ChatGPT?") },

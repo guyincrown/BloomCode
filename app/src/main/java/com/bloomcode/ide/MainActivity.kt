@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
     /** The Import button (floating or in the notification) brings the user back to read ChatGPT's reply from the clipboard. */
     private fun handleImportIntent(i: Intent?) {
+        if (i?.action == com.bloomcode.ide.ai.HandoffService.ACTION_IMPORT_ZIP) { i?.action = null; com.bloomcode.ide.ai.HandoffBus.chooseZip(this) }
         if (i?.action == com.bloomcode.ide.ai.HandoffService.ACTION_IMPORT) { wantImport = true; i?.action = null }
     }
     private fun takeImport() { if (wantImport) { wantImport = false; com.bloomcode.ide.ai.HandoffBus.take(this) } }
