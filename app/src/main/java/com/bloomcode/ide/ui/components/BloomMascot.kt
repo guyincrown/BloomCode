@@ -9,6 +9,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -487,5 +490,31 @@ private fun Mouth(talking: Boolean) {
             drawOval(Color(0xFFFF8FA0), Offset(114.8f * u, (y - 3.5f) * u), Size(10.4f * u, 4f * u))
         }
         drawPath(lips, Color(0xFFC4606F), style = Stroke(2.6f * u, join = StrokeJoin.Round))
+    }
+}
+
+
+/**
+ * Bloom for empty spaces. She keeps to the mood that fits the screen, falls asleep if nobody touches her for a while,
+ * and a tap wakes her with a playful move before she goes back to it.
+ */
+@Composable
+fun BloomSpot(base: BloomMood, modifier: Modifier = Modifier, size: Dp = 120.dp) {
+    var mood by remember(base) { mutableStateOf(base) }
+    var pokes by remember { mutableIntStateOf(0) }
+    var handled by remember { mutableIntStateOf(0) }
+    LaunchedEffect(base, pokes) {
+        if (pokes > handled) {
+            handled = pokes
+            mood = listOf(BloomMood.Surprised, BloomMood.Wink, BloomMood.Laugh, BloomMood.Twirl, BloomMood.Flip, BloomMood.Cheer).random()
+            delay(3_200)
+            mood = base
+        }
+        delay(45_000)
+        mood = BloomMood.Sleepy
+    }
+    // Headroom for jumps and flips, so nothing is cut off or lands on the text below.
+    Box(modifier.size(size + 28.dp, size + 28.dp), contentAlignment = Alignment.BottomCenter) {
+        BloomMascot(Modifier.clickable(remember { MutableInteractionSource() }, null) { pokes++ }, size, mood)
     }
 }

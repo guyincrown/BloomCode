@@ -31,7 +31,7 @@ import com.bloomcode.ide.ui.theme.Bloom
 
 @Composable
 fun ReposSection(hub: HubViewModel, vm: IdeViewModel, inset: Dp, onOpenCode: () -> Unit, rv: RepoViewModel = viewModel()) {
-    if (!hub.loggedIn) { EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in to browse your repositories.", Modifier.padding(bottom = inset)); return }
+    if (!hub.loggedIn) { EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in to browse your repositories.", Modifier.padding(bottom = inset), mood = com.bloomcode.ide.ui.components.BloomMood.Wave); return }
     LaunchedEffect(hub.loggedIn, hub.login) { if (rv.repos.isEmpty()) rv.loadRepos() }
     // Edits in the editor only reach disk when saved. Save open remote drafts so they show up as changes here.
     LaunchedEffect(Unit) { saveRemoteDrafts(vm); rv.refreshChanges() }

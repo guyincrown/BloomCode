@@ -18,6 +18,8 @@ import com.bloomcode.ide.ui.theme.LocalIsDark
 import com.bloomcode.ide.ui.theme.syntaxColor
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,17 +44,22 @@ import com.bloomcode.ide.data.ProjectFiles
 import com.bloomcode.ide.data.ReadResult
 import com.bloomcode.ide.data.SecretStore
 import com.bloomcode.ide.ui.IdeViewModel
+import com.bloomcode.ide.ui.components.BloomMascot
+import com.bloomcode.ide.ui.components.BloomMood
+import com.bloomcode.ide.ui.components.BloomSpot
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-data class Msg(val user: Boolean, val text: String, val edits: Map<String, String> = emptyMap(), val seen: Map<String, String> = emptyMap())
+data class Msg(val user: Boolean, val text: String, val edits: Map<String, String> = emptyMap(), val seen: Map<String, String> = emptyMap(), val notes: Map<String, String> = emptyMap())
 
 private val Block = Regex("<<<FILE (.+?)>>>\\r?\\n(.*?)\\r?\\n?<<<END>>>", RegexOption.DOT_MATCHES_ALL)
-private val Secret = Regex("(^|/)(\\.env[^/]*|[^/]*\\.(pem|key|jks|keystore|p12)|id_rsa[^/]*|[^/]*(credential|secret)[^/]*)$", RegexOption.IGNORE_CASE)
-private val Skip = setOf(".git", "node_modules", "build", "dist", ".gradle")
-private const val RULES = "You are the coding assistant inside the BloomCode mobile IDE. Be brief. To create or change a file, output its COMPLETE new content as:\n<<<FILE relative/path>>>\ncontent\n<<<END>>>\nUse paths relative to the project root and never add a new top-level project folder. Only rewrite an existing file if its content was given to you."
+internal val Secret = Regex("(^|/)(\\.env[^/]*|[^/]*\\.(pem|key|jks|keystore|p12)|id_rsa[^/]*|[^/]*(credential|secret)[^/]*)$", RegexOption.IGNORE_CASE)
+internal val Skip = setOf(".git", "node_modules", "build", "dist", ".gradle")
+internal const val RULES = "You are the coding assistant inside the BloomCode mobile IDE. Be brief. To create or change a file, output its COMPLETE new content as:\n<<<FILE relative/path>>>\ncontent\n<<<END>>>\nUse paths relative to the project root and never add a new top-level project folder. Only rewrite an existing file if its content was given to you."
+
+internal const val HANDOFF_RULES = RULES + "\nReply in the chat (not in a canvas or attachment). Put each changed file in its own <<<FILE ...>>> block exactly as shown, with the complete file, never with \"rest unchanged\" placeholders, and do not wrap the blocks in markdown code fences."
 
 class AiViewModel(app: Application) : AndroidViewModel(app) {
     var chat by mutableStateOf(listOf<Msg>()); private set
@@ -62,6 +69,7 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
     var signingIn by mutableStateOf(false); private set
     var email by mutableStateOf<String?>(null); private set
     var error by mutableStateOf<String?>(null); private set
+    var notice by mutableStateOf<String?>(null); private set
     var undo by mutableStateOf<Map<File, String?>?>(null); private set
     private var client: ChatGpt? = null
     private var job: Job? = null
@@ -150,10 +158,45 @@ class AiViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val edits = Block.findAll(reply).associate { it.groupValues[1].trim() to it.groupValues[2] + "\n" }
+                val notes = withContext(Dispatchers.IO) { edits.mapValues { (rel, body) -> ReplyParser.noteFor(root, rel, body) } }
                 busy = false
-                chat = base + Msg(false, reply, edits, seen)
+                chat = base + Msg(false, reply, edits, seen, notes)
             }
             busy = false
+        }
+    }
+
+    /** No API: builds the prompt (rules, project files, request), copies it and opens the ChatGPT app. */
+    fun handoff(ide: IdeViewModel, ask: String) {
+        val root = ide.files?.root ?: return
+        notice = null; error = null
+        chat = chat + Msg(true, ask)
+        viewModelScope.launch {
+            ide.saveAllBlocking()
+            val (info, _) = withContext(Dispatchers.IO) { context(root, ask, ide.activeFile?.rel, 30_000) }
+            notice = Handoff.launch(getApplication<Application>(), HANDOFF_RULES + "\n\n" + info + "\n\nRequest: " + ask)
+        }
+    }
+
+    /** Reads ChatGPT's reply (from the clipboard), finds the files in it and lines them up with the project, ready to apply. */
+    fun importReply(ide: IdeViewModel, raw: String) {
+        val files = ide.files ?: return
+        notice = null; error = null
+        if (raw.isBlank()) { error = "The clipboard is empty. Copy ChatGPT's reply first, then import."; return }
+        viewModelScope.launch {
+            ide.saveAllBlocking()
+            val r = withContext(Dispatchers.IO) { ReplyParser.parse(raw, files, ide.activeFile?.rel) }
+            if (r.edits.isEmpty()) {
+                chat = chat + Msg(false, raw.trim())
+                error = r.problem ?: "No files found in that reply. Copy ChatGPT's whole answer and try again."
+            } else {
+                val text = buildString {
+                    if (r.prose.isNotBlank()) append(r.prose.trim()).append("\n\n")
+                    r.edits.forEach { (rel, body) -> append("<<<FILE ").append(rel).append(">>>\n").append(body).append("<<<END>>>\n") }
+                }
+                chat = chat + Msg(false, text, r.edits, r.seen, r.notes)
+                notice = "Found ${r.edits.size} file${if (r.edits.size == 1) "" else "s"}. Check the notes, then tap Apply." + (r.problem?.let { " $it" } ?: "")
+            }
         }
     }
 
@@ -239,7 +282,7 @@ private fun parts(text: String): List<Part> {
 private const val PREVIEW_LINES = 10
 
 @Composable
-private fun CodeCard(p: Part.Code, canApply: Boolean, busy: Boolean, canOpen: Boolean, onApply: () -> Unit, onOpen: () -> Unit) {
+private fun CodeCard(p: Part.Code, note: String?, canApply: Boolean, busy: Boolean, canOpen: Boolean, onApply: () -> Unit, onOpen: () -> Unit) {
     val context = LocalContext.current
     val dark = LocalIsDark.current
     val lang = remember(p.path) { Language.fromFileName(p.path.substringAfterLast('/')) }
@@ -277,6 +320,7 @@ private fun CodeCard(p: Part.Code, canApply: Boolean, busy: Boolean, canOpen: Bo
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(if (p.edit) p.path else lang.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (p.done) "${lang.label} · $lineCount lines" else "Writing… $lineCount lines", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                    if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = if (note.contains("⚠")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
                 if (p.done) TextButton({
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -307,20 +351,41 @@ private fun CodeCard(p: Part.Code, canApply: Boolean, busy: Boolean, canOpen: Bo
 @Composable
 fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewModel()) {
     LaunchedEffect(ide.current?.id) { ai.bind(ide) }
+    val pendingReply = HandoffBus.pending
+    LaunchedEffect(pendingReply) {
+        if (pendingReply != null) { ai.importReply(ide, pendingReply); HandoffBus.pending = null; HandoffBus.openRequested = false }
+    }
     var ask by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     var advanced by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var viaApp by rememberSaveable { mutableStateOf(false) }
+    var askOverlay by remember { mutableStateOf(false) }
+    var overlayDeclined by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val list = rememberLazyListState()
+    // Bloom reacts to what is going on: thinking while ChatGPT works, startled by an error, cheering when files are ready.
+    val mood = when {
+        ai.busy -> BloomMood.Think
+        ai.error != null -> BloomMood.Surprised
+        ai.notice?.startsWith("Found") == true || ai.undo != null -> BloomMood.Cheer
+        ai.notice != null -> BloomMood.Wave
+        else -> BloomMood.Float
+    }
     LaunchedEffect(ai.chat.size) { if (ai.chat.isNotEmpty()) list.animateScrollToItem(ai.chat.lastIndex) }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row { Text("Code with AI", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge); TextButton(onDismiss) { Text("Close") } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BloomMascot(size = 40.dp, mood = mood, calm = true)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Code with AI", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onDismiss) { Text("Close") }
+                }
                 ai.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (ai.email == null) {
+                ai.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+                if (ai.email == null && !viaApp) {
                     Text("Use your ChatGPT plan to ask about and edit this project. Project files (except secrets) are sent to OpenAI.")
                     Button(ai::signIn, Modifier.fillMaxWidth()) { Text("Continue with ChatGPT") }
                     if (ai.signingIn) {
@@ -336,16 +401,30 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                         Button({ ai.useKey(key); key = "" }, Modifier.fillMaxWidth(), enabled = key.isNotBlank()) { Text("Use API key") }
                         TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.openai.com/api-keys"))) }) { Text("Get an API key") }
                     }
+                    TextButton({ viaApp = true }) { Text("Or use the ChatGPT app: no API, no sign-in") }
                     return@Column
                 }
-                Text(if (ai.email == "API key") "Using your OpenAI API key" else "Using ChatGPT plan · ${ai.email}", style = MaterialTheme.typography.bodySmall)
-                Row {
-                    TextButton({ menu = true }) { Text(ai.model?.second ?: "Loading models") }
-                    DropdownMenu(menu, { menu = false }) { ai.models.forEach { DropdownMenuItem({ Text(it.second) }, { ai.model = it; menu = false }) } }
-                    TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (ai.email == "API key") "https://platform.openai.com/usage" else "https://chatgpt.com/settings/usage"))) }) { Text("Manage usage") }
-                    TextButton(ai::signOut) { Text("Sign out") }
+                if (ai.email != null) {
+                    Text(if (ai.email == "API key") "Using your OpenAI API key" else "Using ChatGPT plan · ${ai.email}", style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ menu = true }) { Text(ai.model?.second ?: "Loading models", maxLines = 1, softWrap = false) }
+                        DropdownMenu(menu, { menu = false }) { ai.models.forEach { DropdownMenuItem({ Text(it.second) }, { ai.model = it; menu = false }) } }
+                        TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (ai.email == "API key") "https://platform.openai.com/usage" else "https://chatgpt.com/settings/usage"))) }) { Text("Manage usage", maxLines = 1, softWrap = false) }
+                        TextButton(ai::signOut) { Text("Sign out", maxLines = 1, softWrap = false) }
+                    }
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ChatGPT app mode: no API needed", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton({ viaApp = false }) { Text("Sign in instead") }
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (ai.chat.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BloomSpot(mood, size = 140.dp)
+                        Text(
+                            if (ai.email != null) "What should we build or fix?" else "Type a request and I'll hand it to the ChatGPT app.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(ai.chat) { m ->
                         Column {
                             Text(if (m.user) "You" else "ChatGPT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -354,6 +433,7 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                                     is Part.Prose -> SelectionContainer { Text(part.text.trim()) }
                                     is Part.Code -> CodeCard(
                                         part,
+                                        note = if (!part.edit) null else if (m.edits.containsKey(part.path)) m.notes[part.path] else if (m.notes.containsKey(part.path)) "Applied" else null,
                                         canApply = part.edit && m.edits.containsKey(part.path),
                                         busy = ai.busy,
                                         canOpen = part.edit && ide.files?.let { f -> File(f.root, part.path).let { x -> f.inside(x) && x.isFile } } == true,
@@ -368,7 +448,24 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                 }
                 if (ai.undo != null) TextButton({ ai.undoLast(ide) }) { Text("Undo last apply") }
                 OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), placeholder = { Text("What should I build or fix?") }, maxLines = 5)
-                Button({ if (ai.busy) ai.stop() else { ai.send(ide, ask.trim()); ask = "" } }, Modifier.fillMaxWidth(), enabled = ai.busy || (ask.isNotBlank() && ai.model != null)) { Text(if (ai.busy) "Stop" else "Send") }
+                if (ai.email != null) Button({ if (ai.busy) ai.stop() else { ai.send(ide, ask.trim()); ask = "" } }, Modifier.fillMaxWidth(), enabled = ai.busy || (ask.isNotBlank() && ai.model != null)) { Text(if (ai.busy) "Stop" else "Send") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({
+                        if (!Settings.canDrawOverlays(context) && !overlayDeclined) askOverlay = true
+                        else { ai.handoff(ide, ask.trim()); HandoffService.start(context); ask = "" }
+                    }, Modifier.weight(1f), enabled = ask.isNotBlank() && !ai.busy) { Text("Ask in ChatGPT app") }
+                    OutlinedButton({
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        ai.importReply(ide, cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty())
+                    }, Modifier.weight(1f)) { Text("Import reply") }
+                }
+                if (askOverlay) AlertDialog(
+                    onDismissRequest = { askOverlay = false },
+                    title = { Text("Show an Import button over ChatGPT?") },
+                    text = { Text("BloomCode can float a small Import button on top of the ChatGPT app. When ChatGPT is done, copy its reply and tap the button to jump back with the files ready to apply. This needs the “Display over other apps” permission. Without it you get a notification button instead.") },
+                    confirmButton = { TextButton({ askOverlay = false; context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))) }) { Text("Allow") } },
+                    dismissButton = { TextButton({ askOverlay = false; overlayDeclined = true; ai.handoff(ide, ask.trim()); HandoffService.start(context); ask = "" }) { Text("Notification only") } },
+                )
             }
         }
     }

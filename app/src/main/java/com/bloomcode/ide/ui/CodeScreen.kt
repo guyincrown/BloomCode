@@ -69,12 +69,14 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         Column(Modifier.fillMaxSize()) {
             BloomTopBar("Code")
             com.bloomcode.ide.ui.components.ProjectPicker(vm)
-            EmptyState(Icons.Rounded.Code, "No project open", "Open or create a project to start editing.", Modifier.weight(1f), "Go to projects", onOpenProjects)
+            EmptyState(Icons.Rounded.Code, "No project open", "Open or create a project to start editing.", Modifier.weight(1f), "Go to projects", onOpenProjects, BloomMood.Present)
         }
         return
     }
 
     LaunchedEffect(project.id) { vm.refreshTree() }
+    val importOpen = com.bloomcode.ide.ai.HandoffBus.openRequested
+    LaunchedEffect(importOpen) { if (importOpen) showAi = true }
     if (showAi) com.bloomcode.ide.ai.AiScreen(vm, { showAi = false })
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -328,7 +330,19 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
         }
         BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), placeholder = "Search files", leading = Icons.Rounded.Search)
         if (vm.tree.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Text("This project is empty", color = Bloom.colors.muted) }
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BloomSpot(BloomMood.Float, size = 110.dp)
+                Text("This project is empty", color = Bloom.colors.muted)
+            }
+        }
+        // The search result list starts empty while it computes, so wait a moment before saying nothing matched.
+        var settled by remember(query) { mutableStateOf(false) }
+        LaunchedEffect(query, results) { settled = false; kotlinx.coroutines.delay(300); settled = true }
+        if (settled && vm.tree.isNotEmpty() && query.isNotBlank() && results.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BloomSpot(BloomMood.Shake, size = 96.dp)
+                Text("No files match", color = Bloom.colors.muted)
+            }
         }
         LazyColumn((if (onDismiss != null) Modifier.heightIn(max = 560.dp) else Modifier.fillMaxSize()).padding(bottom = 24.dp)) {
             items(if (query.isBlank()) vm.tree else results, key = { it.file.path }) { row ->

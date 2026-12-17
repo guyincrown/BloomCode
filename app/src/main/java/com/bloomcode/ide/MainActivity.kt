@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         handleHubIntent(intent)
+        handleImportIntent(intent)
         RpcManager.initialize(this)
         RpcManager.post(com.bloomcode.ide.rpc.IdeEvent.AppOpened)
         setContent {
@@ -39,7 +40,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleHubIntent(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleHubIntent(intent); handleImportIntent(intent); if (hasWindowFocus()) takeImport() }
+
+    private var wantImport = false
+
+    /** The Import button (floating or in the notification) brings the user back to read ChatGPT's reply from the clipboard. */
+    private fun handleImportIntent(i: Intent?) {
+        if (i?.action == com.bloomcode.ide.ai.HandoffService.ACTION_IMPORT) { wantImport = true; i?.action = null }
+    }
+    private fun takeImport() { if (wantImport) { wantImport = false; com.bloomcode.ide.ai.HandoffBus.take(this) } }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) takeImport() }
 
     /** A notification tap asks to open a Hub section (and maybe a repo and a run). */
     private fun handleHubIntent(i: Intent?) {

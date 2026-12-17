@@ -104,7 +104,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
         })
         ProjectPicker(vm)
         if (!isRepo) {
-            EmptyState(Icons.Rounded.AccountTree, "Not a repository", "Initialize Git to track changes.", actionLabel = "Initialize",
+            EmptyState(Icons.Rounded.AccountTree, "Not a repository", "Initialize Git to track changes.", actionLabel = "Initialize", mood = BloomMood.Think,
                 onAction = { run("Initializing", block = { git.init(dir) }) { RpcManager.post(IdeEvent.Git(GitAction.Init)); vm.refreshTree() } })
         } else {
             val st = status
@@ -163,7 +163,10 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                         }
                     }
                     if (st.changes.isEmpty() && !st.merging) item(key = "clean") {
-                        Text("Nothing to commit.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BloomSpot(BloomMood.Hop, size = 96.dp)
+                            Text("Nothing to commit. All clean!", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
+                        }
                     }
                     if (staged.isNotEmpty()) {
                         item(key = "h-staged") { ChangeHeader("Staged (${staged.size})", "Unstage all") { run("Updating", block = { git.unstage(dir, staged.map { it.path }) }) {} } }
@@ -267,7 +270,7 @@ private fun NoProject(vm: IdeViewModel, bottomInset: Dp, onClone: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Git", subtitle = vm.busy, actions = { BloomIconButton(Icons.Rounded.CloudDownload, "Clone", onClone) })
         if (vm.projects.isEmpty()) {
-            EmptyState(Icons.Rounded.AccountTree, "No projects", "Clone a repository to start.", actionLabel = "Clone repository", onAction = onClone)
+            EmptyState(Icons.Rounded.AccountTree, "No projects", "Clone a repository to start.", actionLabel = "Clone repository", onAction = onClone, mood = BloomMood.Present)
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { BloomButton("Clone repository", onClone, Modifier.fillMaxWidth(), Icons.Rounded.CloudDownload) }

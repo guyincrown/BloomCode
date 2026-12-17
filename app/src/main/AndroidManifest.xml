@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Optional: floats the "Import reply" button over the ChatGPT app. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Commands run in Termux. Project files are copied to shared storage so Termux can read them. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
@@ -68,6 +70,10 @@
 
         <service android:name=".rpc.IdleService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps Discord Rich Presence showing Idle while the IDE is in the background" />
+        </service>
+
+        <service android:name=".ai.HandoffService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Shows an Import reply button while the user copies an answer from the ChatGPT app" />
         </service>
 
         <!-- Voice-call service from the Discord SDK; not used by Rich Presence. -->

@@ -106,15 +106,15 @@ fun BloomTopBar(
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null, mood: BloomMood? = null) {
     Column(
         modifier.fillMaxSize().padding(horizontal = 36.dp).revealOnAppear(title),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(80.dp).clip(CircleShape).background(Bloom.colors.field), contentAlignment = Alignment.Center) {
+        if (mood != null) BloomSpot(mood, size = 132.dp) else Box(Modifier.size(80.dp).clip(CircleShape).background(Bloom.colors.field), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(34.dp), tint = Bloom.colors.muted)
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (mood != null) 4.dp else 20.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted, textAlign = TextAlign.Center)

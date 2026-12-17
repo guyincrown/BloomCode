@@ -63,6 +63,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
         val n = navRequest ?: return@LaunchedEffect
         if (n.section == "git") { tab = "git"; com.bloomcode.ide.hub.HubNav.consume() } else tab = "hub"
     }
+    val importOpen = com.bloomcode.ide.ai.HandoffBus.openRequested
+    LaunchedEffect(importOpen) { if (importOpen) tab = "code" }
     LaunchedEffect(Unit) { vm.checkForUpdates() }
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }

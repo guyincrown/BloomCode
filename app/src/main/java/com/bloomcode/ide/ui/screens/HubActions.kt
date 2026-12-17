@@ -40,7 +40,7 @@ internal fun RepoScope(
     actions: @Composable (String) -> Unit = {}, content: @Composable (String) -> Unit,
 ) {
     if (!hub.loggedIn) {
-        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in.", Modifier.padding(bottom = inset))
+        EmptyState(Icons.Rounded.Lock, "Sign in first", "Open the GitHub tab and sign in.", Modifier.padding(bottom = inset), mood = com.bloomcode.ide.ui.components.BloomMood.Wave)
         return
     }
     LaunchedEffect(hub.loggedIn, hub.login) { if (rv.repos.isEmpty()) rv.loadRepos() }
