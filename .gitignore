@@ -13,3 +13,11 @@ local.properties
 .cxx/
 .env
 node_modules/
+
+# iOS
+ios/BloomCode.xcodeproj/
+ios/Config/Info.plist
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/build.log

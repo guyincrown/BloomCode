@@ -110,3 +110,7 @@ Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff re
 - **Google sign-in / Drive backup**: Credential Manager + `drive.appdata` scope, stored in the Drive app-data folder (private to BloomCode). Automatic backup runs through WorkManager (debounced, after you leave the app). Works only in the *release* build (its SHA-1 is registered); debug builds fail with error 10. While the Google app is in Testing mode only listed test users can sign in. Client ids: `GITHUB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (gradle.properties / env). No client secret is used.
 - **Backup file**: one zip via the system file picker (choose Drive, Downloads, ...). Contains profiles, settings, hub preferences, offline queue, projects (no node_modules, .env, key files). Secrets only with a passphrase (AES-256-GCM, PBKDF2 200k rounds). Google backups never contain secrets.
 - **Rich Presence**: idle image is `act_idle.png` from BloomCodeassets. You go Idle after 1 minute without typing or touching the screen (reading and scrolling count as activity). Each Hub page (GitHub account, Repos, Actions, Pages, Releases, Secrets, Search, Bot, Server, Settings) has its own activity line with the GitHub repo it works on; private repo names are never shown. "Stay Idle in other apps" (default on) keeps presence via a small foreground service (permissions FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE).
+
+## iOS
+
+An iOS version (SwiftUI) is in [`ios/`](ios/README.md). GitHub Actions builds an unsigned IPA that you can sideload with AltStore or Sideloadly.
