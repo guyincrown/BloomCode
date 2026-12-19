@@ -150,6 +150,6 @@ extension UInt32 {
     func asColor(lighten: Bool) -> Color {
         let r = Double((self >> 16) & 0xFF), g = Double((self >> 8) & 0xFF), b = Double(self & 0xFF)
         let d: Double = lighten ? 22 : 0
-        return Color(.sRGB, red: min((r + d) / 255, 1), green: min((g + d) / 255, 1), blue: min((b + d) / 255, 1), opacity: 1)
+        return Color(.sRGB, red: Swift.min((r + d) / 255, 1), green: Swift.min((g + d) / 255, 1), blue: Swift.min((b + d) / 255, 1), opacity: 1)
     }
 }

@@ -53,10 +53,12 @@ jobs:
       - name: Package IPA
         working-directory: ios
         run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' ../app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/BloomCode.app Payload/
-          zip -qry BloomCode-iOS.ipa Payload
-          ls -l BloomCode-iOS.ipa
+          zip -qry "BloomCode-$VERSION.ipa" Payload
+          ls -l "BloomCode-$VERSION.ipa"
 
       - name: Upload build log
         if: always()
@@ -69,11 +71,19 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: BloomCode-iOS-ipa
-          path: ios/BloomCode-iOS.ipa
+          name: BloomCode-iOS
+          path: ios/BloomCode-*.ipa
 
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: ios/BloomCode-iOS.ipa
+      - name: Publish IPA to GitHub Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA="ios/BloomCode-$VERSION.ipa"
+          TAG="v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "" || true
+          gh release upload "$TAG" "$IPA" --clobber
+          # Remove any older IPA that had a different file name.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep '\.ipa$' | while read -r name; do
+            if [ "$name" != "$(basename "$IPA")" ]; then gh release delete-asset "$TAG" "$name" --yes; fi
+          done
