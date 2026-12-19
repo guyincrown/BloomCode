@@ -1,0 +1,67 @@
+{
+  "name": "bloomcode-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BloomCode desktop IDE for Windows",
+  "author": "guyincrown",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .\"",
+    "build": "tsc -p tsconfig.electron.json && tsc -b && vite build && electron-builder",
+    "build:dir": "tsc -p tsconfig.electron.json && tsc -b && vite build && electron-builder --dir",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "adm-zip": "^0.5.16",
+    "discord-rpc": "^4.0.1",
+    "electron-store": "^8.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "concurrently": "^9.1.2",
+    "wait-on": "^8.0.1",
+    "@types/adm-zip": "^0.5.7"
+  },
+  "build": {
+    "appId": "com.bloomcode.desktop",
+    "productName": "BloomCode",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/bloom-icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "artifactName": "BloomCode-Setup-${version}.${ext}"
+  }
+}

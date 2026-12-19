@@ -4,11 +4,20 @@ A modern Android mobile IDE designed for coding on the go. Featuring a powerful 
 
 Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
 
-**[Join the Discord community](https://discord.gg/a5MYaZCCdk)** · Developer: **guyincrown (or isdivreal)**
+**[Join the Discord community](https://discord.gg)** · Developer: **guyincrown (or isdivreal)**
+
+## Download
+
+<a href="https://imranr.dev">
+  <img src="https://shields.io" alt="Get it on Obtainium" height="44" />
+</a>
+<a href="https://github.com">
+  <img src="https://shields.io" alt="Download APK on GitHub" height="44" />
+</a>
 
 ## Install
 
-1. Download `BloomCode-<version>.apk` from the [Releases](../../releases) page.
+1. Download `BloomCode-<version>.apk` from the [Releases](../../releases) page (or install via [Obtainium](https://imranr.dev) for automatic updates).
 2. Open it and allow "Install unknown apps" for your browser or file manager when Android asks.
 3. If Google Play Protect shows "App not scanned" or "Unknown developer", tap **More details → Install anyway**.
    BloomCode is distributed outside the Play Store, and Play Protect shows this notice for every app from a developer it
@@ -80,8 +89,7 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 
 ## License
 
-BloomCode is proprietary software. All rights reserved. You may install and use the official app; the source code may be read
-but not copied, modified or redistributed. See [LICENSE](LICENSE). Third-party licences: `THIRD_PARTY_LICENSES.md`.
+BloomCode is open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details. Third-party licences: `THIRD_PARTY_LICENSES.md`.
 
 ## Docs
 
@@ -113,9 +121,8 @@ Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff re
 
 ## iOS
 
-An iOS version (SwiftUI) is in [`ios/`](ios/README.md). GitHub Actions builds an unsigned IPA that you can sideload with AltStore or Sideloadly.
+An iOS version (SwiftUI) is in ios/. GitHub Actions builds an unsigned IPA that you can sideload with AltStore or Sideloadly.
 
+iOS companion
 
-## iOS companion
-
-The native SwiftUI iOS project is in [`ios/`](ios/). Its current features and platform differences are documented in [`ios/README.md`](ios/README.md) and [`docs/IOS_PARITY.md`](docs/IOS_PARITY.md).
+The native SwiftUI iOS project is in ios/. Its current features and platform differences are documented in ios/README.md and docs/IOS_PARITY.md.
