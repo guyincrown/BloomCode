@@ -10,15 +10,11 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build and publish Windows release
+    name: Build and attach Windows installer
     runs-on: windows-latest
 
-    defaults:
-      run:
-        working-directory: desktop
-
     steps:
-      - name: Checkout source
+      - name: Checkout release source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || github.ref_name }}
@@ -31,9 +27,11 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
 
       - name: Install dependencies
+        working-directory: desktop
         run: npm ci
 
       - name: Build Windows installer
+        working-directory: desktop
         run: npm run build
 
       - name: Attach installer to GitHub Release
