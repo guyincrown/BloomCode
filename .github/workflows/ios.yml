@@ -31,7 +31,7 @@ jobs:
       - name: Build (unsigned)
         working-directory: ios
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project BloomCode.xcodeproj \
             -scheme BloomCode \
@@ -40,8 +40,15 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|\*\* " || true
-          test -d build/Build/Products/Release-iphoneos/BloomCode.app || { echo "::error::Build failed, see the build-log artifact"; tail -n 80 build.log; exit 1; }
+            build > build.log 2>&1
+          status=$?
+          set -e
+          echo "---- errors ----"
+          grep -E "error:" build.log | sort -u | head -60 || true
+          if [ $status -ne 0 ] || [ ! -f build/Build/Products/Release-iphoneos/BloomCode.app/BloomCode ]; then
+            echo "::error::Build FAILED (exit $status). See the errors above or the build-log artifact."
+            exit 1
+          fi
 
       - name: Package IPA
         working-directory: ios
@@ -49,6 +56,7 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/BloomCode.app Payload/
           zip -qry BloomCode-iOS.ipa Payload
+          ls -l BloomCode-iOS.ipa
 
       - name: Upload build log
         if: always()
