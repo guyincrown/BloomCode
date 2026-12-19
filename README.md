@@ -114,3 +114,8 @@ Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff re
 ## iOS
 
 An iOS version (SwiftUI) is in [`ios/`](ios/README.md). GitHub Actions builds an unsigned IPA that you can sideload with AltStore or Sideloadly.
+
+
+## iOS companion
+
+The native SwiftUI iOS project is in [`ios/`](ios/). Its current features and platform differences are documented in [`ios/README.md`](ios/README.md) and [`docs/IOS_PARITY.md`](docs/IOS_PARITY.md).
