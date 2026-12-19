@@ -1,0 +1,43 @@
+BloomCode Proprietary License
+
+Copyright (c) 2026 guyincrown. All rights reserved.
+
+1. Using the app
+   You may download, install and use official builds of BloomCode (the APK files
+   published at https://github.com/guyincrown/BloomCode/releases) on your own
+   devices, free of charge, for personal or professional use.
+
+2. Source code
+   The source code in this repository is published so that people can read it.
+   Apart from viewing it, and the rights GitHub's Terms of Service give users to
+   view and fork public repositories on GitHub, you may not copy, modify, merge,
+   publish, distribute, sublicense, sell, or create derivative works from the
+   source code or any part of it without the prior written permission of the
+   copyright holder.
+
+3. Restrictions
+   You may not, without prior written permission:
+   a. redistribute, re-upload or sell BloomCode or modified versions of it
+      (sharing a link to the official Releases page is allowed);
+   b. decompile, reverse engineer or extract code, assets or the app's design
+      from the APK, except where the law allows this despite this restriction;
+   c. remove or change copyright or developer notices;
+   d. use the BloomCode name, logo or developer profile image for another
+      product or in a way that suggests it is endorsed by the developer.
+
+4. Third-party components
+   BloomCode includes third-party software and fonts that are licensed under
+   their own terms. See THIRD_PARTY_LICENSES.md. Nothing in this license changes
+   those terms.
+
+5. No warranty
+   BLOOMCODE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE
+   LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF
+   BLOOMCODE, INCLUDING LOSS OF PROJECTS OR DATA.
+
+6. Termination
+   Your rights under this license end automatically if you breach it.
+
+Permission requests: https://discord.gg/a5MYaZCCdk

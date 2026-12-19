@@ -1,0 +1,134 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package com.bloomcode.ide.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bloomcode.ide.rpc.IdeEvent
+import com.bloomcode.ide.rpc.RpcManager
+import com.bloomcode.ide.rpc.Section
+import com.bloomcode.ide.ui.components.*
+import com.bloomcode.ide.ui.screens.*
+import com.bloomcode.ide.ui.theme.LocalMessage
+
+private val Tabs = listOf(
+    NavTab("projects", "Projects", Icons.Outlined.Folder, Icons.Rounded.Folder),
+    NavTab("code", "Code", Icons.Outlined.Code, Icons.Rounded.Code),
+    NavTab("terminal", "Terminal", Icons.Outlined.Terminal, Icons.Rounded.Terminal),
+    NavTab("git", "Git", Icons.Outlined.AccountTree, Icons.Rounded.AccountTree),
+    NavTab("hub", "Hub", Icons.Outlined.Hub, Icons.Rounded.Hub),
+    NavTab("settings", "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
+)
+
+private fun sectionOf(key: String) = when (key) {
+    "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal
+    "git" -> Section.Git; "hub" -> Section.Hub; else -> Section.Settings
+}
+
+@Composable
+fun AppRoot(vm: IdeViewModel = viewModel()) {
+    var tab by rememberSaveable { mutableStateOf("projects") }
+    var previewPath by remember { mutableStateOf<String?>(null) }
+    var pendingCommand by remember { mutableStateOf<String?>(null) }
+    val snack = remember { SnackbarHostState() }
+    val ime = WindowInsets.isImeVisible
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    val navRequest by com.bloomcode.ide.hub.HubNav.request.collectAsState()
+    LaunchedEffect(navRequest) {
+        val n = navRequest ?: return@LaunchedEffect
+        if (n.section == "git") { tab = "git"; com.bloomcode.ide.hub.HubNav.consume() } else tab = "hub"
+    }
+    val importOpen = com.bloomcode.ide.ai.HandoffBus.openRequested
+    LaunchedEffect(importOpen) { if (importOpen) tab = "code" }
+    LaunchedEffect(Unit) { vm.checkForUpdates() }
+    var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
+    if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
+    // The guided tour (Bloom) runs once for anyone who has not seen it (fresh installs right after the welcome sheet, existing installs on their next launch), and can be replayed from Settings.
+    var showTutorial by remember { mutableStateOf(!vm.c.backupPrefs.tutorialDone) }
+    var tourReturnTab by remember { mutableStateOf("projects") }
+    val tourRequest by TourState.request.collectAsState()
+    LaunchedEffect(tourRequest) { if (tourRequest) { tourReturnTab = tab; showTutorial = true; TourState.request.value = false } }
+    vm.update?.takeIf { vm.showUpdate }?.let { UpdateSheet(it, vm) }
+    // The Hub reports its own page (HubScreen), so the tab change itself is only posted for the other tabs.
+    LaunchedEffect(tab) { if (tab != "hub") RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
+
+    fun select(key: String) { tab = key }
+    BackHandler(enabled = previewPath == null && tab != "projects") { tab = "projects" }
+
+    val inset = if (ime) 0.dp else NavBarClearance + navBottom - 0.dp
+    CompositionLocalProvider(LocalMessage provides { vm.toast(it) }) {
+        // Watches every touch (without consuming it) so Discord only shows "Idle" after a real pause, not while reading or scrolling.
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); RpcManager.touch() } }
+        }) {
+            Box(Modifier.fillMaxSize().imePadding()) {
+                AnimatedContent(tab, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
+                    Box(Modifier.fillMaxSize()) {
+                        when (t) {
+                            "projects" -> ProjectsScreen(vm, inset) { select("code") }
+                            "code" -> CodeScreen(
+                                vm, inset,
+                                onRun = { of ->
+                                    val p = vm.current
+                                    if (p != null) {
+                                        vm.save(of)
+                                        pendingCommand = "node '" + of.rel.replace("'", "'\\''") + "'"
+                                        select("terminal")
+                                    }
+                                },
+                                onPreview = { of -> vm.save(of); previewPath = of.rel },
+                                onOpenProjects = { select("projects") },
+                            )
+                            "terminal" -> TerminalScreen(vm, inset, pendingCommand) { pendingCommand = null }
+                            "git" -> GitScreen(vm, inset)
+                            "hub" -> HubScreen(vm, inset, { select("code") })
+                            else -> SettingsScreen(vm, inset)
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(
+                !ime, Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(120)),
+            ) { FloatingNavBar(Tabs, tab, { select(it.key) }) }
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (ime) 12.dp else NavBarClearance + navBottom).imePadding())
+
+            if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {
+                vm.c.backupPrefs.tutorialDone = true; showTutorial = false; tab = tourReturnTab
+            }
+
+            val pp = previewPath
+            val project = vm.current
+            AnimatedVisibility(pp != null && project != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
+                if (pp != null && project != null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    PreviewScreen(vm.c.projects.dir(project), pp) { previewPath = null }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,23 @@
+.gradle/
+.idea/
+local.properties
+/build/
+**/build/
+.DS_Store
+*.iml
+*.jks
+*.keystore
+*.p12
+/captures/
+.externalNativeBuild/
+.cxx/
+.env
+node_modules/
+
+# iOS
+ios/BloomCode.xcodeproj/
+ios/Config/Info.plist
+ios/build/
+ios/Payload/
+ios/*.ipa
+ios/build.log
