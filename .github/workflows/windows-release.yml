@@ -4,6 +4,11 @@ on:
   release:
     types: [published, edited]
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Existing release tag (for example v1.0.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -12,31 +17,38 @@ jobs:
   build-and-release:
     name: Build and attach Windows installer
     runs-on: windows-latest
-
     steps:
-      - name: Checkout release source
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || github.ref_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag_name || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm ci
+        run: npm install
 
       - name: Build Windows installer
         working-directory: desktop
         run: npm run build
 
+      - name: Verify installer exists
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "*.exe" -File | Select-Object -First 1
+          if (-not $installer) {
+            Write-Error "No Windows installer was generated in desktop/release."
+            exit 1
+          }
+          Write-Host "Found installer: $($installer.FullName)"
+
       - name: Attach installer to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
+          tag_name: ${{ github.event.release.tag_name || inputs.tag_name || github.ref_name }}
           files: desktop/release/*.exe
           fail_on_unmatched_files: true
