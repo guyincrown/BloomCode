@@ -1,3 +1,4 @@
+
 name: BloomCode Windows Auto Release
 
 on:
@@ -6,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Existing release tag (for example v1.0.0)'
+        description: 'Existing release tag (for example v1.0.1)'
         required: true
         type: string
 
@@ -17,11 +18,12 @@ jobs:
   build-and-release:
     name: Build and attach Windows installer
     runs-on: windows-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag_name || github.ref }}
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
