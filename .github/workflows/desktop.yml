@@ -1,40 +1,51 @@
-
-name: BloomCode Windows
+name: Build Windows desktop app
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/desktop.yml'
+    tags: ['v*']
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
-jobs:
-  build-windows:
-    runs-on: windows-latest
+permissions:
+  contents: write
 
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: desktop
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-
+          node-version: 20
       - name: Install dependencies
-        run: npm install
-
-      - name: Build Windows installer
+        run: npm install --no-audit --no-fund
+      - name: Build installer and portable exe
         run: npm run build
-
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: List output
+        run: dir release
+      - uses: actions/upload-artifact@v4
         with:
-          name: BloomCode-Windows-Installer
-          path: desktop/release/*.exe
-          if-no-files-found: error
+          name: BloomCode-Desktop-Windows
+          path: |
+            desktop/release/*.exe
+      - name: Publish to GitHub Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="desktop-v$VERSION"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "BloomCode Desktop $VERSION" --notes "Windows build. Run the Setup .exe, or use the portable .exe." || true
+          gh release upload "$TAG" release/*.exe --clobber
