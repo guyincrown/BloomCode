@@ -2,8 +2,16 @@
 name: BloomCode Windows Auto Release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'app/build.gradle.kts'
+      - '.github/workflows/windows-release.yml'
+
   release:
     types: [published, edited]
+
   workflow_dispatch:
     inputs:
       tag_name:
@@ -45,16 +53,52 @@ jobs:
       - name: Verify installer exists
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path "desktop/release" -Filter "*.exe" -File | Select-Object -First 1
-          if (-not $installer) {
-            Write-Error "No Windows installer was generated in desktop/release."
+          $installers = Get-ChildItem -Path "desktop/release" -Filter "*.exe" -File
+          if (-not $installers) {
+            Write-Error "No Windows installer was generated."
             exit 1
           }
-          Write-Host "Found installer: $($installer.FullName)"
+          Write-Host "Found $($installers.Count) installer(s)."
 
-      - name: Attach installer to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.release.tag_name || inputs.tag_name || github.ref_name }}
-          files: desktop/release/*.exe
-          fail_on_unmatched_files: true
+      - name: Upload Windows installers to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name || inputs.tag_name }}
+        run: |
+          $releaseTag = $env:EVENT_TAG
+
+          if (-not $releaseTag) {
+            $versionLine = Select-String -Path "app/build.gradle.kts" -Pattern 'versionName\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if (-not $versionLine) {
+              Write-Error "Could not find versionName in build.gradle.kts."
+              exit 1
+            }
+
+            $version = [regex]::Match($versionLine.Line, 'versionName\s*=\s*"([^"]+)"').Groups[1].Value
+            $releaseTag = "v$version"
+          }
+
+          Write-Host "Target release: $releaseTag"
+
+          gh release view "$releaseTag"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Release $releaseTag does not exist. Create it first."
+            exit 1
+          }
+
+          $files = @(Get-ChildItem -Path "desktop/release" -Filter "*.exe" -File | ForEach-Object { $_.FullName })
+
+          if ($files.Count -eq 0) {
+            Write-Error "No EXE files found."
+            exit 1
+          }
+
+          gh release upload "$releaseTag" @files --clobber
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Windows release upload failed."
+            exit 1
+          }
+
+          Write-Host "Windows installers uploaded successfully."
