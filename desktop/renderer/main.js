@@ -34,13 +34,14 @@
     ['Settings', 'Pick the theme and accent colour, tune the editor, set your commit name and email, and control Discord Rich Presence.', 'settings'],
     ["You're ready!", 'Create your first project and start coding. You can replay this tour from Settings.', 'projects'],
   ];
+  const MOODS = ['wave', 'present', 'talk', 'think', 'nod', 'present', 'talk', 'cheer'];
   B.tour = function () {
     const back = B.state.tab; let i = 0;
     const el = h('div', { class: 'tour' }); document.body.append(el);
     const done = () => { el.remove(); B.set('tourDone', true); B.go(back); };
     const draw = () => {
       const [t, b, tab] = STEPS[i]; if (tab) B.go(tab);
-      B.clear(el); el.append(h('div', { class: 'box' }, h('img', { class: 'mascot bob', src: 'logo.png', style: { borderRadius: '30px' } }), h('h2', null, t), h('p', null, b),
+      B.clear(el); el.append(h('div', { class: 'box' }, (() => { const m = B.mascot({ size: 150, mood: MOODS[i] || 'wave', talking: true }); setTimeout(() => m.setTalking && m.setTalking(false), 1800); return m; })(), h('h2', null, t), h('p', null, b),
         h('div', { class: 'dots' }, STEPS.map((_, k) => h('i', { class: k === i ? 'on' : '' }))),
         h('div', { class: 'acts' }, i < STEPS.length - 1 ? B.btn('Skip', done, { secondary: true }) : null, i > 0 ? B.btn('Back', () => { i--; draw(); }, { secondary: true }) : null, B.btn(i === STEPS.length - 1 ? 'Done' : 'Next', () => { if (i === STEPS.length - 1) done(); else { i++; draw(); } }))));
     };
@@ -48,7 +49,7 @@
   };
   function welcome() {
     return B.modal((box, close) => {
-      box.append(h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', textAlign: 'center' } }, h('img', { src: 'logo.png', style: { width: '84px', borderRadius: '24px' } }), h('h2', null, 'Welcome to BloomCode'),
+      box.append(h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', textAlign: 'center' } }, B.mascot({ size: 130, mood: 'wave' }), h('h2', null, 'Welcome to BloomCode'),
         h('p', null, 'The mobile IDE, now on your PC. Same look, same tabs, with a real terminal.'), B.btn('Get started', () => close(true))));
     }, { dismiss: false });
   }
