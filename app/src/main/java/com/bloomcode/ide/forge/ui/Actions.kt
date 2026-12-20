@@ -18,9 +18,9 @@ object Actions {
         toast(ctx, "Copied")
     }
 
-    fun shareZip(ctx: Context, bot: Bot) {
+    fun shareZip(ctx: Context, bot: Bot, flat: Boolean = false) {
         Sync.flush()
-        val zip = Workspace.exportZip(ctx, bot)
+        val zip = Workspace.exportZip(ctx, bot, flat)
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", zip)
         val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, "Export ${bot.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

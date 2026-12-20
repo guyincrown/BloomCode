@@ -5,7 +5,7 @@ import com.bloomcode.ide.editor.Language
 enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Hub("Hub"), Profile("Profile"), Settings("Settings"), Forge("BotForge") }
 
 /** Where the user is inside the BotForge portal. */
-enum class ForgeSpot { Home, Project, Command, Event, Studio, Design, Exporting }
+enum class ForgeSpot { Home, Project, Command, Event, Studio, Design, Exporting, Hosting }
 
 /** The pages of the Hub tab. [key] is the id the Hub screen uses for the page. */
 enum class HubPage(val key: String) {

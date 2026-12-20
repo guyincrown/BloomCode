@@ -101,3 +101,25 @@ This uses `Activity::SetDetailsUrl/SetStateUrl`, which exist in the bundled `dis
 ## Background and closing
 
 When you leave BloomCode for another app, the current activity stays for 1 minute and then switches to "Idle". When you close BloomCode completely (swipe it away from recents), the presence is removed.
+
+## BotForge presence (inside the BotForge portal)
+
+The Discord application, and so the activity name, stays **BloomCode**. While the BotForge portal is open the presence content is BotForge's:
+large image = BotForge logo, small image = a BotForge icon, details/state describe what is being edited. Images load from
+`github.com/guyincrown/BotForgeAssets` (branch `main`, repo root). Upload these files there with exactly these names:
+
+| File | Used for |
+| --- | --- |
+| `IMG_20261218_234849.jpg` | Large image (BotForge logo) |
+| `act_bots.png` | Browsing projects / home |
+| `act_workflow.png` | Project page |
+| `act_command.png` | Editing a command |
+| `act_event.png` | Editing an event |
+| `act_embed.png` | Studio |
+| `act_components.png` | Designing a message |
+| `act_export.png` | Exporting a project |
+| `act_host.png` | Hosting a bot |
+| `act_idle.png` | Idle inside BotForge |
+| `forge_lang_py.png` | Python (replaces the old Python icon everywhere, app and presence) |
+
+`act_ai`, `act_overlay`, `act_settings`, `act_variables`, `act_webhook` are spare icons for future use. Private mode falls back to the plain BloomCode line.

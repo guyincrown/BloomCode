@@ -14,6 +14,7 @@ sealed interface ForgeEvent {
     data class Studio(val projects: Int, val designs: Int) : ForgeEvent
     data class DesignEdit(val project: String, val lang: Lang, val kind: DesignKind, val name: String, val summary: String, val blocks: Int) : ForgeEvent
     data class Exporting(val project: String, val lang: Lang) : ForgeEvent
+    data class Hosting(val project: String, val lang: Lang) : ForgeEvent
 }
 
 /** Same call sites as before the merge; the events now go to BloomCode's Rich Presence engine, which applies the user's privacy settings. */
@@ -26,6 +27,7 @@ object RpcManager {
             is ForgeEvent.Studio -> IdeEvent.ForgeAt(ForgeSpot.Studio, null)
             is ForgeEvent.DesignEdit -> IdeEvent.ForgeAt(ForgeSpot.Design, e.project, e.name)
             is ForgeEvent.Exporting -> IdeEvent.ForgeAt(ForgeSpot.Exporting, e.project)
+            is ForgeEvent.Hosting -> IdeEvent.ForgeAt(ForgeSpot.Hosting, e.project)
         }
         com.bloomcode.ide.rpc.RpcManager.post(event)
     }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,7 +50,9 @@ import com.bloomcode.ide.forge.ui.screens.DesignEditorScreen
 import com.bloomcode.ide.forge.ui.screens.FlowEditorScreen
 import com.bloomcode.ide.forge.ui.screens.ProjectScreen
 import com.bloomcode.ide.forge.ui.screens.StudioScreen
-import com.bloomcode.ide.forge.ui.theme.BotForgeTheme
+import com.bloomcode.ide.forge.ui.theme.ForgeColors
+import com.bloomcode.ide.forge.ui.theme.LocalForgeColors
+import com.bloomcode.ide.forge.ui.theme.LocalIsDark
 import com.bloomcode.ide.forge.ui.theme.LocalSettings
 import com.bloomcode.ide.forge.workspace.Sync
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +98,10 @@ fun ForgePortal(onExit: () -> Unit, onOpenInCode: (botId: String, rel: String?) 
             for (b in Store.bots.value) Sync.reconcile(b.id)
         }
     }
-    BotForgeTheme(settings) { PortalContent(onExit) }
+    val b = com.bloomcode.ide.ui.theme.Bloom.colors
+    val colors = remember(b) { ForgeColors(b.field, b.fieldFocused, b.tile, b.tileHigh, b.divider, b.muted, b.placeholder, b.chrome, b.chromeOutline, b.chromeHighlight, b.scrim, b.success, b.warning) }
+    // No theme of its own: everything under the portal is BloomCode's MaterialTheme, so colours, type and shapes are identical.
+    CompositionLocalProvider(LocalSettings provides settings, LocalForgeColors provides colors, LocalIsDark provides com.bloomcode.ide.ui.theme.LocalIsDark.current) { PortalContent(onExit) }
 }
 
 @Composable

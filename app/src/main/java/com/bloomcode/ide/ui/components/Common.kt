@@ -331,6 +331,10 @@ fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Bloom.colors
 /** Small coloured mark for a language (HT, JS, PY...). Replaces the generic code icon so languages are recognisable. */
 @Composable
 fun LangBadge(lang: Language, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+    if (lang == Language.PYTHON) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.bloomcode.ide.R.drawable.forge_lang_py), "Python", modifier.size(size).clip(RoundedCornerShape(size * 0.3f)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        return
+    }
     val fg = if (lang == Language.JAVASCRIPT) Color(0xFF1A1A1A) else Color.White
     Box(modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(lang.badgeColor)), contentAlignment = Alignment.Center) {
         Text(lang.badge, color = fg, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold, maxLines = 1)

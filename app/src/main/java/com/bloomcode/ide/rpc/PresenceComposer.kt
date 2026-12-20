@@ -18,8 +18,17 @@ data class RpcActivity(
 object RpcAssets {
     const val LARGE = "bloomcode_logo"
     /** Small image shown while the user is inside the BotForge portal. Hosted in this repo (docs/rpc) so it does not depend on any other repository. */
-    const val FORGE = "botforge_logo"
-    private const val FORGE_URL = "https://raw.githubusercontent.com/guyincrown/BloomCode/main/docs/rpc/botforge_logo.png"
+    const val FORGE = "forge_bots"
+    /** Large image while the user is inside the BotForge portal. */
+    const val FORGE_LARGE = "botforge_large"
+    private const val FORGE_RAW = "https://raw.githubusercontent.com/guyincrown/BotForgeAssets/main/"
+    /** Asset key -> file name in github.com/guyincrown/BotForgeAssets (see docs/DISCORD_RPC.md). Also holds the Python icon. */
+    private val forgeFiles = mapOf(
+        FORGE_LARGE to "IMG_20261218_234849.jpg", "lang_python" to "forge_lang_py.png",
+        "forge_bots" to "act_bots.png", "forge_workflow" to "act_workflow.png", "forge_command" to "act_command.png", "forge_event" to "act_event.png",
+        "forge_embed" to "act_embed.png", "forge_components" to "act_components.png", "forge_export" to "act_export.png", "forge_host" to "act_host.png",
+        "forge_idle" to "act_idle.png",
+    )
     /** Public https image for the small icon on the Profile page (the GitHub avatar when signed in). Set by the app. */
     @Volatile var profileImageUrl: String? = null
     /** Shown on the Profile page when no GitHub account is signed in. */
@@ -52,7 +61,9 @@ object RpcAssets {
     /** Small-image tooltip for each activity icon. */
     val actLabels = mapOf(
         "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
-        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile", FORGE to "BotForge",
+        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile", "forge_workflow" to "BotForge project", "forge_command" to "BotForge command", "forge_event" to "BotForge event",
+        "forge_embed" to "BotForge embed", "forge_components" to "BotForge Components v2", "forge_export" to "BotForge export", "forge_host" to "BotForge hosting",
+        "forge_idle" to "BotForge idle", FORGE to "BotForge",
     )
 
     /** Languages BloomCode has no editor mode for, recognised by file extension only (the name itself is never sent). */
@@ -73,7 +84,8 @@ object RpcAssets {
         return when {
             base == "keys" -> key
             base.isNotEmpty() -> "$base/$key.png"
-            else -> if (key == FORGE) FORGE_URL else githubFiles[key]?.let { GITHUB_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: key
+            else -> forgeFiles[key]?.let { FORGE_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                ?: githubFiles[key]?.let { GITHUB_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: key
         }
     }
 }
@@ -134,7 +146,7 @@ object PresenceComposer {
         JobKind.GitCommit to 45, JobKind.Command to 20,
     )
 
-    private data class Line(val details: String, val state: String?, val category: Category, val lang: Language?, val start: Long?, val icon: String? = null)
+    private data class Line(val details: String, val state: String?, val category: Category, val lang: Language?, val start: Long?, val icon: String? = null, val forge: Boolean = false)
 
     /** Returns null when presence must not be shown (disabled). */
     fun compose(st: PresenceState, s: RpcSettings, now: Long, forceIdle: Boolean = false): RpcActivity? {
@@ -155,7 +167,7 @@ object PresenceComposer {
     private fun idleLine(st: PresenceState, s: RpcSettings): Line {
         if (st.section == Section.Forge && !s.privateMode) {
             val fv = Vis(s, st, Category.Bot)
-            if (!fv.hiddenCategory) return Line("Idle", FORGE_STATE, Category.Bot, null, if (fv.elapsed) startOf(st) else null, icon = RpcAssets.FORGE)
+            if (!fv.hiddenCategory) return Line("Idle", FORGE_STATE, Category.Bot, null, if (fv.elapsed) startOf(st) else null, icon = "forge_idle", forge = true)
         }
         val onHub = st.section == Section.Hub
         val v = Vis(s, st, if (onHub) Category.GitHub else Category.App)
@@ -212,15 +224,21 @@ object PresenceComposer {
         val item = if (v.file != null) clean(f?.item) else null
         val project = if (v.project != null) clean(f?.project) else null
         val details = when (f?.spot) {
-            ForgeSpot.Project -> "Working on a Discord bot"
+            ForgeSpot.Project -> "Building a Discord bot"
             ForgeSpot.Command -> if (item != null) "Editing command $item" else "Editing a bot command"
             ForgeSpot.Event -> if (item != null) "Editing event $item" else "Editing a bot event"
             ForgeSpot.Studio -> "Browsing the Studio"
             ForgeSpot.Design -> if (item != null) "Designing $item" else "Designing a message"
             ForgeSpot.Exporting -> "Exporting a bot project"
+            ForgeSpot.Hosting -> "Hosting a Discord bot"
             ForgeSpot.Home, null -> "Browsing bot projects"
         }
-        return Line(details, join(FORGE_STATE, project), cat, null, start, icon = RpcAssets.FORGE)
+        val icon = when (f?.spot) {
+            ForgeSpot.Project -> "forge_workflow"; ForgeSpot.Command -> "forge_command"; ForgeSpot.Event -> "forge_event"
+            ForgeSpot.Studio -> "forge_embed"; ForgeSpot.Design -> "forge_components"; ForgeSpot.Exporting -> "forge_export"
+            ForgeSpot.Hosting -> "forge_host"; ForgeSpot.Home, null -> RpcAssets.FORGE
+        }
+        return Line(details, join(FORGE_STATE, project), cat, null, start, icon = icon, forge = true)
     }
 
     /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */
@@ -391,8 +409,8 @@ object PresenceComposer {
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
             state = safe(state),
-            largeKey = RpcAssets.LARGE,
-            largeText = "BloomCode",
+            largeKey = if (l.forge && !s.privateMode) RpcAssets.FORGE_LARGE else RpcAssets.LARGE,
+            largeText = if (l.forge && !s.privateMode) "BotForge · Visual Discord bot builder" else "BloomCode",
             smallKey = small,
             smallText = when { photo != null -> "Profile"; lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
             startMillis = l.start,

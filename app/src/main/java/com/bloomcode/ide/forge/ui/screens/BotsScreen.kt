@@ -33,7 +33,7 @@ fun BotsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         ForgeTopBar("BotForge", subtitle = "Your Discord projects", large = true, leading = { ForgeLogo(38.dp) },
-            actions = { ForgeIconButton(ForgeIcons.Add, "New project", { showNew = true }) })
+            actions = { ForgeIconButton(ForgeIcons.Add, "New project", { showNew = true }, filled = true) })
         if (bots.isNotEmpty()) {
             val designCount by Store.designs.collectAsState()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,8 +82,8 @@ private fun LangCard(lang: Lang, about: String, selected: Boolean, onClick: () -
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(20.dp)
     Row(
-        modifier.clip(shape).background(if (selected) accent.copy(alpha = 0.12f) else Forge.colors.tile)
-            .border(if (selected) 2.dp else 1.dp, if (selected) accent else Forge.colors.divider, shape).clickable(onClick = onClick).padding(14.dp),
+        modifier.clip(shape).background(if (selected) accent.copy(alpha = 0.16f) else Forge.colors.field)
+            .border(if (selected) 2.dp else 0.dp, if (selected) accent else androidx.compose.ui.graphics.Color.Transparent, shape).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         LangLogo(lang, 44.dp)
@@ -114,8 +114,8 @@ private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, Lang) -> U
 
 @Composable
 private fun Stat(label: String, value: Int, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, Forge.colors.divider, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(value.toString(), style = androidx.compose.ui.text.TextStyle(fontFamily = com.bloomcode.ide.forge.ui.theme.MonoFamily, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
-        Text(label.uppercase(), style = androidx.compose.ui.text.TextStyle(fontFamily = com.bloomcode.ide.forge.ui.theme.MonoFamily, fontSize = 10.sp, letterSpacing = 0.08.em), color = Forge.colors.muted)
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Forge.colors.field).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
     }
 }

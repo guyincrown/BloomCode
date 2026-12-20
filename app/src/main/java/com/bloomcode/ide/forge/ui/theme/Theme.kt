@@ -81,12 +81,12 @@ object Forge {
 }
 
 object ForgeShape {
-    val tile = RoundedCornerShape(8.dp)
-    val control = RoundedCornerShape(10.dp)
-    val card = RoundedCornerShape(12.dp)
-    val cardLarge = RoundedCornerShape(16.dp)
+    val tile = RoundedCornerShape(12.dp)
+    val control = RoundedCornerShape(12.dp)
+    val card = RoundedCornerShape(20.dp)
+    val cardLarge = RoundedCornerShape(28.dp)
     val pill = RoundedCornerShape(50)
-    val sheet = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 
 private val ForgeShapes = Shapes(

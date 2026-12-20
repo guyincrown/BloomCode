@@ -280,15 +280,15 @@ object Workspace {
     fun slug(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "bot" }
 
     /** The whole project as a .zip for sharing. Secrets (.env) and local data are left out. */
-    fun exportZip(ctx: Context, bot: Bot): File {
+    fun exportZip(ctx: Context, bot: Bot, flat: Boolean = false): File {
         val out = File(File(ctx.cacheDir, "exports").apply { mkdirs() }, slug(bot.name) + ".zip")
         ZipOutputStream(FileOutputStream(out)).use { z ->
-            val top = slug(bot.name)
-            for (k in dir(bot.id).listFiles().orEmpty()) addToZip(z, k, "$top/${k.name}", skipPrivate = true)
+            val top = if (flat) "" else slug(bot.name) + "/"
+            for (k in dir(bot.id).listFiles().orEmpty()) addToZip(z, k, "$top${k.name}", skipPrivate = true)
             // Starter files (entry point, runtime, package.json…) are added here, only where the project has none of its own.
             for ((path, text) in Scaffold.all(bot)) {
                 if (exists(bot.id, path)) continue
-                z.putNextEntry(ZipEntry("$top/$path")); z.write(text.toByteArray()); z.closeEntry()
+                z.putNextEntry(ZipEntry("$top$path")); z.write(text.toByteArray()); z.closeEntry()
             }
         }
         return out

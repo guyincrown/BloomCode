@@ -67,6 +67,7 @@ private fun FeaturesPane(bot: Bot) {
     val mine = designs.filter { it.botId == bot.id }
     var newKind by remember { mutableStateOf<FlowKind?>(null) }
     var deleting by remember { mutableStateOf<Flow?>(null) }
+    var hosting by remember { mutableStateOf(false) }
     val vars = remember(bot) { sortedSetOf<String>().also { set -> bot.flows.forEach { collectVars(it.steps, set) } } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
@@ -103,12 +104,15 @@ private fun FeaturesPane(bot: Bot) {
                 ForgeHost.openTerminal(bot.id)
             })
             Divider()
+            SettingsRow(ForgeIcons.Upload, "Host your bot", "Wispbyte, another panel or a VPS · ZIP, startup command and steps", onClick = { RpcManager.post(ForgeEvent.Hosting(bot.name, bot.lang)); hosting = true })
+            Divider()
             SettingsRow(ForgeIcons.Share, "Export project (.zip)", if (bot.lang == Lang.Python) "Python 3.10+, discord.py 2 · starter files added · token stays out" else "Node 18+, discord.js 14.19+ · starter files added · token stays out", onClick = {
                 RpcManager.post(ForgeEvent.Exporting(bot.name, bot.lang)); Actions.shareZip(ctx, bot)
             })
         }
     }
 
+    if (hosting) HostSheet(bot) { hosting = false }
     newKind?.let { kind ->
         if (kind == FlowKind.Event) ForgeSheet({ newKind = null }) {
             Text("Pick an event", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))

@@ -96,82 +96,16 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     fun skipUpdate() { update?.let { updatePrefs.edit().putString("skipped", it.version).apply() }; showUpdate = false; update = null }
 
     /** Downloads the verified release APK privately, shows progress, then opens Android's installer. */
+    /**
+     * Opens the release page in the browser. BloomCode no longer downloads and installs APKs itself: an app that fetches other APKs
+     * and asks Android to install them is what Google Play Protect treats as a dropper ("Harmful app blocked"), and it needs the
+     * REQUEST_INSTALL_PACKAGES permission, which is also removed. The browser (or Files app) does the install instead.
+     */
     fun downloadAndInstall(info: UpdateInfo) {
+        showUpdate = false
         val app = getApplication<Application>()
-        val apkUrl = info.apkUrl
-        val trustedPrefix = "https://github.com/${Updates.REPO}/releases/download/"
-        if (apkUrl == null || !apkUrl.startsWith(trustedPrefix)) {
-            toast("No verified APK is attached to this release.")
-            return
-        }
-        viewModelScope.launch {
-            val channelId = "bloomcode_updates"
-            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(NotificationChannel(channelId, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "BloomCode update downloads and installation status"
-                })
-            }
-            val notificationId = 4103
-            fun notify(title: String, message: String, progress: Int? = null, done: Boolean = false) {
-                val builder = NotificationCompat.Builder(app, channelId)
-                    .setSmallIcon(com.bloomcode.ide.R.drawable.ic_stat_bloom)
-                    .setContentTitle(title).setContentText(message)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                    .setAutoCancel(done).setOngoing(!done)
-                if (progress != null) builder.setProgress(100, progress, false)
-                else if (!done) builder.setProgress(0, 0, true)
-                runCatching { NotificationManagerCompat.from(app).notify(notificationId, builder.build()) }
-            }
-            showUpdate = false
-            toast("Downloading BloomCode ${info.version}…")
-            notify("Downloading BloomCode ${info.version}", "Preparing your update…")
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val dir = File(app.cacheDir, "updates").apply { mkdirs() }
-                    val target = File(dir, "BloomCode-${info.version}.apk")
-                    val connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "BloomCode-Android")
-                    }
-                    try {
-                        if (connection.responseCode != HttpURLConnection.HTTP_OK) throw java.io.IOException("Download failed: HTTP ${connection.responseCode}")
-                        val total = connection.contentLengthLong
-                        connection.inputStream.use { input -> target.outputStream().use { output ->
-                            val buffer = ByteArray(16 * 1024); var downloaded = 0L; var lastProgress = -1
-                            while (true) {
-                                val count = input.read(buffer); if (count < 0) break
-                                output.write(buffer, 0, count); downloaded += count
-                                if (total > 0) {
-                                    val percent = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                                    if (percent != lastProgress) { lastProgress = percent
-                                        withContext(Dispatchers.Main) { notify("Downloading BloomCode ${info.version}", "$percent% · ${(downloaded / 1_048_576.0).toInt()} MB downloaded", percent) }
-                                    }
-                                }
-                            }
-                        } }
-                    } finally { connection.disconnect() }
-                    if (!target.isFile || target.length() < 1024L) throw java.io.IOException("Downloaded APK is incomplete")
-                    target
-                }
-            }
-            result.onSuccess { apk ->
-                runCatching {
-                    notify("BloomCode update downloaded", "Version ${info.version} is ready. Opening Android installer…", 100, true)
-                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", apk)
-                    val install = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/vnd.android.package-archive")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    app.startActivity(install)
-                }.onFailure { notify("Update ready", "Downloaded successfully. Open BloomCode and try installing again.", 100, true); toast("Downloaded the APK, but Android could not open the installer: ${it.message}") }
-            }.onFailure {
-                notify("BloomCode download failed", it.message ?: "Check your internet connection.", done = true)
-                toast("Update download failed: ${it.message ?: "Check your connection"}")
-                showUpdate = true
-            }
-        }
+        runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(info.pageUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast("Open ${info.pageUrl} in your browser to get the update.") }
     }
 
     // ---- projects ---------------------------------------------------------------------------------------------
