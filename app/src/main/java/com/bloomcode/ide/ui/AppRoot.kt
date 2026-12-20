@@ -52,6 +52,8 @@ private fun sectionOf(key: String) = when (key) {
 fun AppRoot(vm: IdeViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf("projects") }
     var previewPath by remember { mutableStateOf<String?>(null) }
+    // BotForge is a portal inside BloomCode: a full-screen layer over the tabs. Leaving it returns to the tab the user came from.
+    var forgeOpen by rememberSaveable { mutableStateOf(false) }
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     val snack = remember { SnackbarHostState() }
     val ime = WindowInsets.isImeVisible
@@ -90,7 +92,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {
                         when (t) {
-                            "projects" -> ProjectsScreen(vm, inset) { select("code") }
+                            "projects" -> ProjectsScreen(vm, inset, onOpenForge = { forgeOpen = true }) { select("code") }
                             "code" -> CodeScreen(
                                 vm, inset,
                                 onRun = { of ->
@@ -120,6 +122,14 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
 
             if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {
                 vm.c.backupPrefs.tutorialDone = true; showTutorial = false; tab = tourReturnTab
+            }
+
+            AnimatedVisibility(forgeOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(140))) {
+                com.bloomcode.ide.forge.ui.ForgePortal(
+                    onExit = { forgeOpen = false; vm.reloadProjects(); RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))) },
+                    onOpenInCode = { id, rel -> forgeOpen = false; vm.openBotProject(id, rel); select("code") },
+                    onOpenTerminal = { id -> forgeOpen = false; vm.openBotProject(id, null); select("terminal") },
+                )
             }
 
             val pp = previewPath

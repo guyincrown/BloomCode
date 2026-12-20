@@ -57,6 +57,13 @@ enabled/disabled Pages, created a release, updated/removed a secret, searching c
 messages, search terms and your GitHub login are never sent. Repo names are hidden for private repos (and while a repo's
 visibility is not known yet). Hub pages follow the **Git & GitHub** switch; the Bot page follows the **Bot** switch.
 
+### BotForge portal
+
+While the BotForge portal is open, the activity is still BloomCode. The state line is `Inside BotForge` (followed by the bot project name when
+project names are shown), the details line says what is being edited (command, event, design, Studio), and the small image is `botforge_logo`,
+loaded from `docs/rpc/botforge_logo.png` in this repository. With `RPC_ASSET_BASE_URL=keys`, upload an art asset named `botforge_logo`
+instead. Command and event names follow the "file names" privacy setting; the bot category follows the "bot" setting.
+
 ## 4. Privacy (enforced in one place: `PresenceComposer`)
 Settings → Rich Presence: enable/disable, private mode (generic text), hide project, file names, language, elapsed time, and
 per-category sharing (editing, terminal, bot, Git, builds). Command text, env values, tokens and sensitive files (`.env*`,

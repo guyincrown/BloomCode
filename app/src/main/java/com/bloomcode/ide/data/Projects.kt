@@ -78,6 +78,30 @@ class ProjectRepository(private val context: Context) {
         return p
     }
 
+    /**
+     * Lists a folder that already exists in [root] (a BotForge project) as a normal project, so BloomCode's editor, Git, terminal and
+     * Hub work on it. If it is already listed, only its name is kept in step.
+     */
+    @Synchronized fun adopt(id: String, name: String, template: String): Project? {
+        if (!File(root, id).isDirectory) return null
+        val shown = name.trim().filter { it !in "/\\:*?\"<>|" && !it.isISOControl() }.take(40).ifEmpty { "Bot project" }
+        val all = list()
+        val known = all.firstOrNull { it.id == id }
+        if (known != null) {
+            if (known.name == shown && known.template == template) return known
+            val updated = known.copy(name = shown, template = template)
+            save(all.map { if (it.id == id) updated else it })
+            return updated
+        }
+        val now = System.currentTimeMillis()
+        val p = Project(id, shown, template, now, now)
+        save(all + p)
+        return p
+    }
+
+    /** Drops a project from the list without touching its files (the owner of the folder deletes it). */
+    @Synchronized fun forget(id: String) { save(list().filter { it.id != id }) }
+
     @Synchronized fun touch(id: String) { save(list().map { if (it.id == id) it.copy(lastOpened = System.currentTimeMillis()) else it }) }
 
     @Synchronized fun rename(id: String, newName: String) {

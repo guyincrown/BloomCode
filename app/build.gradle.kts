@@ -130,6 +130,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
 
     // Pure-Java Git. 5.13.x is the last line that targets Java 8 class files, which Android can consume.

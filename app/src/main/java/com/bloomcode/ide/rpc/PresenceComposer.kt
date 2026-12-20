@@ -17,6 +17,9 @@ data class RpcActivity(
 /** Discord Developer Portal asset keys. Upload each image under exactly this name (see docs/DISCORD_RPC.md). */
 object RpcAssets {
     const val LARGE = "bloomcode_logo"
+    /** Small image shown while the user is inside the BotForge portal. Hosted in this repo (docs/rpc) so it does not depend on any other repository. */
+    const val FORGE = "botforge_logo"
+    private const val FORGE_URL = "https://raw.githubusercontent.com/guyincrown/BloomCode/main/docs/rpc/botforge_logo.png"
     /** Public https image for the small icon on the Profile page (the GitHub avatar when signed in). Set by the app. */
     @Volatile var profileImageUrl: String? = null
     /** Shown on the Profile page when no GitHub account is signed in. */
@@ -49,7 +52,7 @@ object RpcAssets {
     /** Small-image tooltip for each activity icon. */
     val actLabels = mapOf(
         "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
-        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile",
+        "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile", FORGE to "BotForge",
     )
 
     /** Languages BloomCode has no editor mode for, recognised by file extension only (the name itself is never sent). */
@@ -70,7 +73,7 @@ object RpcAssets {
         return when {
             base == "keys" -> key
             base.isNotEmpty() -> "$base/$key.png"
-            else -> githubFiles[key]?.let { GITHUB_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: key
+            else -> if (key == FORGE) FORGE_URL else githubFiles[key]?.let { GITHUB_RAW + java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") } ?: key
         }
     }
 }
@@ -90,6 +93,8 @@ object PresenceComposer {
     @Suppress("UNUSED_PARAMETER")
     fun idleAfter(st: PresenceState): Long = IDLE_AFTER_MS
     private const val MAX_NAME = 40
+    /** The state line while the user is inside the BotForge portal. */
+    private const val FORGE_STATE = "Inside BotForge"
 
     class Vis(private val s: RpcSettings, private val st: PresenceState, private val category: Category, private val fileOverride: String? = null, private val langOverride: Language? = null) {
         /** True when this whole category is hidden: the caller must emit a generic line. */
@@ -148,6 +153,10 @@ object PresenceComposer {
 
     /** "Idle" keeps the context the user was in: the GitHub repo on a Hub page, the local project everywhere else. */
     private fun idleLine(st: PresenceState, s: RpcSettings): Line {
+        if (st.section == Section.Forge && !s.privateMode) {
+            val fv = Vis(s, st, Category.Bot)
+            if (!fv.hiddenCategory) return Line("Idle", FORGE_STATE, Category.Bot, null, if (fv.elapsed) startOf(st) else null, icon = RpcAssets.FORGE)
+        }
         val onHub = st.section == Section.Hub
         val v = Vis(s, st, if (onHub) Category.GitHub else Category.App)
         return Line("Idle", join(if (onHub) v.repo else v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
@@ -164,7 +173,7 @@ object PresenceComposer {
         if (s.privateMode) return Line("Private activity", "In BloomCode", Category.App, null, null)
         val cat = when (st.section) {
             Section.Terminal -> Category.Terminal
-            Section.Bot -> Category.Bot
+            Section.Bot, Section.Forge -> Category.Bot
             Section.Git -> Category.Git
             Section.Hub -> if (st.hubPage == HubPage.Bot) Category.Bot else Category.GitHub
             Section.Profile -> Category.Profile
@@ -188,9 +197,30 @@ object PresenceComposer {
             Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, null, start, icon = "act_bot")
             Section.Git -> Line("Managing a Git repository", join(v.project), cat, null, start, icon = "act_git")
             Section.Hub -> hubLine(st, v, cat, start)
+            Section.Forge -> forgeLine(st, s, v, cat, start)
             Section.Settings -> Line("Adjusting settings", null, cat, null, start)
             Section.Profile -> Line("Managing a profile", null, cat, null, start, icon = "act_profile")
         }
+    }
+
+    /**
+     * The BotForge portal. Discord keeps showing BloomCode; the state line says the user is inside BotForge (plus the bot project when
+     * project names are shown) and the small image is the BotForge logo. Command, event and design names follow the "file names" setting.
+     */
+    private fun forgeLine(st: PresenceState, s: RpcSettings, v: Vis, cat: Category, start: Long?): Line {
+        val f = st.forge
+        val item = if (v.file != null) clean(f?.item) else null
+        val project = if (v.project != null) clean(f?.project) else null
+        val details = when (f?.spot) {
+            ForgeSpot.Project -> "Working on a Discord bot"
+            ForgeSpot.Command -> if (item != null) "Editing command $item" else "Editing a bot command"
+            ForgeSpot.Event -> if (item != null) "Editing event $item" else "Editing a bot event"
+            ForgeSpot.Studio -> "Browsing the Studio"
+            ForgeSpot.Design -> if (item != null) "Designing $item" else "Designing a message"
+            ForgeSpot.Exporting -> "Exporting a bot project"
+            ForgeSpot.Home, null -> "Browsing bot projects"
+        }
+        return Line(details, join(FORGE_STATE, project), cat, null, start, icon = RpcAssets.FORGE)
     }
 
     /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */
@@ -269,6 +299,7 @@ object PresenceComposer {
             FlashKind.SectionCode -> d = "Using the code editor"
             FlashKind.SectionTerminal -> d = "Using the terminal"
             FlashKind.SectionBot -> d = "Developing a Discord bot"
+            FlashKind.SectionForge -> { d = "Entering BotForge"; state = FORGE_STATE }
             FlashKind.SectionGit -> d = "Managing Git repository"
             FlashKind.SectionHub -> { d = "Using the GitHub Hub"; state = null }
             FlashKind.SectionSettings -> d = "Viewing settings"

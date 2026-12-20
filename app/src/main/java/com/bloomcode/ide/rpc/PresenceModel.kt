@@ -8,7 +8,7 @@ enum class FlashKind(val category: Category) {
     ProjectCreated(Category.Editing), ProjectOpened(Category.Editing), ProjectClosed(Category.Editing), ProjectSwitched(Category.Editing),
     ProjectImported(Category.Editing), ProjectExported(Category.Editing),
     AppLaunched(Category.App),
-    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionHub(Category.GitHub), SectionSettings(Category.App), SectionProfile(Category.Profile),
+    SectionProjects(Category.App), SectionCode(Category.Editing), SectionTerminal(Category.Terminal), SectionBot(Category.Bot), SectionGit(Category.Git), SectionHub(Category.GitHub), SectionSettings(Category.App), SectionProfile(Category.Profile), SectionForge(Category.Bot),
     ProfileSwitched(Category.Profile), ProfileCreated(Category.Profile), ProfileEdited(Category.Profile), ProfilePhotoChanged(Category.Profile), ProfilePhotoRemoved(Category.Profile),
     ProfileSignedIn(Category.Profile), ProfileBackedUp(Category.Profile), ProfileRestored(Category.Profile), ProfileExported(Category.Profile), ProfileImported(Category.Profile),
     ProfileDeleted(Category.Profile), ProfileBackupFile(Category.Profile),
@@ -54,6 +54,8 @@ data class PresenceState(
     val hubPage: HubPage? = null,
     val hubRepo: String? = null,
     val hubRepoPrivate: Boolean = false,
+    /** What the user is doing inside the BotForge portal (null outside it). */
+    val forge: IdeEvent.ForgeAt? = null,
 )
 
 object PresenceModel {
@@ -80,11 +82,13 @@ object PresenceModel {
                     Section.Hub -> FlashKind.SectionHub
                     Section.Settings -> FlashKind.SectionSettings
                     Section.Profile -> FlashKind.SectionProfile
+                    Section.Forge -> FlashKind.SectionForge
                 }
                 // Leaving the Hub forgets its page and repo, so the next section never shows GitHub details.
                 val keepHub = e.section == Section.Hub
                 base.copy(section = e.section, editing = e.section == Section.Code && s.file != null,
                     hubPage = if (keepHub) s.hubPage else null, hubRepo = if (keepHub) s.hubRepo else null, hubRepoPrivate = keepHub && s.hubRepoPrivate,
+                    forge = if (e.section == Section.Forge) s.forge else null,
                     flash = Flash(k, null, now + FLASH_MS))
             }
             is IdeEvent.Project -> when (e.action) {
@@ -122,6 +126,8 @@ object PresenceModel {
                 HubAction.SecretDeleted -> FlashKind.HubSecretDeleted; HubAction.Searched -> FlashKind.HubSearched
                 HubAction.SignedIn -> FlashKind.HubSignedIn; HubAction.SignedOut -> FlashKind.HubSignedOut
             })
+            // The portal's own page line says what the user is doing, so it shows at once (no flash), like the Hub pages.
+            is IdeEvent.ForgeAt -> base.copy(section = Section.Forge, forge = e, editing = false, hubPage = null, hubRepo = null, hubRepoPrivate = false, flash = null)
             IdeEvent.SearchStarted -> flash(FlashKind.Searching)
             IdeEvent.Replaced -> flash(FlashKind.Replacing)
             IdeEvent.Formatted -> flash(FlashKind.Formatting)

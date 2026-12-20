@@ -248,6 +248,20 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         reloadProjectsSoon()
     }
 
+    /** Opens a BotForge project (and optionally one of its files) in the editor. The portal calls this for "Edit files". */
+    fun openBotProject(id: String, rel: String?, announce: Boolean = true) {
+        viewModelScope.launch {
+            val p = withContext(Dispatchers.IO) { c.projects.list().firstOrNull { it.id == id } }
+            if (p == null) { toast("Project not found"); return@launch }
+            reloadProjects()
+            openProject(p, announce)
+            if (rel != null && current?.id == p.id) {
+                val f = File(c.projects.dir(p), rel)
+                if (f.isFile) openFile(f)
+            }
+        }
+    }
+
     private fun reloadProjectsSoon() { viewModelScope.launch { delay(300); reloadProjects() } }
 
     fun renameProject(p: Project, name: String) = io("Renaming", { c.projects.rename(p.id, name) }) {

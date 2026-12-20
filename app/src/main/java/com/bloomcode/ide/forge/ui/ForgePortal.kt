@@ -1,0 +1,135 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package com.bloomcode.ide.forge.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import com.bloomcode.ide.forge.data.Prefs
+import com.bloomcode.ide.forge.data.Store
+import com.bloomcode.ide.forge.ui.components.FloatingNavBar
+import com.bloomcode.ide.forge.ui.components.NavTab
+import com.bloomcode.ide.forge.ui.screens.BotsScreen
+import com.bloomcode.ide.forge.ui.screens.DesignEditorScreen
+import com.bloomcode.ide.forge.ui.screens.FlowEditorScreen
+import com.bloomcode.ide.forge.ui.screens.ProjectScreen
+import com.bloomcode.ide.forge.ui.screens.StudioScreen
+import com.bloomcode.ide.forge.ui.theme.BotForgeTheme
+import com.bloomcode.ide.forge.ui.theme.LocalSettings
+import com.bloomcode.ide.forge.workspace.Sync
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val Tabs = listOf(
+    NavTab("bots", "Projects", Icons.Outlined.SmartToy, Icons.Rounded.SmartToy),
+    NavTab("studio", "Studio", Icons.Outlined.Palette, Icons.Rounded.Palette),
+    NavTab("exit", "BloomCode", Icons.Outlined.Code, Icons.Rounded.Code),
+)
+
+private fun depth(r: Route): Int = when (r) { is Route.Bot, is Route.Design -> 1; is Route.Flow -> 2; else -> 0 }
+
+private fun tabKey(r: Route): String? = when (r) { Route.Bots -> "bots"; Route.Studio -> "studio"; else -> null }
+
+/**
+ * BotForge as a portal inside BloomCode: the visual bot builder (flows, Studio, designs) with its own look. It has no code editor of
+ * its own; "Edit files" hands the project to BloomCode's editor. Leaving the portal returns to BloomCode.
+ */
+@Composable
+fun ForgePortal(onExit: () -> Unit, onOpenInCode: (botId: String, rel: String?) -> Unit, onOpenTerminal: (botId: String) -> Unit) {
+    val settings by Prefs.settings.collectAsState()
+    val code by rememberUpdatedState(onOpenInCode)
+    val terminal by rememberUpdatedState(onOpenTerminal)
+    DisposableEffect(Unit) {
+        ForgeHost.openInCode = { id, rel -> Sync.flush(); code(id, rel) }
+        ForgeHost.openTerminal = { id -> Sync.flush(); terminal(id) }
+        onDispose { ForgeHost.openInCode = { _, _ -> }; ForgeHost.openTerminal = { _ -> } }
+    }
+    // Projects can be deleted, or their files edited, in BloomCode while the portal is closed: read the folders back in.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            Store.pruneWithoutFolder()
+            for (b in Store.bots.value) Sync.reconcile(b.id)
+        }
+    }
+    BotForgeTheme(settings) { PortalContent(onExit) }
+}
+
+@Composable
+private fun PortalContent(onExit: () -> Unit) {
+    val route = Nav.current
+    val animations = LocalSettings.current.animations
+    val ime = WindowInsets.isImeVisible
+    BackHandler {
+        when {
+            Nav.stack.size > 1 -> Nav.pop()
+            route != Route.Bots -> Nav.tab(Route.Bots)
+            else -> onExit()
+        }
+    }
+    // Swallows taps on empty areas so they never reach BloomCode underneath.
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures { } }.imePadding()) {
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+                val d0 = depth(initialState); val d1 = depth(targetState)
+                if (!animations) EnterTransition.None togetherWith ExitTransition.None
+                else when {
+                    d1 > d0 -> (fadeIn(tween(320, 60, ease)) + slideInHorizontally(tween(380, easing = ease)) { it / 8 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(380, easing = ease)) { -it / 12 })
+                    d1 < d0 -> (fadeIn(tween(320, 60, ease)) + slideInHorizontally(tween(380, easing = ease)) { -it / 12 }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(380, easing = ease)) { it / 8 })
+                    else -> (fadeIn(tween(300, 70, ease)) + scaleIn(tween(340, easing = ease), 0.975f)) togetherWith fadeOut(tween(130))
+                }
+            },
+            label = "forge-route",
+        ) { r ->
+            when (r) {
+                Route.Bots -> BotsScreen()
+                Route.Studio -> StudioScreen()
+                is Route.Bot -> ProjectScreen(r.id)
+                is Route.Flow -> FlowEditorScreen(r.botId, r.flowId)
+                is Route.Design -> DesignEditorScreen(r.id)
+            }
+        }
+        if (tabKey(route) != null && !ime) {
+            FloatingNavBar(Tabs, tabKey(route), { tab ->
+                when (tab.key) { "exit" -> onExit(); "studio" -> Nav.tab(Route.Studio); else -> Nav.tab(Route.Bots) }
+            }, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}

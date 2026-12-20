@@ -95,6 +95,16 @@ BloomCode is open-source software licensed under the **GNU General Public Licens
 
 `docs/DISCORD_RPC.md` · `docs/RUNTIME.md` · `docs/TESTING.md` · `THIRD_PARTY_LICENSES.md`
 
+## BotForge (portal)
+
+BotForge, the visual Discord bot builder, lives inside BloomCode as a portal: open it with the bot icon on the Projects tab. It has its own look
+and the bot-specific tools (slash/prefix commands and events as step lists, the embed / Components v2 Studio with a live Discord preview, and
+project settings). It has **no code editor of its own**: "Edit files" opens the same project in BloomCode's editor, and every BotForge
+project is also a normal project in the Projects list, so Git, the terminal and the Hub work on it. Files edited in the editor are read back
+into BotForge's features when you return to the portal.
+
+Discord keeps showing **BloomCode**; while you are in the portal the state line says "Inside BotForge" and the small image is the BotForge logo.
+
 ## Hub (work in progress)
 
 The **Hub** tab groups GitHub and bot-hosting tools. Phase 1 (GitHub) status:

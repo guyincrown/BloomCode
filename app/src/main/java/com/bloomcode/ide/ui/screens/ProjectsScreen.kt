@@ -30,7 +30,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onOpened: () -> Unit) {
+fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onOpenForge: () -> Unit = {}, onOpened: () -> Unit) {
     var showNew by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
@@ -50,6 +50,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
 
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Projects", subtitle = vm.busy ?: vm.current?.let { "Open: ${it.name}" }, actions = {
+            BloomIconButton(Icons.Rounded.SmartToy, "BotForge", onOpenForge)
             BloomIconButton(Icons.Rounded.CloudDownload, "Clone from GitHub", { showClone = true })
             BloomIconButton(Icons.Rounded.FileDownload, "Import", { showImport = true })
             BloomIconButton(Icons.Rounded.Add, "New project", { showNew = true })
@@ -70,7 +71,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
-                            Text("${Templates.byId(p.template).title} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                            Text("${if (p.template == com.bloomcode.ide.forge.ForgeBridge.TEMPLATE) "BotForge" else Templates.byId(p.template).title} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
                         }
                         if (isCurrent) Tag("open")
                         BloomIconButton(Icons.Rounded.MoreVert, "Project options", { menuFor = p }, filled = false)
