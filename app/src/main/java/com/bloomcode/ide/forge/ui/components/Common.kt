@@ -211,7 +211,7 @@ fun ForgeSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
     ModalBottomSheet(
         onDismissRequest = onDismiss, shape = ForgeShape.sheet, containerColor = Forge.colors.tile,
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Forge.colors.divider)) },
-    ) { Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), content = content) }
+    ) { Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), content = content) }
 }
 
 @Composable

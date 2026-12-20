@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +71,16 @@ private fun tabKey(r: Route): String? = when (r) { Route.Bots -> "bots"; Route.S
  */
 @Composable
 fun ForgePortal(onExit: () -> Unit, onOpenInCode: (botId: String, rel: String?) -> Unit, onOpenTerminal: (botId: String) -> Unit) {
-    val settings by Prefs.settings.collectAsState()
+    val stored by Prefs.settings.collectAsState()
+    // One look for the whole app: the portal uses the theme mode, accent, black background and animation choices from BloomCode's Settings.
+    val bloom = com.bloomcode.ide.ui.theme.LocalSettings.current
+    val settings = remember(stored, bloom.themeMode, bloom.accent, bloom.amoled, bloom.animations) {
+        stored.copy(
+            theme = when (bloom.themeMode) { 1 -> 0; 2 -> 1; else -> 2 },
+            accent = (bloom.accent + 1).coerceIn(0, com.bloomcode.ide.forge.ui.theme.Accents.lastIndex),
+            blackBackground = bloom.amoled, animations = bloom.animations,
+        )
+    }
     val code by rememberUpdatedState(onOpenInCode)
     val terminal by rememberUpdatedState(onOpenTerminal)
     DisposableEffect(Unit) {

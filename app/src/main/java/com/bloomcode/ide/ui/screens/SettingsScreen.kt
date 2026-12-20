@@ -306,9 +306,10 @@ private fun AboutPage() {
             "Hey, I'm Div. Indie dev making Android apps and developer tools, mostly BloomCode right now. Also building Folio and Aero Client.",
             Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted,
         )
-        SettingsRow(Icons.Rounded.Person, "Developer portfolio", "crownwtf.vercel.app", onClick = { open("https://crownwtf.vercel.app/") })
+        SettingsRow(Icons.Rounded.Person, "Developer portfolio", "crownwtf.vercel.app", onClick = { open(com.bloomcode.ide.forge.Links.PORTFOLIO) })
         SettingsRow(Icons.Rounded.Code, "GitHub", "github.com/guyincrown", onClick = { open("https://github.com/guyincrown") })
         SettingsRow(Icons.Rounded.Public, "BloomCode website", "bloomcodeapp.vercel.app", onClick = { open("https://bloomcodeapp.vercel.app/") })
+        SettingsRow(Icons.Rounded.SmartToy, "BotForge website", "botforge.vercel.app", onClick = { open(com.bloomcode.ide.forge.Links.WEBSITE) })
     }
     SettingsCard {
         SettingsRow(Icons.Rounded.Code, "Source", "github.com/guyincrown/BloomCode")

@@ -46,7 +46,7 @@ fun BotsScreen() {
             EmptyState(ForgeIcons.Project, "No projects yet", "Create a project, pick Node.js (TypeScript) or Python, and add commands, events and embeds. Every feature is a real file you can open and edit.",
                 Modifier.padding(top = 48.dp).revealOnAppear("bots-empty"), "Create your first project") { showNew = true }
         } else {
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = NavBarClearance + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = NavBarClearance + 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(bots, key = { it.id }) { bot ->
                     val slash = bot.flows.count { it.kind == FlowKind.Slash }
                     val prefix = bot.flows.count { it.kind == FlowKind.Prefix }

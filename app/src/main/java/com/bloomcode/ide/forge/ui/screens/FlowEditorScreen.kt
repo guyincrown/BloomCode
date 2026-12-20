@@ -76,7 +76,7 @@ fun FlowEditorScreen(botId: String, flowId: String) {
 
     Column(Modifier.fillMaxSize()) {
         ForgeTopBar(if (flow.kind == FlowKind.Event) flow.event.label else mark + flow.name, subtitle = bot.name, onBack = { Nav.pop() })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = NavBarClearance + 8.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 32.dp)) {
             if (flow.file.isNotEmpty()) {
                 SectionLabel("Source file", Modifier.padding(top = 4.dp))
                 SettingsCard {

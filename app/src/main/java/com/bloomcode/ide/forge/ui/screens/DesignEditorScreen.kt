@@ -72,7 +72,7 @@ fun DesignEditorScreen(id: String) {
             ForgeIconButton(ForgeIcons.Edit, "Rename", { rename = true })
             ForgeIconButton(ForgeIcons.Copy, "Copy payload", { Actions.copy(ctx, "BotForge design", Payloads.message(d).toString(2)) })
         })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = NavBarClearance + 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel("Live preview · Discord dark theme", Modifier.padding(top = 0.dp))
             DesignPreview(d, owner)
             SectionLabel("Edit")
