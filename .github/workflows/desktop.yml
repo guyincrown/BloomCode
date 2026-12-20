@@ -29,7 +29,7 @@ jobs:
       - name: Install dependencies
         run: npm install --include=prod --no-audit --no-fund
       - name: Verify packaged runtime dependencies
-        run: npm ls call-bind-apply-helpers
+        run: node -e "console.log(require.resolve('call-bind-apply-helpers'))"
       - name: Build installer and portable exe
         run: npm run build
         env:

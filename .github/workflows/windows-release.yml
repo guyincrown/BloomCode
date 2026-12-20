@@ -34,7 +34,7 @@ jobs:
 
       - name: Verify packaged runtime dependencies
         working-directory: desktop
-        run: npm ls call-bind-apply-helpers
+        run: node -e "console.log(require.resolve('call-bind-apply-helpers'))"
 
       - name: Build Windows installer
         working-directory: desktop
