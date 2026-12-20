@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var session: EditorSession
+    @EnvironmentObject var store: ProjectStore
+    @EnvironmentObject var discord: DiscordPresence
     @Environment(\.colorScheme) var scheme
     @Environment(\.scenePhase) var phase
     @State private var tab = 0
@@ -31,10 +33,18 @@ struct RootView: View {
                 showTour = false
             })
         }
-        .onAppear { if !settings.tourDone { showTour = true } }
+        .onAppear {
+            if !settings.tourDone { showTour = true }
+            discord.attach(session: session, store: store)
+            TouchWatcher.install { discord.noteActivity() }
+        }
         .onChange(of: phase) { p in
             if p != .active { session.saveAll() }
+            discord.sceneChanged(p)
         }
+        .onChange(of: tab) { _ in discord.noteActivity(); discord.schedule() }
+        .onReceive(session.objectWillChange) { _ in discord.noteActivity(); discord.schedule() }
+        .onReceive(store.objectWillChange) { _ in discord.schedule() }
     }
 }
 

@@ -17,7 +17,7 @@ explicit: a similarly named screen is not considered equivalent unless its under
 | Theme and editor settings | SettingsView and Theme | Implemented |
 | Termux bridge | None | Android-only; iOS cannot launch or control Termux |
 | Node/npm/Python runtimes | None | Not bundled; JavaScriptCore is not Node.js |
-| Discord Rich Presence | None | Existing integration uses Android-specific SDK/services |
+| Discord Rich Presence | DiscordPresence + DiscordBridge (Social SDK, Discord sign-in) | Implemented but untested: OAuth sign-in instead of the local Discord app; foreground only |
 | Android background service | None | Requires a different iOS architecture and lifecycle model |
 | APK updater | None | iOS app distribution and updates use Apple-compatible mechanisms |
 

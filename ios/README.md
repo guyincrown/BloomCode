@@ -23,6 +23,22 @@ Native SwiftUI app (iOS 16+), maintained alongside the Android app. The XcodeGen
 - **Hub:** GitHub Device Flow sign-in, repositories, Actions runs (including re-run), and releases.
 - **Settings:** theme, accent colours, editor options, commit identity, and app tour.
 
+## Discord Rich Presence (sign in with Discord)
+
+iOS cannot reach the Discord app through a local connection, so Settings has **Sign in with Discord**. The user
+authorizes the BloomCode application (OAuth2 + PKCE, scope `sdk.social_layer_presence`) and the Discord Social SDK
+then sets Rich Presence for that account. Source: `BloomCode/Discord/`.
+
+Developer Portal checklist (application `1581243410042454161`):
+- OAuth2 > **Public Client** = on.
+- OAuth2 > Redirects: `discord-1581243410042454161:/authorize/callback` (the SDK default scheme; it is also registered
+  in the app's Info.plist). `bloomcode://discord-auth` may stay for later use.
+- Rich Presence > Art Assets: the keys from `docs/DISCORD_RPC.md`, plus `idle_rpc`.
+- The SDK itself (`Frameworks/discord_partner_sdk.xcframework`, release build, v1.11.25943) is committed to this repo.
+
+Limits: presence shows only while the app is open (iOS suspends background apps; it clears ~20 s after you leave).
+Not verified against a real Discord account yet.
+
 ## Platform differences
 
 iOS is not Android with a different UI. iOS apps run in a sandbox and cannot provide the Android app's

@@ -6,6 +6,7 @@ struct BloomCodeApp: App {
     @StateObject private var store = ProjectStore()
     @StateObject private var account = Account()
     @StateObject private var session = EditorSession()
+    @StateObject private var discord = DiscordPresence()
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +15,7 @@ struct BloomCodeApp: App {
                 .environmentObject(store)
                 .environmentObject(account)
                 .environmentObject(session)
+                .environmentObject(discord)
         }
     }
 }

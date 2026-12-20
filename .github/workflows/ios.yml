@@ -20,6 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check Discord SDK is present
+        run: |
+          test -d ios/Frameworks/discord_partner_sdk.xcframework || { echo "::error::ios/Frameworks/discord_partner_sdk.xcframework is missing (Discord Social SDK, see ios/README.md)"; exit 1; }
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

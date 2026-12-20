@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var account: Account
+    @EnvironmentObject var discord: DiscordPresence
     @Environment(\.colorScheme) var scheme
     @Environment(\.openURL) var openURL
     var replayTour: () -> Void
@@ -64,6 +65,45 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                         .autocorrectionDisabled(true)
+                }
+
+                Section {
+                    switch discord.phase {
+                    case .signedOut:
+                        Text("Sign in with Discord so BloomCode can show what you are working on on your profile.")
+                            .font(.footnote).foregroundColor(pal.muted)
+                        Button("Sign in with Discord") { discord.signIn() }
+                    case .signingIn:
+                        HStack { ProgressView(); Text("Waiting for Discord…").foregroundColor(pal.muted) }
+                    case .connecting:
+                        HStack { ProgressView(); Text("Connecting…").foregroundColor(pal.muted) }
+                    case .ready:
+                        HStack {
+                            Text("Connected as")
+                            Spacer()
+                            Text(discord.userName ?? "Discord").foregroundColor(pal.muted)
+                        }
+                    case .failed(let message):
+                        Text(message).font(.footnote).foregroundColor(pal.danger)
+                        if discord.signedIn {
+                            Button("Reconnect") { discord.enabled = false; discord.enabled = true }
+                        } else {
+                            Button("Sign in with Discord") { discord.signIn() }
+                        }
+                    }
+                    if discord.signedIn || discord.phase == .ready {
+                        Toggle("Show Rich Presence", isOn: $discord.enabled)
+                        Toggle("Show project name", isOn: $discord.showProject)
+                        Toggle("Show file name", isOn: $discord.showFile)
+                        if !discord.lastSent.isEmpty {
+                            Text("Showing: \(discord.lastSent)").font(.footnote).foregroundColor(pal.muted)
+                        }
+                        Button("Sign out of Discord", role: .destructive) { discord.signOut() }
+                    }
+                } header: {
+                    Text("Discord Rich Presence")
+                } footer: {
+                    Text("Shown only while BloomCode is open. iOS pauses apps in the background, so presence clears a few seconds after you leave. Command text, .env values and secrets are never shown.")
                 }
 
                 Section("About") {
