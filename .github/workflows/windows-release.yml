@@ -30,7 +30,11 @@ jobs:
 
       - name: Install dependencies
         working-directory: desktop
-        run: npm install
+        run: npm install --include=prod --no-audit --no-fund
+
+      - name: Verify packaged runtime dependencies
+        working-directory: desktop
+        run: npm ls call-bind-apply-helpers
 
       - name: Build Windows installer
         working-directory: desktop
