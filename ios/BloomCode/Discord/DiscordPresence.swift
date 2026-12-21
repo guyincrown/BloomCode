@@ -26,7 +26,7 @@ final class DiscordPresence: ObservableObject {
     @Published var showProject: Bool { didSet { UserDefaults.standard.set(showProject, forKey: "rpcShowProject"); schedule(force: true) } }
     @Published var showFile: Bool { didSet { UserDefaults.standard.set(showFile, forKey: "rpcShowFile"); schedule(force: true) } }
 
-    private let bridge = DiscordBridge.shared
+    private let sdk = DiscordBridge.shared
     private weak var session: EditorSession?
     private weak var store: ProjectStore?
 
@@ -66,15 +66,15 @@ final class DiscordPresence: ObservableObject {
 
     private func start() {
         started = true
-        guard bridge.setup(withApplicationId: Self.applicationID) else {
+        guard sdk.setup(withApplicationId: Self.applicationID) else {
             phase = .failed("Discord SDK could not start")
             return
         }
-        bridge.statusHandler = { [weak self] status, error in
+        sdk.statusHandler = { [weak self] status, error in
             Task { @MainActor in self?.statusChanged(Int(status), error) }
         }
         pump = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.bridge.runCallbacks() }
+            Task { @MainActor in self?.sdk.runCallbacks() }
         }
         idleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.idleTick() }
@@ -90,7 +90,7 @@ final class DiscordPresence: ObservableObject {
             endBackgroundTask()
             noteActivity()
             guard started, signedIn, enabled else { return }
-            if bridge.status != 3 && phase != .connecting && phase != .signingIn { restore() } else { schedule(force: true) }
+            if sdk.status != 3 && phase != .connecting && phase != .signingIn { restore() } else { schedule(force: true) }
         case .background:
             isActiveScene = false
             guard started else { return }
@@ -109,8 +109,8 @@ final class DiscordPresence: ObservableObject {
 
     private func dropPresence() {
         backgroundTimer?.invalidate()
-        bridge.clearPresence()
-        bridge.disconnect()
+        sdk.clearPresence()
+        sdk.disconnect()
         lastKey = ""
         endBackgroundTask()
     }
@@ -136,7 +136,7 @@ final class DiscordPresence: ObservableObject {
         if !started { start() }
         guard phase != .signingIn else { return }
         phase = .signingIn
-        bridge.signIn { [weak self] access, refresh, _, error in
+        sdk.signIn { [weak self] access, refresh, _, error in
             Task { @MainActor in
                 guard let self else { return }
                 guard let access, let refresh else {
@@ -164,7 +164,7 @@ final class DiscordPresence: ObservableObject {
     private func restore() {
         guard let refresh = SecretStore.get("discord.refresh") else { phase = .signedOut; return }
         phase = .connecting
-        bridge.refresh(withToken: refresh) { [weak self] access, newRefresh, _, error in
+        sdk.refresh(withToken: refresh) { [weak self] access, newRefresh, _, error in
             Task { @MainActor in
                 guard let self else { return }
                 guard let access else {
@@ -188,10 +188,10 @@ final class DiscordPresence: ObservableObject {
 
     private func connect(_ access: String) {
         phase = .connecting
-        bridge.fetchUser(withToken: access) { [weak self] name, _ in
+        sdk.fetchUser(withToken: access) { [weak self] name, _ in
             Task { @MainActor in if let name { self?.userName = name } }
         }
-        bridge.connect(withToken: access) { [weak self] error in
+        sdk.connect(withToken: access) { [weak self] error in
             Task { @MainActor in
                 if let error { self?.phase = .failed(error) }
             }
@@ -276,7 +276,7 @@ final class DiscordPresence: ObservableObject {
         }
         lastKey = p.key
         lastSendAt = Date()
-        bridge.update(withDetails: p.details, state: p.state, largeImage: "bloomcode_logo", largeText: "BloomCode",
+        sdk.update(withDetails: p.details, state: p.state, largeImage: "bloomcode_logo", largeText: "BloomCode",
                       smallImage: p.smallImage, smallText: p.smallText,
                       startMillis: Int64(sessionStart.timeIntervalSince1970 * 1000)) { [weak self] error in
             Task { @MainActor in
