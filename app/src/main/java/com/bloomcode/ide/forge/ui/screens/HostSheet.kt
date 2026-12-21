@@ -39,6 +39,7 @@ fun HostSheet(bot: Bot, onClose: () -> Unit) {
             Text("Host ${bot.name.ifBlank { "your bot" }}", style = MaterialTheme.typography.titleLarge)
             Text("Run it 24/7 without keeping your phone on. Pick where.", style = MaterialTheme.typography.bodyMedium, color = Forge.colors.muted)
             ChipRow(Hosts, host) { host = it }
+            if (host == "Wispbyte") com.bloomcode.ide.ui.components.BrandLogo("wispbyte")
             val steps = when (host) {
                 "Wispbyte" -> listOf(
                     "Make a free account at wispbyte.com and create a new server. Choose $runtime.",

@@ -1,5 +1,8 @@
 package com.bloomcode.ide.forge.ui.components
 
+import com.bloomcode.ide.ui.components.hairline
+import com.bloomcode.ide.ui.components.BloomAlert
+import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -148,7 +151,7 @@ fun ForgeTextField(
 @Composable
 fun ForgeCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val i = remember { MutableInteractionSource() }
-    val m = modifier.fillMaxWidth().let { if (onClick != null) it.pressBounce(i, 0.97f) else it }.clip(ForgeShape.card).background(Forge.colors.field)
+    val m = modifier.fillMaxWidth().let { if (onClick != null) it.pressBounce(i, 0.97f) else it }.clip(ForgeShape.card).background(Forge.colors.field).hairline(ForgeShape.card)
         .let { if (onClick != null) it.clickable(i, ripple(), role = Role.Button, onClick = onClick) else it }
     Column(m.padding(16.dp), content = content)
 }
@@ -171,7 +174,7 @@ fun IconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary
 @Composable
 fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     Column(modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(80.dp).clip(CircleShape).background(Forge.colors.field), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(34.dp), tint = Forge.colors.muted) }
+        Box(Modifier.size(80.dp).clip(CircleShape).background(Forge.colors.field).hairline(CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(34.dp), tint = Forge.colors.muted) }
         Spacer(Modifier.height(20.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
@@ -182,7 +185,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false) {
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = onDismiss, shape = ForgeShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
@@ -199,7 +202,7 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: 
 @Composable
 fun InputDialog(title: String, label: String, initial: String = "", confirmLabel: String = "Save", onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = onDismiss, shape = ForgeShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) }, text = { ForgeTextField(text, { text = it }, label) },
         confirmButton = { TextButton(onClick = { if (text.isNotBlank()) onConfirm(text.trim()) }, shape = ForgeShape.pill) { Text(confirmLabel) } },
@@ -210,7 +213,10 @@ fun InputDialog(title: String, label: String, initial: String = "", confirmLabel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForgeSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
+    if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) com.bloomcode.ide.ui.components.StackedSheet(onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), content = content)
+    }
+    else ModalBottomSheet(
         onDismissRequest = onDismiss, shape = ForgeShape.sheet, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(ForgeShape.pill).background(Forge.colors.placeholder.copy(alpha = 0.5f))) },
     ) { Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), content = content) }
@@ -218,7 +224,7 @@ fun ForgeSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(ForgeShape.cardLarge).background(Forge.colors.field).padding(vertical = 6.dp), content = content)
+    Column(modifier.fillMaxWidth().clip(ForgeShape.cardLarge).background(Forge.colors.field).then(if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) Modifier.border(1.dp, Forge.colors.chromeOutline, ForgeShape.cardLarge) else Modifier).padding(vertical = 6.dp), content = content)
 }
 
 @Composable

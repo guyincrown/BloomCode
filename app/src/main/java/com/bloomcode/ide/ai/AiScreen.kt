@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ai
 
+import com.bloomcode.ide.ui.components.BloomAlert
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -356,7 +357,7 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     ai.importReply(ide, cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty())
                 }, Modifier.fillMaxWidth()) { Text("Import copied text") }
-                if (askOverlay) AlertDialog(
+                if (askOverlay) BloomAlert(
                     onDismissRequest = { askOverlay = false },
                     title = { Text("Float BloomCode over ChatGPT?") },
                     text = { Text("Allow “Display over other apps”, then tap Open ChatGPT again. Or pick your files here without it.") },

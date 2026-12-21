@@ -92,6 +92,7 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
     val pulse by rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse")
     val tabIndex = tabKeys.indexOf(step.tab)
 
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val navSidePad = 20.dp
         val slotW = (maxWidth - navSidePad * 2) / tabKeys.size
@@ -103,10 +104,10 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
         ) {
             drawRect(Color.Black.copy(alpha = 0.82f))
             if (tabIndex >= 0) {
-                val h = NavBarHeight.toPx() - 16.dp.toPx()
-                val top = size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
-                val left = navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
-                val w = slotW.toPx() - 8.dp.toPx()
+                val h = if (newUi) 48.dp.toPx() else NavBarHeight.toPx() - 16.dp.toPx()
+                val w = if (newUi) 172.dp.toPx() else slotW.toPx() - 8.dp.toPx()
+                val top = if (newUi) size.height - navBottom.toPx() - 12.dp.toPx() - h else size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
+                val left = if (newUi) (size.width - w) / 2 else navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
                 drawRoundRect(Color.Black, Offset(left, top), Size(w, h), CornerRadius(h / 2), blendMode = BlendMode.Clear)
                 val grow = 3.dp.toPx() * pulse
                 drawRoundRect(accent, Offset(left - grow, top - grow), Size(w + grow * 2, h + grow * 2), CornerRadius(h / 2 + grow), style = Stroke(2.5.dp.toPx()))

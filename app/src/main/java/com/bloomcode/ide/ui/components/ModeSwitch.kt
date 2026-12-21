@@ -22,7 +22,7 @@ import com.bloomcode.ide.ui.theme.Bloom
 /** The BloomCode | BotForge switch. Shown at the top of both modes so BotForge is a place you switch to, not a screen you exit. */
 @Composable
 fun ModeSwitch(forge: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.clip(CircleShape).background(Bloom.colors.field).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.clip(CircleShape).background(Bloom.colors.field).hairline(CircleShape).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Segment("BloomCode", !forge) { if (forge) onChange(false) }
         Segment("BotForge", forge) { if (!forge) onChange(true) }
     }

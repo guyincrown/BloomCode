@@ -1,5 +1,6 @@
 package com.bloomcode.ide.forge.ui.screens
 
+import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,7 +123,7 @@ private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, Lang, Set<
 
 @Composable
 private fun Stat(label: String, value: Int, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Forge.colors.field).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Forge.colors.field).hairline(RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(value.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         Text(label, style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
     }

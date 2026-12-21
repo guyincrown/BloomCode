@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bloomcode.ide.R
+import com.bloomcode.ide.data.AppUiStyle
+import com.bloomcode.ide.ui.theme.LocalUiStyle
 import com.bloomcode.ide.editor.Language
 import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.BloomShape
@@ -112,7 +114,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
         modifier.fillMaxSize().padding(horizontal = 36.dp).revealOnAppear(title),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (mood != null) BloomSpot(mood, size = 132.dp) else Box(Modifier.size(80.dp).clip(CircleShape).background(Bloom.colors.field), contentAlignment = Alignment.Center) {
+        if (mood != null) BloomSpot(mood, size = 132.dp) else Box(Modifier.size(80.dp).clip(CircleShape).background(Bloom.colors.field).hairline(CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(34.dp), tint = Bloom.colors.muted)
         }
         Spacer(Modifier.height(if (mood != null) 4.dp else 20.dp))
@@ -208,7 +210,7 @@ fun BloomTextField(
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false, extra: (@Composable () -> Unit)? = null) {
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = onDismiss, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
@@ -226,7 +228,7 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: 
 /** Three-way dialog for unsaved changes. */
 @Composable
 fun UnsavedDialog(name: String, onSave: () -> Unit, onDiscard: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = onCancel, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text("Unsaved changes", style = MaterialTheme.typography.titleLarge) },
         text = { Text("\"$name\" has changes that are not saved.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted) },
@@ -251,7 +253,7 @@ fun InputDialog(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() { val e = validate(text.trim()); if (e == null) onConfirm(text.trim()) else error = e }
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = onDismiss, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
@@ -268,7 +270,8 @@ fun InputDialog(
 
 @Composable
 fun BloomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
+    if (LocalUiStyle.current == AppUiStyle.NEW) StackedSheet(onDismiss, content)
+    else ModalBottomSheet(
         onDismissRequest = onDismiss, shape = BloomShape.sheet, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(BloomShape.pill).background(Bloom.colors.placeholder.copy(alpha = 0.5f))) },
         content = content,
@@ -282,7 +285,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(vertical = 6.dp), content = content)
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(vertical = 6.dp), content = content)
 }
 
 @Composable

@@ -200,7 +200,7 @@ fun ExpandingSearch(query: String, onChange: (String) -> Unit, placeholder: Stri
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         val w = 48.dp + (maxWidth - 48.dp) * f
         androidx.compose.foundation.layout.Row(
-            Modifier.width(w).height(48.dp).clip(CircleShape).background(Bloom.colors.field),
+            Modifier.width(w).height(48.dp).clip(CircleShape).background(Bloom.colors.field).hairline(CircleShape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(

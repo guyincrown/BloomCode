@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui
 
+import com.bloomcode.ide.ui.components.BloomAlert
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,7 +17,7 @@ import com.bloomcode.ide.ui.theme.Bloom
 
 @Composable
 fun UpdateSheet(info: UpdateInfo, vm: IdeViewModel) {
-    AlertDialog(
+    BloomAlert(
         onDismissRequest = { vm.dismissUpdate() },
         icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text("A new BloomCode update is here!") },

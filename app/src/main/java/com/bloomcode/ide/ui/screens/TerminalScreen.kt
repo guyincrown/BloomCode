@@ -1,5 +1,8 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,7 +74,11 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         })
         ProjectPicker(vm)
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+        val card = RoundedCornerShape(24.dp)
+        val panel = if (newUi) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(card).background(Bloom.colors.field).hairline(card) else Modifier
+        if (newUi && t.running) com.bloomcode.ide.ui.components.MorphPill(Icons.Rounded.Stop, "Running · tap to stop", Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { t.interrupt() }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().then(panel), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             items(t.lines.size) { i ->
                 val l = t.lines[i]
                 Text(
@@ -87,7 +94,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             if (t.current.isNotEmpty()) item { Text(t.current, fontFamily = font, fontSize = size, lineHeight = size * 1.35f) }
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().then(panel).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = if (newUi) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             t.termuxSuggestion?.let { cmd ->
                 BloomChip("Run in Termux: ${cmd.take(28)}", false, { t.termuxSuggestion = null; runner.run(cmd) }, leading = Icons.Rounded.OpenInNew)
             }

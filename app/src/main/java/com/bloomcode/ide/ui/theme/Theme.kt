@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.bloomcode.ide.R
 import com.bloomcode.ide.data.AppSettings
+import com.bloomcode.ide.data.AppUiStyle
 import com.bloomcode.ide.editor.Tok
 
 /**
@@ -58,6 +59,7 @@ val Inter = FontFamily(
 
 val LocalSettings = staticCompositionLocalOf { AppSettings() }
 val LocalMessage = staticCompositionLocalOf<(String) -> Unit> { {} }
+val LocalUiStyle = staticCompositionLocalOf { AppUiStyle.OLD }
 val LocalIsDark = staticCompositionLocalOf { true }
 
 @Immutable
@@ -99,9 +101,10 @@ val LocalBloomColors = staticCompositionLocalOf { DarkBloom }
  */
 fun Modifier.canvasBackdrop(): Modifier = composed {
     val dark = LocalIsDark.current
+    val flat = LocalUiStyle.current == AppUiStyle.NEW
     val plain = MaterialTheme.colorScheme.background
     val accent = MaterialTheme.colorScheme.primary
-    if (dark) this.background(plain)
+    if (dark || flat) this.background(plain)
     else this.background(Color(0xFFF3F4FA)).drawBehind {
         val w = size.width; val h = size.height; val r = maxOf(w, h)
         drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.24f), Color.Transparent), Offset(w * 0.05f, h * 0.02f), r * 0.75f))
@@ -206,7 +209,19 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         surfaceContainerHigh = Color(0xFFEAEAED), surfaceContainerHighest = Color(0xFFE0E0E3),
         outline = Color(0xFFBDBDC2), outlineVariant = Color(0xFFE2E2E5), surfaceTint = Color.White, error = Color(0xFFB3261E),
     )
-    val scheme = target.animated(settings.animations)
+    val new = settings.uiStyle == AppUiStyle.NEW
+    // New UI: flat solid surfaces. Accent colours and error stay the same as Old UI.
+    val bg = if (!dark) Color(0xFFF5F5F7) else if (black) Color.Black else Color(0xFF0D0E11)
+    val card = if (!dark) Color.White else if (black) Color(0xFF141416) else Color(0xFF1C1C1E)
+    val raised = if (!dark) Color(0xFFEBEBEF) else Color(0xFF242429)
+    val line = (if (dark) Color.White else Color.Black).copy(alpha = 0.08f)
+    val styled = if (!new) target else target.copy(
+        background = bg, surface = bg, surfaceTint = bg, surfaceContainerLowest = bg,
+        surfaceVariant = card, surfaceContainerLow = card, surfaceContainer = card,
+        surfaceContainerHigh = raised, surfaceContainerHighest = raised,
+        primaryContainer = raised, secondaryContainer = raised, outline = line, outlineVariant = line,
+    )
+    val scheme = styled.animated(settings.animations)
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
         val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
@@ -216,8 +231,12 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     }
     val accentColor = if (dark) accent.dark else accent.light
     val base = if (dark) (if (black) DarkBloom else SoftDarkBloom) else LightBloom
-    val bloom = base.copy(selection = accentColor.copy(alpha = 0.32f), bracket = accentColor.copy(alpha = 0.30f))
-    CompositionLocalProvider(LocalSettings provides settings, LocalIsDark provides dark, LocalBloomColors provides bloom) {
+    val flat = if (!new) base else base.copy(
+        field = card, fieldFocused = raised, tile = card, tileHigh = raised, divider = line,
+        chrome = card, chromeOutline = line, chromeHighlight = line, editorBg = if (dark) bg else Color.White,
+    )
+    val bloom = flat.copy(selection = accentColor.copy(alpha = 0.32f), bracket = accentColor.copy(alpha = 0.30f))
+    CompositionLocalProvider(LocalSettings provides settings, LocalUiStyle provides settings.uiStyle, LocalIsDark provides dark, LocalBloomColors provides bloom) {
         MaterialTheme(colorScheme = scheme, typography = BloomType, shapes = BloomShapes) {
             // Screens are drawn directly on the app canvas (not inside Surface), so provide
             // the correct foreground explicitly. This prevents default black text/icons in dark mode.

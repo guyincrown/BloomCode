@@ -179,10 +179,16 @@ private fun PortalContent(vm: com.bloomcode.ide.ui.IdeViewModel, onExit: () -> U
                 is Route.Design -> DesignEditorScreen(r.id)
             }
         }
-        if (tabKey(route) != null && !ime) {
-            FloatingNavBar(Tabs, tabKey(route), { tab ->
+        if (tabKey(route) != null) {
+            val pick: (NavTab) -> Unit = { tab ->
                 when (tab.key) { "studio" -> Nav.tab(Route.Studio); "live" -> Nav.tab(Route.Live); "settings" -> Nav.tab(Route.Settings); else -> Nav.tab(Route.Bots) }
-            }, Modifier.align(Alignment.BottomCenter), compact = navScroll.compact)
+            }
+            if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW)
+                com.bloomcode.ide.ui.components.NewNavigation(
+                    Tabs.map { com.bloomcode.ide.ui.components.NavTab(it.key, it.label, it.icon, it.selectedIcon) },
+                    tabKey(route), { t -> pick(Tabs.first { it.key == t.key }) }, showDock = !ime,
+                )
+            else if (!ime) FloatingNavBar(Tabs, tabKey(route), pick, Modifier.align(Alignment.BottomCenter), compact = navScroll.compact)
         }
     }
 }

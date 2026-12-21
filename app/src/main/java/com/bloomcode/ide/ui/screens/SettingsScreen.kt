@@ -1,5 +1,7 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.ui.components.hairline
+import com.bloomcode.ide.data.AppUiStyle
 import com.bloomcode.ide.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,6 +93,11 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {
                 val dark = LocalIsDark.current
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("UI Style", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BloomChip("Old UI", s.uiStyle == AppUiStyle.OLD, { vm.set(Keys.uiStyle, AppUiStyle.OLD.name) })
+                        BloomChip("New UI", s.uiStyle == AppUiStyle.NEW, { vm.set(Keys.uiStyle, AppUiStyle.NEW.name) })
+                    }
                     Text("Theme", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("System", "Dark", "Light").forEachIndexed { i, l -> BloomChip(l, s.themeMode == i, { vm.set(Keys.themeMode, i) }) }
@@ -245,7 +252,7 @@ private fun RpcPage(vm: IdeViewModel, s: AppSettings, status: RpcStatus, shown: 
 @Composable
 private fun PresenceCard(a: RpcActivity) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BloomLogo(56.dp)

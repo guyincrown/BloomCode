@@ -189,7 +189,7 @@ private fun StepCard(s: Step, number: Int, designs: List<Design>, onEdit: () -> 
             }
             Box {
                 ForgeIconButton(ForgeIcons.More, "More", { menu = true }, tint = Forge.colors.muted)
-                DropdownMenu(menu, { menu = false }, containerColor = Forge.colors.tileHigh) {
+                DropdownMenu(menu, { menu = false }, containerColor = Forge.colors.tileHigh, border = if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) androidx.compose.foundation.BorderStroke(1.dp, Forge.colors.chromeOutline) else null) {
                     DropdownMenuItem({ Text("Move up") }, { menu = false; onUp() }, leadingIcon = { androidx.compose.material3.Icon(ForgeIcons.Up, null) })
                     DropdownMenuItem({ Text("Move down") }, { menu = false; onDown() }, leadingIcon = { androidx.compose.material3.Icon(ForgeIcons.Down, null) })
                     DropdownMenuItem({ Text("Duplicate") }, { menu = false; onCopy() }, leadingIcon = { androidx.compose.material3.Icon(ForgeIcons.Copy, null) })

@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.ui.components.hairline
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -79,7 +80,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }
                     Row(
-                        Modifier.fillMaxWidth().pressBounce(src, 0.97f).clip(BloomShape.card).background(Bloom.colors.tile)
+                        Modifier.fillMaxWidth().pressBounce(src, 0.97f).clip(BloomShape.card).background(Bloom.colors.tile).hairline(BloomShape.card)
                             .combinedClickable(src, androidx.compose.material3.ripple(), onLongClick = { menuFor = p }) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

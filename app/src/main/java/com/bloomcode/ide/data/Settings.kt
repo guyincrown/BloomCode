@@ -17,9 +17,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 
+/** OLD is the default look; NEW is opt-in. Stored by name. */
+enum class AppUiStyle { OLD, NEW }
+
 /** Every field here is read by real code; nothing in Settings is decorative. */
 data class AppSettings(
     // appearance
+    val uiStyle: AppUiStyle = AppUiStyle.OLD,
     val themeMode: Int = 1,              // 0 system, 1 dark, 2 light
     val accent: Int = 0,
     val amoled: Boolean = true,         // dark theme: pure black background
@@ -50,6 +54,7 @@ data class AppSettings(
 }
 
 object Keys {
+    val uiStyle = stringPreferencesKey("ui_style")
     val themeMode = intPreferencesKey("theme_mode")
     val accent = intPreferencesKey("accent")
     val amoled = booleanPreferencesKey("amoled")
@@ -125,6 +130,7 @@ class SettingsRepository(private val context: Context, private val profiles: Pro
     val flow: Flow<AppSettings> = profiles.activeId.flatMapLatest { id -> storeFor(id).data }.map { p ->
         val d = AppSettings(); val r = RpcSettings()
         AppSettings(
+            uiStyle = AppUiStyle.entries.firstOrNull { it.name == p[Keys.uiStyle] } ?: d.uiStyle,
             themeMode = p[Keys.themeMode] ?: d.themeMode,
             accent = p[Keys.accent] ?: d.accent,
             amoled = p[Keys.amoled] ?: d.amoled,

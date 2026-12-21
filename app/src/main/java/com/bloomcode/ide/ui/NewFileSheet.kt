@@ -2,6 +2,7 @@
 
 package com.bloomcode.ide.ui
 
+import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -177,7 +178,7 @@ fun NewFileSheet(
                         items.forEach { k ->
                             val selected = k === kind
                             Column(
-                                Modifier.width(78.dp).clip(RoundedCornerShape(16.dp)).background(Bloom.colors.field)
+                                Modifier.width(78.dp).clip(RoundedCornerShape(16.dp)).background(Bloom.colors.field).hairline(RoundedCornerShape(16.dp))
                                     .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
                                     .clickable { kind = k }.padding(vertical = 10.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -96,7 +96,7 @@ fun DiscordStatusBadge(status: String, modifier: Modifier = Modifier, size: Dp =
  */
 @Composable
 fun DiscordStatusPicker(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bloom.colors.tile).padding(vertical = 4.dp)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Bloom.colors.tile).hairline(RoundedCornerShape(20.dp)).padding(vertical = 4.dp)) {
         DiscordStatuses.forEachIndexed { i, (key, label) ->
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.RadioButton) { onSelect(key) }.padding(horizontal = 18.dp, vertical = 14.dp),

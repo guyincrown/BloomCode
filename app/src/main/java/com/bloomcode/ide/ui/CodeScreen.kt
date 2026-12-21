@@ -2,6 +2,7 @@
 
 package com.bloomcode.ide.ui
 
+import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -99,7 +100,9 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
         if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+        val card = RoundedCornerShape(20.dp)
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (newUi && of != null) Modifier.padding(horizontal = 8.dp).clip(card).hairline(card) else Modifier)) {
             if (of == null) {
                 Explorer(vm, onOpen = { vm.openFile(it) })
             } else {
@@ -186,15 +189,16 @@ fun SheetItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Stri
 @Composable
 private fun TabsRow(vm: IdeViewModel, onAdd: () -> Unit) {
     if (vm.tabs.isEmpty()) return
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         vm.tabs.forEachIndexed { i, t ->
             val selected = i == vm.active
-            val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else Bloom.colors.field, tween(200), label = "tab")
-            val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, tween(200), label = "tabfg")
+            val bg by animateColorAsState(if (!selected) Bloom.colors.field else if (newUi) Bloom.colors.tileHigh else MaterialTheme.colorScheme.onSurface, tween(200), label = "tab")
+            val fg by animateColorAsState(if (selected && !newUi) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, tween(200), label = "tabfg")
             val interaction = remember { MutableInteractionSource() }
             Row(
-                Modifier.pressBounce(interaction, 0.94f).clip(BloomShape.pill).background(bg).clickable(interaction, ripple()) { vm.switchTab(i) }.padding(start = 14.dp, end = 4.dp),
+                Modifier.pressBounce(interaction, 0.94f).clip(BloomShape.pill).background(bg).hairline(BloomShape.pill).clickable(interaction, ripple()) { vm.switchTab(i) }.padding(start = 14.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(t.name, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
@@ -209,7 +213,7 @@ private fun TabsRow(vm: IdeViewModel, onAdd: () -> Unit) {
     val full = vm.tabs.size >= MAX_OPEN_FILES
     Spacer(Modifier.width(8.dp))
     Box(
-        Modifier.size(34.dp).clip(CircleShape).background(Bloom.colors.field)
+        Modifier.size(34.dp).clip(CircleShape).background(Bloom.colors.field).hairline(CircleShape)
             .clickable { if (full) vm.toast("You can have up to $MAX_OPEN_FILES files open at once. Close one to open another.") else onAdd() },
         contentAlignment = Alignment.Center,
     ) {
@@ -226,11 +230,14 @@ private fun StatusRow(of: OpenFile, wrap: Boolean, onLanguage: () -> Unit) {
         var ln = 1; for (i in 0 until p) if (t[i] == '\n') ln++
         ln to (p - (t.lastIndexOf('\n', p - 1) + 1) + 1)
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    Row(Modifier.fillMaxWidth().then(if (newUi) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).clip(BloomShape.pill).background(Bloom.colors.field).hairline(BloomShape.pill) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Ln $line, Col $col", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
         Spacer(Modifier.width(12.dp))
         AnimatedContent(of.dirty, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "saved") { d ->
-            Text(if (d) "● Unsaved" else "✓ Saved", style = MaterialTheme.typography.labelMedium, color = if (d) Bloom.colors.warning else Bloom.colors.success)
+            val tone = if (d) Bloom.colors.warning else Bloom.colors.success
+            Text(if (d) "● Unsaved" else "✓ Saved", (if (newUi) Modifier.clip(BloomShape.pill).background(tone.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 2.dp) else Modifier), style = MaterialTheme.typography.labelMedium, color = tone)
         }
         Spacer(Modifier.weight(1f))
         if (wrap) Tag("Wrap"); if (wrap) Spacer(Modifier.width(6.dp))
@@ -244,7 +251,10 @@ private fun StatusRow(of: OpenFile, wrap: Boolean, onLanguage: () -> Unit) {
 @Composable
 private fun FindBar(vm: IdeViewModel) {
     val f = vm.find
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val card = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+        .then(if (newUi) Modifier.clip(card).background(MaterialTheme.colorScheme.surfaceContainer).hairline(card).padding(8.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BloomTextField(f.query, { f.query = it; vm.recomputeFind() }, Modifier.weight(1f), placeholder = "Find", leading = Icons.Rounded.Search, error = f.error != null,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Search, onImeAction = { vm.findStep(true) })
@@ -347,8 +357,12 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
         LazyColumn((if (onDismiss != null) Modifier.heightIn(max = 560.dp) else Modifier.fillMaxSize()).padding(bottom = 24.dp)) {
             items(if (query.isBlank()) vm.tree else results, key = { it.file.path }) { row ->
                 val interaction = remember { MutableInteractionSource() }
+                val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+                val active = newUi && !row.isDir && vm.activeFile?.file?.path == row.file.path
+                val rowShape = RoundedCornerShape(16.dp)
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (newUi) 2.dp else 0.dp).clip(rowShape)
+                        .then(if (!newUi) Modifier else Modifier.background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Bloom.colors.field).hairline(rowShape))
                         .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
                         .padding(start = (12 + row.depth * 18).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,

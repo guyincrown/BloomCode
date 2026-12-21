@@ -61,6 +61,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     val snack = remember { SnackbarHostState() }
     val ime = WindowInsets.isImeVisible
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
@@ -121,9 +122,10 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 }
             }
             AnimatedVisibility(
-                !ime, Modifier.align(Alignment.BottomCenter),
+                !ime && !newUi, Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(120)),
             ) { FloatingNavBar(Tabs, tab, { select(it.key) }, compact = navScroll.compact) }
+            if (newUi) NewNavigation(Tabs, tab, { select(it.key) }, showDock = !ime, touring = showTutorial)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (ime) 12.dp else NavBarClearance + navBottom).imePadding())
 
             if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {

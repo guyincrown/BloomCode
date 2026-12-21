@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -113,7 +114,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                 val unstaged = st.changes.filter { !it.staged }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "head") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Rounded.AccountTree, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                 Text(st.branch ?: "detached", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -140,7 +141,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                         }
                     }
                     if (st.merging) item(key = "merge") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Merge in progress", style = MaterialTheme.typography.titleMedium)
                             Text("Commit to finish the merge, or abort to go back to your last commit.", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
                             BloomButton("Abort merge", { run("Aborting", block = { git.abortMerge(dir) }) { vm.toast("Merge aborted"); vm.refreshTree() } }, Modifier.fillMaxWidth(), Icons.Rounded.Close, secondary = true, enabled = working == null)
@@ -276,7 +277,7 @@ private fun NoProject(vm: IdeViewModel, bottomInset: Dp, onClone: () -> Unit) {
                 item { BloomButton("Clone repository", onClone, Modifier.fillMaxWidth(), Icons.Rounded.CloudDownload) }
                 item { Text("Open a project", Modifier.padding(start = 8.dp, top = 12.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted) }
                 items(vm.projects, key = { it.id }) { p ->
-                    Row(Modifier.fillMaxWidth().clip(BloomShape.tile).background(Bloom.colors.tile).clickable { vm.openProject(p) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(BloomShape.tile).background(Bloom.colors.tile).hairline(BloomShape.tile).clickable { vm.openProject(p) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
                         Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
@@ -299,7 +300,7 @@ private fun ChangeRow(ch: FileChange, onDiff: () -> Unit, onToggle: () -> Unit, 
     val name = ch.path.substringAfterLast('/')
     val folder = ch.path.substringBeforeLast('/', "")
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.tile).background(Bloom.colors.tile).clickable(onClick = onDiff).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.tile).background(Bloom.colors.tile).hairline(BloomShape.tile).clickable(onClick = onDiff).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
