@@ -173,7 +173,7 @@ object PresenceComposer {
     private fun idleLine(st: PresenceState, s: RpcSettings): Line {
         if (st.section == Section.Forge && !s.privateMode) {
             val fv = Vis(s, st, Category.Bot)
-            if (!fv.hiddenCategory) return Line("Idle", FORGE_STATE, Category.Bot, null, if (fv.elapsed) startOf(st) else null, icon = "forge_idle", forge = true)
+            if (!fv.hiddenCategory) return Line(FORGE_STATE, "Idle", Category.Bot, null, if (fv.elapsed) startOf(st) else null, icon = "forge_idle", forge = true)
         }
         val onHub = st.section == Section.Hub
         val v = Vis(s, st, if (onHub) Category.GitHub else Category.App)
@@ -254,7 +254,8 @@ object PresenceComposer {
             ForgeSpot.Kits -> "forge_ai"; ForgeSpot.Settings -> "forge_settings"; ForgeSpot.About -> RpcAssets.FORGE
             ForgeSpot.Home, null -> RpcAssets.FORGE
         }
-        return Line(details, join(FORGE_STATE, project, detail), cat, null, start, icon = icon, forge = true)
+        // First line is always "Inside BotForge"; the second says what is being done. The small image is the project's language.
+        return Line(FORGE_STATE, join(details, project, detail), cat, f?.lang, start, icon = icon, forge = true)
     }
 
     /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */
@@ -425,8 +426,8 @@ object PresenceComposer {
         return RpcActivity(
             details = safe(l.details) ?: "Working in BloomCode",
             state = safe(state),
-            largeKey = if (l.forge && !s.privateMode) RpcAssets.FORGE_LARGE else RpcAssets.LARGE,
-            largeText = if (l.forge && !s.privateMode) "BotForge · Visual Discord bot builder" else "BloomCode",
+            largeKey = RpcAssets.LARGE,
+            largeText = "BloomCode",
             smallKey = small,
             smallText = when { photo != null -> "Profile"; lang != null -> lang.label; ext != null -> ext.second; small != null -> RpcAssets.actLabels[small]; else -> null },
             startMillis = l.start,

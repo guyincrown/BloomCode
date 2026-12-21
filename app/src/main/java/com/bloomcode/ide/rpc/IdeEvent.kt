@@ -69,5 +69,5 @@ sealed interface IdeEvent {
     data class Profile(val action: ProfileAction) : IdeEvent
 
     /** The user is inside the BotForge portal. [project] is the bot project, [item] the command, event or design being edited. */
-    data class ForgeAt(val spot: ForgeSpot, val project: String?, val item: String? = null, val detail: String? = null) : IdeEvent
+    data class ForgeAt(val spot: ForgeSpot, val project: String?, val item: String? = null, val detail: String? = null, val lang: com.bloomcode.ide.editor.Language? = null) : IdeEvent
 }

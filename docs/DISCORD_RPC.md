@@ -129,3 +129,7 @@ large image = BotForge logo, small image = a BotForge icon, details/state descri
 The small image follows the page: Project `act_workflow`, Command `act_command`, Event `act_event`, Studio `act_embed`, Components v2 `act_components`,
 Exporting and Deploy `act_export`, Hosting `act_host`, Live `act_overlay`, Kits `act_ai`, Settings `act_settings`. Only a harmless descriptor
 such as "5 steps" is sent as detail; private mode sends nothing specific.
+
+**Layout in BotForge:** large image is always the BloomCode logo. First line is always "Inside BotForge". Second line says what you are doing
+(plus project and a short descriptor when shown). The small image is the project's language (TypeScript, JavaScript or Python), or the page icon
+on pages without a project.
