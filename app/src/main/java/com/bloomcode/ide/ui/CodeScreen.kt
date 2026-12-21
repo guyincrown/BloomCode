@@ -166,7 +166,7 @@ private fun ChatGptLogo() {
     val ctx = LocalContext.current
     val bmp = remember { ChatGptFix.icon(ctx)?.toBitmap(96, 96)?.asImageBitmap() }
     if (bmp != null) androidx.compose.foundation.Image(bmp, "ChatGPT", Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
-    else Icon(Icons.Rounded.AutoAwesome, "ChatGPT")
+    else if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) com.bloomcode.ide.ui.components.BrandLogo("chatgpt", Modifier.size(24.dp)) else Icon(Icons.Rounded.AutoAwesome, "ChatGPT")
 }
 
 @Composable
@@ -309,6 +309,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
     var menuFor by remember { mutableStateOf<TreeRow?>(null) }
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(listOf<File>()) }
+    var bulk by remember { mutableStateOf<String?>(null) }
     val settings by vm.settings.collectAsState()
     var query by remember { mutableStateOf("") }
     var addInto by remember { mutableStateOf(f.root) }
@@ -333,7 +334,15 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
             BloomChip("Add", false, { addFiles(f.root) }, leading = Icons.Rounded.UploadFile)
             BloomChip("Select", selecting, { selecting = !selecting; picked = emptyList() }, leading = Icons.Rounded.Checklist)
         }
-        if (selecting && picked.isNotEmpty()) {
+        if (selecting && picked.isNotEmpty() && settings.uiStyle == com.bloomcode.ide.data.AppUiStyle.NEW) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                fun done() { picked = emptyList(); selecting = false }
+                TextButton({ vm.openFiles(picked.filter { it.isFile }); done(); onDismiss?.invoke() }, enabled = picked.any { it.isFile }) { Text("Open") }
+                TextButton({ vm.zip(picked); done() }) { Text("Zip") }
+                TextButton({ bulk = "move" }) { Text("Move") }
+                TextButton({ bulk = "delete" }) { Text("Delete (${picked.size})", color = MaterialTheme.colorScheme.error) }
+            }
+        } else if (selecting && picked.isNotEmpty()) {
             com.bloomcode.ide.ui.components.BloomButton("Open ${picked.size} file${if (picked.size == 1) "" else "s"}", {
                 vm.openFiles(picked); picked = emptyList(); selecting = false; onDismiss?.invoke()
             }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
@@ -363,17 +372,17 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (newUi) 2.dp else 0.dp).clip(rowShape)
                         .then(if (!newUi) Modifier else Modifier.background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Bloom.colors.field).hairline(rowShape))
-                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
+                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir && !(selecting && settings.uiStyle == com.bloomcode.ide.data.AppUiStyle.NEW)) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
                         .padding(start = (12 + row.depth * 18).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val dim = if (row.dimmed) 0.5f else 1f
-                    if (row.isDir) Icon(if (row.expanded) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = dim))
+                    if (row.isDir) Icon(modifier = Modifier.size(22.dp).clickable { vm.toggleFolder(row) }, contentDescription = "Expand", tint = MaterialTheme.colorScheme.primary.copy(alpha = dim), imageVector = if (row.expanded) Icons.Rounded.FolderOpen else Icons.Rounded.Folder)
                     else FileBadge(row.file.name, 22.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(if (query.isBlank()) row.file.name else f.rel(row.file), Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface.copy(alpha = dim)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!row.isDir && vm.tabs.any { it.file.path == row.file.path && it.dirty }) Tag("unsaved")
-                    if (selecting && !row.isDir && row.file in picked) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    if (selecting && row.file in picked) Icon(Icons.Rounded.CheckCircle, "Selected", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     if (row.isDir) IconButton(onClick = { dialog = FileDialog.NewFile(row.file) }) { Icon(Icons.Rounded.Add, "New file in ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                     IconButton(onClick = { menuFor = row }) { Icon(Icons.Rounded.MoreVert, "Actions for ${row.file.name}", Modifier.size(20.dp), tint = Bloom.colors.muted) }
                 }
@@ -388,6 +397,17 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
     }
     if (onDismiss != null) BloomSheet(onDismiss) { list() } else Column(Modifier.fillMaxSize()) { list() }
 
+    // A picked folder already carries its picked children.
+    val tops = picked.filter { p -> picked.none { it != p && p.path.startsWith(it.path + File.separator) } }
+    fun endBulk() { bulk = null; picked = emptyList(); selecting = false }
+    if (bulk == "delete") ConfirmDialog("Delete ${tops.size} items?", "Folders are deleted with everything in them.", "Delete", { tops.forEach(vm::delete); endBulk() }, { bulk = null }, destructive = true)
+    if (bulk == "move") BloomSheet({ bulk = null }) {
+        LazyColumn(Modifier.heightIn(max = 480.dp).padding(bottom = 24.dp)) {
+            items(vm.folders().filter { d -> tops.none { d.path == it.path || d.path.startsWith(it.path + File.separator) } }) { dir ->
+                SheetItem(Icons.Rounded.Folder, if (dir == f.root) "Project root" else f.rel(dir), null) { tops.forEach { vm.move(it, dir) }; endBulk() }
+            }
+        }
+    }
     menuFor?.let { row ->
         BloomSheet({ menuFor = null }) {
             Text(row.file.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 1)

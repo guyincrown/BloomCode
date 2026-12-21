@@ -304,6 +304,20 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun zip(items: List<File>) {
+        val root = files?.root ?: return
+        io("Zipping", {
+            var out = File(root, "archive.zip"); var n = 2
+            while (out.exists()) out = File(root, "archive-${n++}.zip")
+            java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { z ->
+                items.flatMap { it.walkTopDown().filter { c -> c.isFile && c != out }.toList() }.distinct().forEach { c ->
+                    z.putNextEntry(java.util.zip.ZipEntry(c.relativeTo(root).invariantSeparatorsPath)); c.inputStream().use { it.copyTo(z) }; z.closeEntry()
+                }
+            }
+            out.name
+        }) { toast("Created $it"); refreshTree() }
+    }
+
     fun delete(target: File) {
         val f = files ?: return
         val isDir = target.isDirectory

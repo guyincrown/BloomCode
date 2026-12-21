@@ -2,6 +2,10 @@
 
 package com.bloomcode.ide.ui.components
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -146,12 +150,22 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val settings = LocalSettings.current
     val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
     val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
+    val new = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val down by interaction.collectIsPressedAsState()
+    val drop by animateDpAsState(if (down && settings.animations) 4.dp else 0.dp, tween(70), label = "drop")
+    val edge = androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.28f)
     Button(
         onClick = {
             if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         }, enabled = enabled, interactionSource = interaction,
-        modifier = modifier.heightIn(min = 48.dp).pressBounce(interaction, 0.94f), shape = BloomShape.pill,
+        modifier = if (!new || !enabled) modifier.heightIn(min = 48.dp).pressBounce(interaction, 0.94f) else modifier.padding(bottom = 4.dp).heightIn(min = 48.dp)
+            .graphicsLayer { translationY = drop.toPx() }
+            .drawBehind {
+                val inset = 4.dp.toPx() // Material adds touch padding around the 40-48dp pill
+                val d = 4.dp.toPx() - drop.toPx()
+                drawRoundRect(edge, androidx.compose.ui.geometry.Offset(0f, d), androidx.compose.ui.geometry.Size(size.width, size.height), androidx.compose.ui.geometry.CornerRadius(inset * 6))
+            }, shape = BloomShape.pill,
         colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg, disabledContainerColor = Bloom.colors.field, disabledContentColor = Bloom.colors.placeholder),
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
     ) {

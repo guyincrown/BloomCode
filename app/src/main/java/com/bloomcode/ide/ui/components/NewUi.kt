@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.bloomcode.ide.ui.components
 
@@ -29,6 +29,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.bloomcode.ide.data.AppUiStyle
 import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.LocalSettings
@@ -62,11 +66,11 @@ fun StackedSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> U
 
 /** Pill that resizes and cross-fades when its text or icon changes. */
 @Composable
-fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
     val anim = LocalSettings.current.animations
     Row(
         modifier.height(48.dp).clip(CircleShape).background(Bloom.colors.tileHigh).border(1.dp, Bloom.colors.chromeOutline, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(role = Role.Button, onLongClick = onHold, onClick = onClick)
             .then(if (anim) Modifier.animateContentSize(spring(0.75f, 400f)) else Modifier).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -86,6 +90,12 @@ fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, on
 @Composable
 fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, showDock: Boolean, touring: Boolean = false) {
     var open by remember { mutableStateOf(false) }
+    var wheel by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val streak = remember { dailyStreak(ctx) }
+    val haptic = LocalHapticFeedback.current
+    val vm: com.bloomcode.ide.ui.IdeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val anim = LocalSettings.current.animations
     val index = tabs.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
     val current = tabs[index]
@@ -96,10 +106,26 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
         ) {
             BloomIconButton(Icons.Rounded.Menu, "Open sidebar", { open = true }, Modifier.hairline(CircleShape), size = 48.dp)
-            MorphPill(current.selectedIcon, current.label, if (touring) Modifier.width(172.dp) else Modifier) { open = true }
+            MorphPill(current.selectedIcon, current.label, if (touring) Modifier.width(172.dp) else Modifier, onHold = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); wheel = true }) { open = true }
             val onSettings = current.key == "settings"
             val target = tabs.firstOrNull { it.key == if (onSettings) tabs.first().key else "settings" } ?: tabs.first()
             BloomIconButton(if (onSettings) Icons.Rounded.Home else Icons.Rounded.Settings, target.label, { onSelect(target) }, Modifier.hairline(CircleShape), size = 48.dp)
+        }
+        BackHandler(wheel) { wheel = false }
+        val spin by animateFloatAsState(if (wheel) 1f else 0f, if (anim) spring(0.65f, 380f) else snap(), label = "wheel")
+        if (wheel) {
+            Box(Modifier.fillMaxSize().background(Bloom.colors.scrim).clickable(remember { MutableInteractionSource() }, null) { wheel = false })
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 180.dp).size(64.dp)) {
+                tabs.forEachIndexed { i, t ->
+                    val a = Math.toRadians(i * 360.0 / tabs.size - 90)
+                    Column(Modifier.align(Alignment.Center).requiredSize(72.dp)
+                        .graphicsLayer { translationX = (Math.cos(a) * 112.dp.toPx() * spin).toFloat(); translationY = (Math.sin(a) * 112.dp.toPx() * spin).toFloat(); scaleX = 0.4f + 0.6f * spin; scaleY = scaleX }
+                        .clip(CircleShape).background(if (t.key == current.key) MaterialTheme.colorScheme.primaryContainer else Bloom.colors.tileHigh)
+                        .clickable { wheel = false; onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(t.icon, null); Text(t.label, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
         }
         AnimatedVisibility(open, enter = if (anim) fadeIn() else EnterTransition.None, exit = if (anim) fadeOut() else ExitTransition.None) {
             Box(Modifier.fillMaxSize().background(Bloom.colors.scrim).clickable(remember { MutableInteractionSource() }, null) { open = false })
@@ -113,7 +139,7 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
             val y by animateDpAsState(52.dp * index, if (anim) spring(0.7f, 400f) else snap(), label = "indicator")
             Column(
                 Modifier.statusBarsPadding().navigationBarsPadding().padding(12.dp).width(264.dp).fillMaxHeight()
-                    .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, Bloom.colors.chromeOutline, shape)
+                    .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).border(1.dp, Bloom.colors.chromeOutline, shape)
                     .clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(12.dp),
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -133,6 +159,22 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
                             }
                         }
                     }
+                }
+                Spacer(Modifier.height(16.dp)); HorizontalDivider()
+                BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = "Search projects")
+                Text("Recent projects", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                vm.projects.filter { it.name.contains(query, true) }.sortedByDescending { it.lastOpened }.take(4).forEach { p ->
+                    Row(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).clickable { vm.openProject(p); open = false }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (p.id == vm.current?.id) MaterialTheme.colorScheme.primary else Bloom.colors.placeholder))
+                        Spacer(Modifier.width(14.dp)); Text(p.name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                StreakCard(streak)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Dark mode", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    BloomSwitch(MaterialTheme.colorScheme.surface.luminance() < 0.5f, { vm.set(com.bloomcode.ide.data.Keys.themeMode, if (it) 1 else 2) })
                 }
             }
         }
@@ -172,4 +214,28 @@ fun BloomAlert(
         containerColor = if (new) Bloom.colors.tileHigh else containerColor,
         tonalElevation = if (new) 0.dp else AlertDialogDefaults.TonalElevation, properties = properties,
     )
+}
+
+/** Counts consecutive local days the app was opened. */
+private fun dailyStreak(ctx: android.content.Context): Int {
+    val prefs = ctx.getSharedPreferences("streak", 0)
+    val now = System.currentTimeMillis()
+    val today = (now + java.util.TimeZone.getDefault().getOffset(now)) / 86_400_000L
+    val last = prefs.getLong("day", -1L)
+    val count = when (last) { today -> prefs.getInt("count", 1); today - 1 -> prefs.getInt("count", 0) + 1; else -> 1 }
+    prefs.edit().putLong("day", today).putInt("count", count).apply()
+    return count
+}
+
+@Composable
+private fun StreakCard(days: Int) {
+    val orange = Color(0xFFFF9600)
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().border(2.dp, orange.copy(alpha = 0.5f), shape).padding(14.dp)) {
+        Text("🔥 $days day streak", color = orange, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val filled = (days - 1) % 7 + 1
+            repeat(7) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (it < filled) orange else Bloom.colors.field)) }
+        }
+    }
 }
