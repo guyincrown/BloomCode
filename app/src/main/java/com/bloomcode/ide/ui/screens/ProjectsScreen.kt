@@ -54,12 +54,15 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
             BloomIconButton(Icons.Rounded.FileDownload, "Import", { showImport = true })
             BloomIconButton(Icons.Rounded.Add, "New project", { showNew = true })
         })
-        ModeSwitch(false, { onOpenForge() }, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        // Mode switch and search share one row: the search icon sits at the right and opens sideways, so there is no empty strip.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ModeSwitch(false, { onOpenForge() })
+            if (vm.projects.size > 3) ExpandingSearch(query, { query = it }, "Search projects", Modifier.weight(1f))
+        }
         when {
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true }, mood = BloomMood.Wave)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (vm.projects.size > 3) item { ExpandingSearch(query, { query = it }, "Search projects") }
                 items(vm.projects.filter { vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true) }, key = { it.id }) { p ->
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }
