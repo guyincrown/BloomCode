@@ -4,9 +4,7 @@ name: Build Windows desktop app
 # the same number as the APK, so bumping it there updates the Windows build too.
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
+  # Manual only for now. Run it from the Actions tab when you want a build.
   workflow_dispatch:
 
 permissions:

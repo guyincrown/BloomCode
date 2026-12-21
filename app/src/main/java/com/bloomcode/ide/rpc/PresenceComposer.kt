@@ -29,7 +29,7 @@ object RpcAssets {
     /** Asset key -> file name in github.com/guyincrown/BloomCodeassets (see docs/DISCORD_RPC.md). Also holds the Python icon. */
     private val forgeFiles = mapOf(
         FORGE_LARGE to "IMG_20261218_234849.jpg", "lang_python" to "forge_lang_py.png",
-        "forge_bots" to "act_bots.png", "forge_workflow" to "act_workflow.png", "forge_command" to "act_command.png", "forge_event" to "act_event.png",
+        "forge_bots" to "forge_logo.png", "forge_workflow" to "act_workflow.png", "forge_command" to "act_command.png", "forge_event" to "act_event.png",
         "forge_embed" to "act_embed.png", "forge_components" to "act_components.png", "forge_export" to "act_export.png", "forge_host" to "act_host.png",
         "forge_idle" to "act_idle.png", "forge_ai" to "act_ai.png", "forge_overlay" to "act_overlay.png", "forge_settings" to "act_settings.png",
         "forge_variables" to "act_variables.png", "forge_webhook" to "act_webhook.png",
@@ -255,7 +255,11 @@ object PresenceComposer {
             ForgeSpot.Home, null -> RpcAssets.FORGE
         }
         // First line is always "Inside BotForge"; the second says what is being done. The small image is the project's language.
-        return Line(FORGE_STATE, join(details, project, detail), cat, f?.lang, start, icon = icon, forge = true)
+        // Discord cuts the second line at roughly 34 characters, so drop the least important parts until it fits.
+        val max = 34
+        val state = listOf(join(details, project, detail), join(details, project), join(details, detail), details)
+            .firstOrNull { it != null && it.length <= max } ?: details.take(max - 1) + "…"
+        return Line(FORGE_STATE, state, cat, f?.lang, start, icon = icon, forge = true)
     }
 
     /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */
