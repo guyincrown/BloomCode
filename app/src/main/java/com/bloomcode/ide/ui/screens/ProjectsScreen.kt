@@ -72,11 +72,14 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
             ) { ModeSwitch(false, { onOpenForge() }) }
             if (vm.projects.size > 3) ExpandingSearch(query, { query = it }, "Search projects", Modifier.weight(1f), onOpenChange = { searchOpen = it })
         }
+        val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+        val now = if (newUi && query.isBlank()) vm.projects.firstOrNull { it.id == vm.current?.id } else null
         when {
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true }, mood = BloomMood.Wave)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(vm.projects.filter { vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true) }, key = { it.id }) { p ->
+                if (now != null) item(key = "now") { NowCard(vm, now, { vm.openProject(now); onOpened() }, { menuFor = now }) }
+                items(vm.projects.filter { it.id != now?.id && (vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true)) }, key = { it.id }) { p ->
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }
                     Row(
@@ -87,7 +90,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
-                            Text("${if (p.template == com.bloomcode.ide.forge.ForgeBridge.TEMPLATE) "BotForge" else Templates.byId(p.template).title} · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+                            Text("${if (p.template == com.bloomcode.ide.forge.ForgeBridge.TEMPLATE) "BotForge" else Templates.byId(p.template).title} · ${if (newUi) ago(p.lastOpened) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
                         }
                         if (isCurrent) Tag("open")
                         BloomIconButton(Icons.Rounded.MoreVert, "Project options", { menuFor = p }, filled = false)

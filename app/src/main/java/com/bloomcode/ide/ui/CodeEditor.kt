@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -359,7 +360,7 @@ private fun SymbolKey(label: String, wide: Boolean = false, onClick: () -> Unit)
     val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier.height(36.dp).widthIn(min = if (wide) 52.dp else 38.dp).pressBounce(interaction, 0.9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .background(Bloom.colors.tileHigh).clickable(interaction, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 10.dp),
+            .background(Bloom.colors.tileHigh).hairline(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(interaction, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
 }
@@ -375,7 +376,7 @@ fun SuggestionStrip(of: OpenFile, vm: IdeViewModel) {
         for (s in result.items) {
             val interaction = remember { MutableInteractionSource() }
             Row(
-                Modifier.height(36.dp).pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                Modifier.height(36.dp).pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)).hairline(BloomShape.pill)
                     .clickable(interaction, androidx.compose.material3.ripple()) { vm.applySuggestion(of, result.prefix, s) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

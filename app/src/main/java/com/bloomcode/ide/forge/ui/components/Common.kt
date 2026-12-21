@@ -168,7 +168,8 @@ fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Forge.colors
 
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary, size: Dp = 36.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Forge.colors.tileHigh), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), tint = tint) }
+    val new = (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW)
+    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(if (new) Color.Transparent else Forge.colors.tileHigh), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), tint = if (new && tint == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onSurface else tint) }
 }
 
 @Composable

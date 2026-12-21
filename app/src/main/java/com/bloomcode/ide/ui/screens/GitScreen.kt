@@ -112,6 +112,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
             if (st == null) LoadingState() else {
                 val staged = st.changes.filter { it.staged }
                 val unstaged = st.changes.filter { !it.staged }
+                val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "head") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -163,6 +164,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             }, Modifier.fillMaxWidth(), Icons.Rounded.North, secondary = true, enabled = working == null)
                         }
                     }
+                    if (newUi && st.changes.isNotEmpty()) item(key = "bar") { com.bloomcode.ide.ui.components.ChangeBar(st.changes) }
                     if (st.changes.isEmpty() && !st.merging) item(key = "clean") {
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             BloomSpot(BloomMood.Hop, size = 96.dp)

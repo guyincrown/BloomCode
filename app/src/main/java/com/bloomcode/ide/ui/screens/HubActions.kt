@@ -100,10 +100,7 @@ private fun stateColor(status: String, conclusion: String): Color = when {
 fun ActionsSection(hub: HubViewModel, tools: ToolsViewModel, rv: RepoViewModel, inset: Dp) {
     RepoScope(hub, tools, rv, inset, actions = { name ->
         val on = name in tools.watched
-        BloomIconButton(
-            if (on) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (on) "Stop watching in the background" else "Watch in the background",
-            { tools.toggleWatch(name) }, tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
+        com.bloomcode.ide.ui.components.BloomStar(on, if (on) "Stop watching in the background" else "Watch in the background") { tools.toggleWatch(name) }
     }) { repo -> ActionsBody(tools, repo, inset) }
 }
 

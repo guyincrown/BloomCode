@@ -302,8 +302,8 @@ fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onCl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
-        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (LocalUiStyle.current == AppUiStyle.NEW) Color.Transparent else Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else if (LocalUiStyle.current == AppUiStyle.NEW) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
