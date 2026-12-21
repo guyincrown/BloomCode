@@ -216,16 +216,16 @@ fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
+fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, destructive: Boolean = false) {
     Row(
         modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(22.dp)).let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon)
+        IconBadge(icon, tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
         }
         if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
@@ -233,15 +233,7 @@ fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onCl
 }
 
 @Composable
-fun ForgeSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    Switch(
-        checked = checked, onCheckedChange = onChange, enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = Forge.colors.muted, uncheckedTrackColor = Forge.colors.tileHigh, uncheckedBorderColor = Color.Transparent,
-        ),
-    )
-}
+fun ForgeSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) = com.bloomcode.ide.ui.components.SquashSwitch(checked, onChange, enabled)
 
 @Composable
 fun SwitchRow(icon: ImageVector, title: String, subtitle: String? = null, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {

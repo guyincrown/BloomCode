@@ -189,7 +189,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                 branches.forEach { b ->
                     SettingsRow(if (b.current) Icons.Rounded.CheckCircle else Icons.Rounded.AccountTree, b.name, if (b.remote) "remote" else if (b.current) "current" else null,
                         onClick = if (b.current || b.remote) null else ({ sheet = null; guardTabs(vm) { run("Switching", block = { git.checkout(dir, b.name) }) { RpcManager.post(IdeEvent.Git(GitAction.BranchSwitched)); vm.refreshTree() } } }),
-                        trailing = if (!b.current && !b.remote) ({ BloomIconButton(Icons.Rounded.Delete, "Delete ${b.name}", { sheet = null; run("Deleting", block = { git.deleteBranch(dir, b.name) }) {} }, filled = false) }) else null)
+                        trailing = if (!b.current && !b.remote) ({ BloomIconButton(Icons.Rounded.Delete, "Delete ${b.name}", { sheet = null; run("Deleting", block = { git.deleteBranch(dir, b.name) }) {} }, filled = false, tint = MaterialTheme.colorScheme.error) }) else null)
                 }
                 BloomTextField(newBranch, { newBranch = it }, placeholder = "New branch name")
                 BloomButton("Create and switch", {

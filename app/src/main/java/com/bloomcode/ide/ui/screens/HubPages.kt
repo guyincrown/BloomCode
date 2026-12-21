@@ -153,7 +153,7 @@ fun SecretsSection(hub: HubViewModel, tools: ToolsViewModel, rv: RepoViewModel, 
             items(tools.secrets, key = { it }) { n ->
                 SettingsCard {
                     SettingsRow(Icons.Rounded.Lock, n, "Value hidden",
-                        trailing = { BloomIconButton(Icons.Rounded.Delete, "Delete $n", { deleting = n }, filled = false, size = 36.dp) })
+                        trailing = { BloomIconButton(Icons.Rounded.Delete, "Delete $n", { deleting = n }, filled = false, size = 36.dp, tint = MaterialTheme.colorScheme.error) })
                 }
             }
         }

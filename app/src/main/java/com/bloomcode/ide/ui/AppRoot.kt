@@ -33,6 +33,7 @@ import com.bloomcode.ide.rpc.Section
 import com.bloomcode.ide.ui.components.*
 import com.bloomcode.ide.ui.screens.*
 import com.bloomcode.ide.ui.theme.LocalMessage
+import com.bloomcode.ide.ui.theme.canvasBackdrop
 
 private val Tabs = listOf(
     NavTab("projects", "Projects", Icons.Outlined.Folder, Icons.Rounded.Folder),
@@ -53,7 +54,9 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf("projects") }
     var previewPath by remember { mutableStateOf<String?>(null) }
     // BotForge is a portal inside BloomCode: a full-screen layer over the tabs. Leaving it returns to the tab the user came from.
-    var forgeOpen by rememberSaveable { mutableStateOf(false) }
+    var forgeOpenState by rememberSaveable { mutableStateOf(com.bloomcode.ide.forge.data.Prefs.settings.value.mode == "forge") }
+    val forgeOpen = forgeOpenState
+    val setForge: (Boolean) -> Unit = { v -> forgeOpenState = v; com.bloomcode.ide.forge.data.Prefs.update { it.copy(mode = if (v) "forge" else "bloom") } }
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     val snack = remember { SnackbarHostState() }
     val ime = WindowInsets.isImeVisible
@@ -85,14 +88,14 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     val inset = if (ime) 0.dp else NavBarClearance + navBottom - 0.dp
     CompositionLocalProvider(LocalMessage provides { vm.toast(it) }) {
         // Watches every touch (without consuming it) so Discord only shows "Idle" after a real pause, not while reading or scrolling.
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
+        Box(Modifier.fillMaxSize().canvasBackdrop().pointerInput(Unit) {
             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); RpcManager.touch() } }
         }) {
             Box(Modifier.fillMaxSize().imePadding()) {
                 AnimatedContent(tab, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {
                         when (t) {
-                            "projects" -> ProjectsScreen(vm, inset, onOpenForge = { forgeOpen = true }) { select("code") }
+                            "projects" -> ProjectsScreen(vm, inset, onOpenForge = { setForge(true) }) { select("code") }
                             "code" -> CodeScreen(
                                 vm, inset,
                                 onRun = { of ->
@@ -126,9 +129,10 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
 
             AnimatedVisibility(forgeOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(140))) {
                 com.bloomcode.ide.forge.ui.ForgePortal(
-                    onExit = { forgeOpen = false; vm.reloadProjects(); RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))) },
-                    onOpenInCode = { id, rel -> forgeOpen = false; vm.openBotProject(id, rel); select("code") },
-                    onOpenTerminal = { id -> forgeOpen = false; vm.openBotProject(id, null); select("terminal") },
+                    vm = vm,
+                    onExit = { setForge(false); vm.reloadProjects(); RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))) },
+                    onOpenInCode = { id, rel -> setForge(false); vm.openBotProject(id, rel); select("code") },
+                    onOpenTerminal = { id -> setForge(false); vm.openBotProject(id, null); select("terminal") },
                 )
             }
 

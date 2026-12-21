@@ -20,6 +20,14 @@ class HubPrefs(private val ctx: Context, private val profileId: () -> String = {
         get() = sp.getBoolean("notify_bot", true)
         set(v) { sp.edit().putBoolean("notify_bot", v).apply() }
 
+    /** Connected Discord bots as JSON (id, name, avatar, linked BotForge project). The tokens are in SecretStore, never here. */
+    var botsJson: String
+        get() = sp.getString("bots_json", "[]") ?: "[]"
+        set(v) { sp.edit().putString("bots_json", v).apply() }
+    var selectedBot: String
+        get() = sp.getString("bot_selected", "") ?: ""
+        set(v) { sp.edit().putString("bot_selected", v).apply() }
+
     /** Repositories whose latest Actions run is checked in the background. */
     var watched: Set<String>
         get() = HashSet(sp.getStringSet("watched", emptySet()) ?: emptySet())

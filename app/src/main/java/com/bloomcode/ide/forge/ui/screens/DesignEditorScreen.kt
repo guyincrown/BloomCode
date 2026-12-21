@@ -32,9 +32,21 @@ import com.bloomcode.ide.forge.ui.theme.Forge
 
 private val Palette = listOf(0xFF7A3D, 0x5865F2, 0x57F287, 0xFEE75C, 0xEB459E, 0xED4245, 0x5FD3C4, 0xFFFFFF)
 
-/** Swatches only. The first one is "none": embeds keep Discord's default grey bar, Components v2 containers get no accent bar. */
+/** Parses what the user typed: "#5865F2" or "5865F2". Null while it is not a complete 6-digit colour yet. */
+internal fun parseHexInput(text: String): Int? {
+    val t = text.trim().removePrefix("#")
+    return if (t.length == 6) t.toIntOrNull(16) else null
+}
+
+/**
+ * Swatches plus a hex field. The first swatch is "none": embeds keep Discord's default grey bar, Components v2 containers get no accent bar.
+ * Type any colour in the field (with or without #) and it applies as soon as it is complete.
+ */
 @Composable
 private fun ColorPicker(color: Int, label: String, noneHint: String, onChange: (Int) -> Unit) {
+    // The text is kept locally so a half-typed value is never thrown away; it follows the colour when a swatch is tapped.
+    var hex by remember(color) { mutableStateOf(if (color < 0) "" else "%06X".format(color and 0xFFFFFF)) }
+    val parsed = parseHexInput(hex)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -48,7 +60,20 @@ private fun ColorPicker(color: Int, label: String, noneHint: String, onChange: (
                     .clickable { onChange(c) })
             }
         }
-        if (color < 0) Text(noneHint, style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(if (parsed != null) Color(0xFF000000.toInt() or parsed) else Color(0xFF4E5058))
+                .border(1.dp, Forge.colors.divider, CircleShape))
+            ForgeTextField(
+                hex, { v ->
+                    val clean = v.removePrefix("#").filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }.take(6).uppercase()
+                    hex = clean
+                    parseHexInput(clean)?.let { c -> if (c != (color and 0xFFFFFF) || color < 0) onChange(c) }
+                },
+                "Hex colour", Modifier.weight(1f), placeholder = "5865F2", mono = true,
+            )
+        }
+        if (hex.isNotEmpty() && parsed == null) Text("Type 6 hex digits, like 5865F2 (0-9 and A-F).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        else if (color < 0) Text(noneHint, style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
     }
 }
 
@@ -103,7 +128,7 @@ private fun EmbedForm(e: EmbedSpec, onChange: (EmbedSpec) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Inline", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         ForgeSwitch(f.inline, { v -> onChange(e.copy(fields = e.fields.mapIndexed { j, x -> if (j == i) x.copy(inline = v) else x })) })
-                        ForgeIconButton(ForgeIcons.Trash, "Remove field", { onChange(e.copy(fields = e.fields.filterIndexed { j, _ -> j != i })) }, tint = Forge.colors.muted)
+                        ForgeIconButton(ForgeIcons.Trash, "Remove field", { onChange(e.copy(fields = e.fields.filterIndexed { j, _ -> j != i })) }, tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -125,7 +150,7 @@ private fun V2Form(v: V2Spec, onChange: (V2Spec) -> Unit) {
                         Text(n.type.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         ForgeIconButton(ForgeIcons.Up, "Move up", { if (i > 0) onChange(v.copy(nodes = v.nodes.toMutableList().also { it.add(i - 1, it.removeAt(i)) })) }, tint = Forge.colors.muted)
                         ForgeIconButton(ForgeIcons.Down, "Move down", { if (i < v.nodes.lastIndex) onChange(v.copy(nodes = v.nodes.toMutableList().also { it.add(i + 1, it.removeAt(i)) })) }, tint = Forge.colors.muted)
-                        ForgeIconButton(ForgeIcons.Trash, "Remove", { onChange(v.copy(nodes = v.nodes.filter { it.id != n.id })) }, tint = Forge.colors.muted)
+                        ForgeIconButton(ForgeIcons.Trash, "Remove", { onChange(v.copy(nodes = v.nodes.filter { it.id != n.id })) }, tint = MaterialTheme.colorScheme.error)
                     }
                     when (n.type) {
                         V2Type.Text -> ForgeTextField(n.text, { t -> setNode(n.id) { it.copy(text = t) } }, "Text (## heading, **bold**, …)", singleLine = false, minLines = 2)

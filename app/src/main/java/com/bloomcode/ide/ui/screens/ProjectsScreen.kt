@@ -50,11 +50,11 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
 
     Column(Modifier.fillMaxSize()) {
         BloomTopBar("Projects", subtitle = vm.busy ?: vm.current?.let { "Open: ${it.name}" }, actions = {
-            BloomIconButton(Icons.Rounded.SmartToy, "BotForge", onOpenForge)
             BloomIconButton(Icons.Rounded.CloudDownload, "Clone from GitHub", { showClone = true })
             BloomIconButton(Icons.Rounded.FileDownload, "Import", { showImport = true })
             BloomIconButton(Icons.Rounded.Add, "New project", { showNew = true })
         })
+        ModeSwitch(false, { onOpenForge() }, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         when {
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true }, mood = BloomMood.Wave)
@@ -96,7 +96,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                 Text(p.name, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
                 SettingsRow(Icons.Rounded.Edit, "Rename", onClick = { menuFor = null; renameFor = p })
                 SettingsRow(Icons.Rounded.IosShare, "Export", "ZIP or folder", onClick = { menuFor = null; exportChoice = p })
-                SettingsRow(Icons.Rounded.Delete, "Delete", null, onClick = { menuFor = null; deleteFor = p })
+                SettingsRow(Icons.Rounded.Delete, "Delete", null, onClick = { menuFor = null; deleteFor = p }, destructive = true)
             }
         }
     }

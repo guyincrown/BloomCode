@@ -330,7 +330,7 @@ fun ProfileSection(vm: IdeViewModel, hub: HubViewModel, inset: Dp) {
         SettingsCard {
             SettingsRow(Icons.Rounded.IosShare, "Export profile (JSON)", "Profile and settings only, no secrets", onClick = { exportProfile.launch("bloomcode-profile-${active.name.lowercase().replace(Regex("[^a-z0-9]+"), "-")}.json") })
             SettingsRow(Icons.Rounded.FileOpen, "Import profile (JSON)", "Adds it as a new profile", onClick = { importProfile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
-            if (profiles.size > 1) SettingsRow(Icons.Rounded.Delete, "Delete this profile", "Removes its settings and GitHub login from this device", onClick = { deleteDialog = true })
+            if (profiles.size > 1) SettingsRow(Icons.Rounded.Delete, "Delete this profile", "Removes its settings and GitHub login from this device", onClick = { deleteDialog = true }, destructive = true)
         }
     }
 

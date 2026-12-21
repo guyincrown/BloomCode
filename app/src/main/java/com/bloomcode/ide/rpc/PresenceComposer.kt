@@ -21,13 +21,18 @@ object RpcAssets {
     const val FORGE = "forge_bots"
     /** Large image while the user is inside the BotForge portal. */
     const val FORGE_LARGE = "botforge_large"
-    private const val FORGE_RAW = "https://raw.githubusercontent.com/guyincrown/BotForgeAssets/main/"
-    /** Asset key -> file name in github.com/guyincrown/BotForgeAssets (see docs/DISCORD_RPC.md). Also holds the Python icon. */
+    /**
+     * Every BotForge image lives in the same public repo as the BloomCode ones: github.com/guyincrown/BloomCodeassets (branch main).
+     * (They used to point at a separate "BotForgeAssets" repo that does not exist, which is why the small images never showed.)
+     */
+    private const val FORGE_RAW = "https://raw.githubusercontent.com/guyincrown/BloomCodeassets/main/"
+    /** Asset key -> file name in github.com/guyincrown/BloomCodeassets (see docs/DISCORD_RPC.md). Also holds the Python icon. */
     private val forgeFiles = mapOf(
         FORGE_LARGE to "IMG_20261218_234849.jpg", "lang_python" to "forge_lang_py.png",
         "forge_bots" to "act_bots.png", "forge_workflow" to "act_workflow.png", "forge_command" to "act_command.png", "forge_event" to "act_event.png",
         "forge_embed" to "act_embed.png", "forge_components" to "act_components.png", "forge_export" to "act_export.png", "forge_host" to "act_host.png",
-        "forge_idle" to "act_idle.png",
+        "forge_idle" to "act_idle.png", "forge_ai" to "act_ai.png", "forge_overlay" to "act_overlay.png", "forge_settings" to "act_settings.png",
+        "forge_variables" to "act_variables.png", "forge_webhook" to "act_webhook.png",
     )
     /** Public https image for the small icon on the Profile page (the GitHub avatar when signed in). Set by the app. */
     @Volatile var profileImageUrl: String? = null
@@ -63,7 +68,8 @@ object RpcAssets {
         "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
         "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile", "forge_workflow" to "BotForge project", "forge_command" to "BotForge command", "forge_event" to "BotForge event",
         "forge_embed" to "BotForge embed", "forge_components" to "BotForge Components v2", "forge_export" to "BotForge export", "forge_host" to "BotForge hosting",
-        "forge_idle" to "BotForge idle", FORGE to "BotForge",
+        "forge_idle" to "BotForge idle", FORGE to "BotForge", "forge_ai" to "BotForge starter kits", "forge_overlay" to "BotForge live",
+        "forge_settings" to "BotForge settings", "forge_variables" to "BotForge variables", "forge_webhook" to "BotForge webhook",
     )
 
     /** Languages BloomCode has no editor mode for, recognised by file extension only (the name itself is never sent). */
@@ -223,22 +229,32 @@ object PresenceComposer {
         val f = st.forge
         val item = if (v.file != null) clean(f?.item) else null
         val project = if (v.project != null) clean(f?.project) else null
+        // A short, harmless descriptor ("Slash command", "5 steps", "Embed"). Never a name, a token or a message.
+        val detail = f?.detail?.filter { !it.isISOControl() }?.take(40)?.takeIf { it.length >= 2 }
         val details = when (f?.spot) {
             ForgeSpot.Project -> "Building a Discord bot"
             ForgeSpot.Command -> if (item != null) "Editing command $item" else "Editing a bot command"
             ForgeSpot.Event -> if (item != null) "Editing event $item" else "Editing a bot event"
             ForgeSpot.Studio -> "Browsing the Studio"
-            ForgeSpot.Design -> if (item != null) "Designing $item" else "Designing a message"
+            ForgeSpot.Design -> if (item != null) "Designing embed $item" else "Designing an embed"
+            ForgeSpot.DesignV2 -> if (item != null) "Designing layout $item" else "Designing a Components v2 layout"
             ForgeSpot.Exporting -> "Exporting a bot project"
             ForgeSpot.Hosting -> "Hosting a Discord bot"
+            ForgeSpot.Live -> "Monitoring a live Discord bot"
+            ForgeSpot.Deploy -> "Syncing a bot to GitHub"
+            ForgeSpot.Kits -> "Picking bot starter kits"
+            ForgeSpot.Settings -> "Tuning BotForge settings"
+            ForgeSpot.About -> "Reading about BotForge"
             ForgeSpot.Home, null -> "Browsing bot projects"
         }
         val icon = when (f?.spot) {
             ForgeSpot.Project -> "forge_workflow"; ForgeSpot.Command -> "forge_command"; ForgeSpot.Event -> "forge_event"
-            ForgeSpot.Studio -> "forge_embed"; ForgeSpot.Design -> "forge_components"; ForgeSpot.Exporting -> "forge_export"
-            ForgeSpot.Hosting -> "forge_host"; ForgeSpot.Home, null -> RpcAssets.FORGE
+            ForgeSpot.Studio, ForgeSpot.Design -> "forge_embed"; ForgeSpot.DesignV2 -> "forge_components"; ForgeSpot.Exporting -> "forge_export"
+            ForgeSpot.Hosting -> "forge_host"; ForgeSpot.Live -> "forge_overlay"; ForgeSpot.Deploy -> "forge_export"
+            ForgeSpot.Kits -> "forge_ai"; ForgeSpot.Settings -> "forge_settings"; ForgeSpot.About -> RpcAssets.FORGE
+            ForgeSpot.Home, null -> RpcAssets.FORGE
         }
-        return Line(details, join(FORGE_STATE, project), cat, null, start, icon = icon, forge = true)
+        return Line(details, join(FORGE_STATE, project, detail), cat, null, start, icon = icon, forge = true)
     }
 
     /** One line per Hub page. The state line is the GitHub repo when it may be shown, otherwise the name of the page. */

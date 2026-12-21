@@ -61,7 +61,7 @@ visibility is not known yet). Hub pages follow the **Git & GitHub** switch; the 
 
 While the BotForge portal is open, the activity is still BloomCode. The state line is `Inside BotForge` (followed by the bot project name when
 project names are shown), the details line says what is being edited (command, event, design, Studio), and the small image is `botforge_logo`,
-loaded from `docs/rpc/botforge_logo.png` in this repository. With `RPC_ASSET_BASE_URL=keys`, upload an art asset named `botforge_logo`
+loaded from the BloomCodeassets repository (`act_*.png`, one per page: workflow, command, event, embed, components, export, host, overlay, ai, settings, variables, webhook). With `RPC_ASSET_BASE_URL=keys`, upload an art asset named `botforge_logo`
 instead. Command and event names follow the "file names" privacy setting; the bot category follows the "bot" setting.
 
 ## 4. Privacy (enforced in one place: `PresenceComposer`)
@@ -106,7 +106,7 @@ When you leave BloomCode for another app, the current activity stays for 1 minut
 
 The Discord application, and so the activity name, stays **BloomCode**. While the BotForge portal is open the presence content is BotForge's:
 large image = BotForge logo, small image = a BotForge icon, details/state describe what is being edited. Images load from
-`github.com/guyincrown/BotForgeAssets` (branch `main`, repo root). Upload these files there with exactly these names:
+`github.com/guyincrown/BloomCodeassets` (branch `main`, repo root). Upload these files there with exactly these names:
 
 | File | Used for |
 | --- | --- |
@@ -123,3 +123,9 @@ large image = BotForge logo, small image = a BotForge icon, details/state descri
 | `forge_lang_py.png` | Python (replaces the old Python icon everywhere, app and presence) |
 
 `act_ai`, `act_overlay`, `act_settings`, `act_variables`, `act_webhook` are spare icons for future use. Private mode falls back to the plain BloomCode line.
+
+## BotForge pages and small images
+
+The small image follows the page: Project `act_workflow`, Command `act_command`, Event `act_event`, Studio `act_embed`, Components v2 `act_components`,
+Exporting and Deploy `act_export`, Hosting `act_host`, Live `act_overlay`, Kits `act_ai`, Settings `act_settings`. Only a harmless descriptor
+such as "5 steps" is sent as detail; private mode sends nothing specific.

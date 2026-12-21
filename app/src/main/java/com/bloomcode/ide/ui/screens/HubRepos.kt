@@ -86,7 +86,7 @@ fun ReposSection(hub: HubViewModel, vm: IdeViewModel, inset: Dp, onOpenCode: () 
                             trailing = if (e.isDir) null else ({
                                 Row {
                                     BloomIconButton(Icons.Rounded.DriveFileRenameOutline, "Rename", { renaming = e }, filled = false, size = 36.dp)
-                                    BloomIconButton(Icons.Rounded.Delete, "Delete", { deleting = e }, filled = false, size = 36.dp)
+                                    BloomIconButton(Icons.Rounded.Delete, "Delete", { deleting = e }, filled = false, size = 36.dp, tint = MaterialTheme.colorScheme.error)
                                 }
                             }),
                         )

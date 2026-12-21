@@ -5,7 +5,7 @@ import com.bloomcode.ide.editor.Language
 enum class Section(val label: String) { Projects("Projects"), Code("Code"), Terminal("Terminal"), Bot("Bot"), Git("Git"), Hub("Hub"), Profile("Profile"), Settings("Settings"), Forge("BotForge") }
 
 /** Where the user is inside the BotForge portal. */
-enum class ForgeSpot { Home, Project, Command, Event, Studio, Design, Exporting, Hosting }
+enum class ForgeSpot { Home, Project, Command, Event, Studio, Design, DesignV2, Exporting, Hosting, Live, Deploy, Kits, Settings, About }
 
 /** The pages of the Hub tab. [key] is the id the Hub screen uses for the page. */
 enum class HubPage(val key: String) {
@@ -69,5 +69,5 @@ sealed interface IdeEvent {
     data class Profile(val action: ProfileAction) : IdeEvent
 
     /** The user is inside the BotForge portal. [project] is the bot project, [item] the command, event or design being edited. */
-    data class ForgeAt(val spot: ForgeSpot, val project: String?, val item: String? = null) : IdeEvent
+    data class ForgeAt(val spot: ForgeSpot, val project: String?, val item: String? = null, val detail: String? = null) : IdeEvent
 }

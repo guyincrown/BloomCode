@@ -141,7 +141,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
             if (savedList.isEmpty()) Text("Nothing pinned yet. Type a command, then menu > Save this command.", Modifier.padding(16.dp), color = Bloom.colors.muted)
             savedList.forEach { c ->
-                SettingsRow(Icons.Rounded.Delete, c, "Tap to remove", onClick = { if (projectId != null) savedList = vm.saved.remove(projectId, c) })
+                SettingsRow(Icons.Rounded.Delete, c, "Tap to remove", onClick = { if (projectId != null) savedList = vm.saved.remove(projectId, c) }, destructive = true)
             }
         }
     }

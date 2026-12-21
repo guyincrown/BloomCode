@@ -8,6 +8,9 @@ import com.bloomcode.ide.forge.data.Store
 sealed interface Route {
     data object Bots : Route
     data object Studio : Route
+    data object Live : Route
+    data object Settings : Route
+    data object About : Route
     data class Bot(val id: String) : Route
     data class Flow(val botId: String, val flowId: String) : Route
     data class Design(val id: String) : Route
@@ -24,6 +27,8 @@ object ForgeHost {
     var openInCode: (botId: String, rel: String?) -> Unit = { _, _ -> }
     /** Opens the project in BloomCode's terminal. */
     var openTerminal: (botId: String) -> Unit = { _ -> }
+    /** Switches back to BloomCode mode. */
+    var exit: () -> Unit = { }
 }
 
 object Nav {

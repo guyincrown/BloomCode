@@ -159,7 +159,7 @@ private fun FlowSection(title: String, mark: String, kind: FlowKind, bot: Bot, o
             }
             SettingsRow(icon, label, sub,
                 onClick = { Prefs.update { it.copy(lastBotId = bot.id, lastFlowId = f.id) }; Nav.push(Route.Flow(bot.id, f.id)) },
-                trailing = { ForgeIconButton(ForgeIcons.Trash, "Delete", { onDelete(f) }, tint = Forge.colors.muted) })
+                trailing = { ForgeIconButton(ForgeIcons.Trash, "Delete", { onDelete(f) }, tint = MaterialTheme.colorScheme.error) })
         }
     }
 }

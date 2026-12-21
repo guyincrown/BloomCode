@@ -129,6 +129,7 @@ object Sync {
             }
             for (f in handEdited) Store.upsertFlowSilently(botId, f)
             Store.applyLinks(botId, fLinks, dLinks)
+            Deploy.afterWrite(botId)
         } catch (e: Exception) { Log.w(TAG, "push failed: ${e.message}") }
     }
 

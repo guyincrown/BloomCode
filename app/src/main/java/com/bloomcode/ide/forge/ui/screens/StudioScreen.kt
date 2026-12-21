@@ -66,7 +66,7 @@ fun StudioScreen() {
                                 Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text((if (activeFilter == null && owner != null) owner.name + " · " else "") + designSummary(d), style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            ForgeIconButton(ForgeIcons.Trash, "Delete", { deleting = d }, tint = Forge.colors.muted)
+                            ForgeIconButton(ForgeIcons.Trash, "Delete", { deleting = d }, tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }

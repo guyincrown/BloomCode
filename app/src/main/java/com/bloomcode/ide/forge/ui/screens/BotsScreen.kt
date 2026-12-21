@@ -34,6 +34,7 @@ fun BotsScreen() {
     Column(Modifier.fillMaxSize()) {
         ForgeTopBar("BotForge", subtitle = "Your Discord projects", large = true, leading = { ForgeLogo(38.dp) },
             actions = { ForgeIconButton(ForgeIcons.Add, "New project", { showNew = true }, filled = true) })
+        com.bloomcode.ide.ui.components.ModeSwitch(true, { com.bloomcode.ide.forge.ui.ForgeHost.exit() }, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (bots.isNotEmpty()) {
             val designCount by Store.designs.collectAsState()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,7 +62,7 @@ fun BotsScreen() {
                                     style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
                             }
                             LangLogo(bot.lang, 22.dp)
-                            ForgeIconButton(ForgeIcons.Trash, "Delete project", { deleting = bot }, tint = Forge.colors.muted)
+                            ForgeIconButton(ForgeIcons.Trash, "Delete project", { deleting = bot }, tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -69,8 +70,8 @@ fun BotsScreen() {
         }
     }
 
-    if (showNew) NewProjectSheet({ showNew = false }) { name, lang ->
-        val bot = Bot(name = name, lang = lang)
+    if (showNew) NewProjectSheet({ showNew = false }) { name, lang, kits ->
+        val bot = Bot(name = name, lang = lang, flows = Kits.filter { it.key in kits }.flatMap { it.build() })
         Store.addBot(bot); Prefs.update { it.copy(lastBotId = bot.id) }
         showNew = false; Nav.push(Route.Bot(bot.id))
     }
@@ -96,7 +97,8 @@ private fun LangCard(lang: Lang, about: String, selected: Boolean, onClick: () -
 
 /** Pick a language, name the project. The project starts empty: files appear as you add features or upload them. */
 @Composable
-private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, Lang) -> Unit) {
+private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, Lang, Set<String>) -> Unit) {
+    var kits by remember { mutableStateOf(setOf<String>()) }
     var lang by remember { mutableStateOf(Lang.TypeScript) }
     var name by remember { mutableStateOf("") }
     ForgeSheet(onDismiss) {
@@ -107,7 +109,13 @@ private fun NewProjectSheet(onDismiss: () -> Unit, onCreate: (String, Lang) -> U
             LangCard(Lang.JavaScript, "discord.js 14 · plain Node.js 18+", lang == Lang.JavaScript, { lang = Lang.JavaScript }, Modifier.fillMaxWidth())
             LangCard(Lang.Python, "discord.py 2 · Python 3.10+", lang == Lang.Python, { lang = Lang.Python }, Modifier.fillMaxWidth())
             ForgeTextField(name, { name = it }, "Project name", placeholder = "My awesome bot")
-            ForgeButton("Create project", { if (name.isNotBlank()) onCreate(name.trim(), lang) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
+            Text("Start with ready-made features (optional)", style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Kits.forEach { k -> ForgeChip(k.title, k.key in kits, { kits = if (k.key in kits) kits - k.key else kits + k.key }) }
+            }
+            Text(Kits.filter { it.key in kits }.joinToString(" · ") { it.about }.ifEmpty { "Every kit is plain commands you can change afterwards." }, style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
+            ForgeButton("Create project", { if (name.isNotBlank()) onCreate(name.trim(), lang, kits) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
         }
     }
 }

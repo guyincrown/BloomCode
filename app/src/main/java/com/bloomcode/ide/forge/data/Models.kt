@@ -122,11 +122,19 @@ data class BotPresence(
 val PresenceStatuses = listOf("online" to "Online", "idle" to "Idle", "dnd" to "Do not disturb", "invisible" to "Invisible")
 val ActivityTypes = listOf("none" to "None", "playing" to "Playing", "streaming" to "Streaming", "listening" to "Listening to", "watching" to "Watching", "competing" to "Competing in")
 
+/**
+ * Where this project is pushed on GitHub. Hosts such as Wispbyte can connect to a GitHub repository, so every push from BotForge updates the hosted bot.
+ * [repo] is "owner/name"; empty means not linked. With [auto] every change is pushed a few seconds after it is saved.
+ */
+data class DeployLink(val repo: String = "", val branch: String = "main", val auto: Boolean = false, val lastPush: Long = 0, val lastResult: String = "") {
+    val linked: Boolean get() = repo.isNotBlank()
+}
+
 /** A project. [name] is the project's name in BotForge; [botName] and [icon] are how the bot itself looks in previews. */
 data class Bot(
     val id: String = newId(), val name: String, val prefix: String = "!", val flows: List<Flow> = emptyList(), val updated: Long = System.currentTimeMillis(),
     val lang: Lang = Lang.TypeScript, val botName: String = "", val icon: String = "", val iconColor: Int = 0,
-    val presence: BotPresence = BotPresence(),
+    val presence: BotPresence = BotPresence(), val deploy: DeployLink = DeployLink(),
 ) {
     val displayBotName: String get() = botName.ifBlank { name }
 }
@@ -215,10 +223,12 @@ fun designFromJson(o: JSONObject) = Design(
 )
 
 fun Bot.toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("prefix", prefix).put("updated", updated)
-    .put("lang", lang.key).put("botName", botName).put("icon", icon).put("iconColor", iconColor).put("presence", presence.toJson()).put("flows", JSONArray(flows.map { it.toJson() }))
+    .put("lang", lang.key).put("botName", botName).put("icon", icon).put("iconColor", iconColor).put("presence", presence.toJson()).put("deploy", deploy.toJson()).put("flows", JSONArray(flows.map { it.toJson() }))
+fun DeployLink.toJson(): JSONObject = JSONObject().put("repo", repo).put("branch", branch).put("auto", auto).put("lastPush", lastPush).put("lastResult", lastResult)
+fun deployFromJson(o: JSONObject?) = if (o == null) DeployLink() else DeployLink(o.optString("repo"), o.optString("branch", "main").ifBlank { "main" }, o.optBoolean("auto"), o.optLong("lastPush"), o.optString("lastResult"))
 fun BotPresence.toJson(): JSONObject = JSONObject().put("status", status).put("type", type).put("text", text).put("url", url).put("custom", custom)
 fun presenceFromJson(o: JSONObject?) = if (o == null) BotPresence() else BotPresence(o.optString("status", "online"), o.optString("type", "none"), o.optString("text"), o.optString("url"), o.optString("custom"))
 
 fun botFromJson(o: JSONObject) = Bot(o.str("id", newId()), o.str("name", "Project"), o.str("prefix", "!"),
     o.arr("flows").mapObjs { flowFromJson(it) }, o.optLong("updated", 0),
-    lang = Lang.of(o.str("lang")), botName = o.str("botName"), icon = o.str("icon"), iconColor = o.optInt("iconColor", 0), presence = presenceFromJson(o.optJSONObject("presence")))
+    lang = Lang.of(o.str("lang")), botName = o.str("botName"), icon = o.str("icon"), iconColor = o.optInt("iconColor", 0), presence = presenceFromJson(o.optJSONObject("presence")), deploy = deployFromJson(o.optJSONObject("deploy")))

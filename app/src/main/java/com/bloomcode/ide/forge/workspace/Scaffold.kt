@@ -255,9 +255,16 @@ export function design(id, ephemeral) {
 }
 
 // ---- bot status (presence.json): online status, activity and custom status, set in BotForge or by editing the file -----
+let watching = false;
 export function presence(client) {
   let p;
-  try { p = JSON.parse(fs.readFileSync(path.join(ROOT, "presence.json"), "utf8")); } catch (e) { return; }
+  try { p = JSON.parse(fs.readFileSync(path.join(ROOT, "presence.json"), "utf8")); }
+  catch (e) { if (e && e.code === "ENOENT") p = {}; else return; }
+  // Re-apply whenever the file changes (for example after a GitHub sync from the app), no restart needed.
+  if (!watching) {
+    watching = true;
+    fs.watchFile(path.join(ROOT, "presence.json"), { interval: 5000 }, function () { presence(client); });
+  }
   const types = { playing: 0, streaming: 1, listening: 2, watching: 3, competing: 5 };
   const a = p.activity || {};
   const activities = [];
@@ -445,6 +452,7 @@ export async function finish(ctx) {
     // ===================================================================================================== Python
 
     private val PY_MAIN = """import importlib.util
+import asyncio
 import os
 import sys
 
@@ -496,6 +504,7 @@ events = [m for m in load("events") if hasattr(m, "EVENT")]
 async def on_ready():
     print("Logged in as " + str(client.user))
     await rt.apply_presence(client)
+    asyncio.get_event_loop().create_task(rt.watch_presence(client))
     try:
         body = [m.DATA for m in slash.values()]
         guild = os.getenv("GUILD_ID")
@@ -567,6 +576,7 @@ client.run(os.getenv("TOKEN"))
 
     private val PY_RUNTIME = """# BotForge runtime for discord.py: placeholders, variables, cooldowns and one context shape for slash commands,
 # prefix commands and events. BotForge only creates this file when it is missing, so you can edit it freely.
+import asyncio
 import copy
 import datetime
 import json
@@ -595,6 +605,8 @@ async def apply_presence(client):
     try:
         with open(os.path.join(ROOT, "presence.json"), encoding="utf-8") as f:
             p = json.load(f)
+    except FileNotFoundError:
+        p = {}
     except Exception:
         return
     types = {"playing": 0, "streaming": 1, "listening": 2, "watching": 3, "competing": 5}
@@ -612,6 +624,32 @@ async def apply_presence(client):
         await client.ws.send_as_json({"op": 3, "d": {"since": None, "activities": activities, "status": status, "afk": False}})
     except Exception as e:
         print("Could not set status: " + str(e))
+
+
+_watching = False
+
+
+async def watch_presence(client):
+    # Re-applies presence.json when it changes (for example after a GitHub sync), no restart needed.
+    global _watching
+    if _watching:
+        return
+    _watching = True
+    path = os.path.join(ROOT, "presence.json")
+
+    def stamp():
+        try:
+            return os.stat(path).st_mtime
+        except OSError:
+            return 0
+
+    last = stamp()
+    while True:
+        await asyncio.sleep(5)
+        now = stamp()
+        if now != last:
+            last = now
+            await apply_presence(client)
 
 
 # ---- designs (designs/*.json): embeds and Components v2 layouts made in the Studio ---------------------------------

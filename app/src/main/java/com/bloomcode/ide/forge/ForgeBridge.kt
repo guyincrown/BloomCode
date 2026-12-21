@@ -19,7 +19,7 @@ object ForgeBridge {
 
     fun init(app: Application, projects: ProjectRepository) {
         repo = projects
-        Prefs.init(app); Workspace.init(app); Store.init(app)
+        Prefs.init(app); Workspace.init(app); Store.init(app); com.bloomcode.ide.forge.workspace.Deploy.init(app)
         Store.pruneWithoutFolder()
         Store.bots.value.forEach { register(it) }
     }

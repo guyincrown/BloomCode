@@ -4,10 +4,16 @@ import android.graphics.Typeface
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -76,14 +82,33 @@ private val SoftDarkBloom = DarkBloom.copy(
     divider = Color(0xFF2C2C30), chrome = Color(0xF21C1C1F), editorBg = Color(0xFF111113),
 )
 private val LightBloom = BloomColors(
-    field = Color(0xFFF1F1F3), fieldFocused = Color(0xFFE8E8EB), tile = Color(0xFFEDEDEF), tileHigh = Color(0xFFE3E3E6),
-    divider = Color(0xFFE2E2E5), muted = Color(0xFF66666C), placeholder = Color(0xFF8E8E94),
-    chrome = Color(0xF2FAFAFA), chromeOutline = Color.Black.copy(alpha = 0.07f), chromeHighlight = Color.Black.copy(alpha = 0.07f),
+    // Light mode is frosted glass: translucent white surfaces over a soft gradient canvas (see canvasBackdrop), a bright hairline edge and
+    // high-alpha chrome. Nothing here blurs live content, so it costs nothing to draw and runs the same on every phone.
+    field = Color(0xCCFFFFFF), fieldFocused = Color(0xEBFFFFFF), tile = Color(0xB8FFFFFF), tileHigh = Color(0xD9FFFFFF),
+    divider = Color(0x1A1B1B2F), muted = Color(0xFF5E5E68), placeholder = Color(0xFF8A8A94),
+    chrome = Color(0xE6FFFFFF), chromeOutline = Color.White.copy(alpha = 0.95f), chromeHighlight = Color(0x141B1B2F),
     scrim = Color.Black.copy(alpha = 0.40f), success = Color(0xFF2E7D32), warning = Color(0xFFA8620A),
     editorBg = Color(0xFFFFFFFF), gutter = Color(0xFF9A9AA0), currentLine = Color.Black.copy(alpha = 0.045f),
     selection = Color(0xFFC6D6FA), match = Color(0x66F2B35C), matchCurrent = Color(0xCCF2B35C), bracket = Color(0x44315FCB),
 )
 val LocalBloomColors = staticCompositionLocalOf { DarkBloom }
+
+/**
+ * The app canvas. Dark themes keep the plain background. Light mode gets a soft, static colour wash (tinted by the accent) so the translucent
+ * glass surfaces on top of it read as frosted. One cheap gradient draw per frame, no blur, no offscreen layers.
+ */
+fun Modifier.canvasBackdrop(): Modifier = composed {
+    val dark = LocalIsDark.current
+    val plain = MaterialTheme.colorScheme.background
+    val accent = MaterialTheme.colorScheme.primary
+    if (dark) this.background(plain)
+    else this.background(Color(0xFFF3F4FA)).drawBehind {
+        val w = size.width; val h = size.height; val r = maxOf(w, h)
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.24f), Color.Transparent), Offset(w * 0.05f, h * 0.02f), r * 0.75f))
+        drawRect(Brush.radialGradient(listOf(Color(0xFF7CD3F2).copy(alpha = 0.22f), Color.Transparent), Offset(w * 0.98f, h * 0.30f), r * 0.60f))
+        drawRect(Brush.radialGradient(listOf(Color(0xFFF2A6D4).copy(alpha = 0.20f), Color.Transparent), Offset(w * 0.20f, h * 1.00f), r * 0.70f))
+    }
+}
 
 object Bloom {
     val colors: BloomColors @Composable @ReadOnlyComposable get() = LocalBloomColors.current

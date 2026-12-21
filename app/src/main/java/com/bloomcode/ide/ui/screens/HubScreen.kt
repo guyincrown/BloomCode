@@ -111,6 +111,8 @@ fun HubScreen(vm: IdeViewModel, inset: Dp, onOpenCode: () -> Unit) {
             else if (section == "secrets") SecretsSection(hub, tools, rv, inset)
             else if (section == "search") SearchSection(hub, tools, rv, vm, inset, onOpenCode)
             else if (section == "settings") HubSettingsSection(rv, tools, inset)
+            else if (section == "bot") BotSection(vm, inset)
+            else if (section == "server") ServerSection(vm, inset)
             else EmptyState(Icons.Rounded.Construction, HubSections.first { it.key == section }.label, "This part of the Hub is not built yet. It arrives in the next step.", Modifier.padding(bottom = inset))
         }
     }

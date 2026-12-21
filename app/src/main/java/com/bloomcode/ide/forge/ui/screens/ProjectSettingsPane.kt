@@ -26,6 +26,9 @@ import com.bloomcode.ide.forge.ui.Nav
 import com.bloomcode.ide.forge.ui.components.*
 import com.bloomcode.ide.forge.ui.theme.Forge
 import com.bloomcode.ide.forge.ui.theme.ForgeIcons
+import com.bloomcode.ide.ui.components.DiscordStatusBadge
+import com.bloomcode.ide.ui.components.DiscordStatusPicker
+import com.bloomcode.ide.ui.components.discordStatusLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,8 +90,8 @@ fun ProjectSettingsPane(bot: Bot) {
             fun setP(f: (BotPresence) -> BotPresence) = Store.updateBot(bot.id) { it.copy(presence = f(it.presence)) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusPreview(bot)
-                Text("Status", style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
-                ChipRow { PresenceStatuses.forEach { (k, label) -> ForgeChip(label, pr.status == k, { setP { it.copy(status = k) } }) } }
+                Text("Online status", style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
+                DiscordStatusPicker(pr.status, { k -> setP { it.copy(status = k) } })
                 Text("Activity", style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted)
                 ChipRow { ActivityTypes.forEach { (k, label) -> ForgeChip(label, pr.type == k, { setP { it.copy(type = k) } }) } }
                 if (pr.type != "none") ForgeTextField(pr.text, { v -> setP { it.copy(text = v) } }, "Activity text", placeholder = "with commands")
@@ -129,18 +132,17 @@ private fun ChipRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun StatusPreview(bot: Bot) {
     val p = bot.presence
-    val dot = when (p.status) { "idle" -> 0xFFF0B232; "dnd" -> 0xFFED4245; "invisible" -> 0xFF80848E; else -> 0xFF23A55A }
     val verb = when (p.type) { "playing" -> "Playing "; "streaming" -> "Streaming "; "listening" -> "Listening to "; "watching" -> "Watching "; "competing" -> "Competing in "; else -> "" }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF2B2D31)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box {
             BotAvatar(bot, 44.dp)
-            Box(Modifier.align(Alignment.BottomEnd).size(16.dp).clip(CircleShape).background(Color(0xFF2B2D31)).padding(3.dp).clip(CircleShape).background(Color(dot)))
+            DiscordStatusBadge(p.status, Modifier.align(Alignment.BottomEnd), size = 20.dp)
         }
         Column {
             Text(bot.displayBotName, color = Color.White, style = MaterialTheme.typography.titleSmall)
             if (p.custom.isNotBlank()) Text(p.custom, color = Color(0xFFB5BAC1), style = MaterialTheme.typography.bodySmall, maxLines = 1)
             if (p.type != "none" && p.text.isNotBlank()) Text(verb + p.text, color = Color(0xFFB5BAC1), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            if (p.custom.isBlank() && (p.type == "none" || p.text.isBlank())) Text(PresenceStatuses.first { it.first == p.status }.second, color = Color(0xFFB5BAC1), style = MaterialTheme.typography.bodySmall)
+            if (p.custom.isBlank() && (p.type == "none" || p.text.isBlank())) Text(discordStatusLabel(p.status), color = Color(0xFFB5BAC1), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

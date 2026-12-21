@@ -53,7 +53,7 @@ fun HubSettingsSection(rv: RepoViewModel, tools: ToolsViewModel, inset: Dp) {
                         if (q.state == "pending") Icons.Rounded.Schedule else Icons.Rounded.Warning,
                         q.message.lines().first().take(60),
                         "${q.repo} · ${q.files.size} file${if (q.files.size == 1) "" else "s"} · " + when (q.state) { "pending" -> "waiting for a connection"; "conflict" -> "conflict: " + q.note; else -> "failed: " + q.note },
-                        trailing = { BloomIconButton(Icons.Rounded.Delete, "Discard queued commit", { tools.discardQueued(q.id) }, filled = false, size = 36.dp) },
+                        trailing = { BloomIconButton(Icons.Rounded.Delete, "Discard queued commit", { tools.discardQueued(q.id) }, filled = false, size = 36.dp, tint = MaterialTheme.colorScheme.error) },
                     )
                 }
             }
