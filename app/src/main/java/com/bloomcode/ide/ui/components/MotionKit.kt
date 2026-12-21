@@ -15,6 +15,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,10 +140,17 @@ fun ProgressButton(label: String, busy: Boolean, onClick: () -> Unit, modifier: 
     val barH by animateDpAsState(if (busy) 10.dp else 52.dp, if (anim) spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow) else tween(0), label = "pb")
     val sweep by rememberInfiniteTransition(label = "sweep").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "s")
     val tone = MaterialTheme.colorScheme.primary
+    // Instant feedback: the moment the work finishes the bar turns back into a button that says "Done" for a second.
+    var done by remember { mutableStateOf(false) }
+    var wasBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) {
+        if (wasBusy && !busy) { done = true; kotlinx.coroutines.delay(1300); done = false }
+        wasBusy = busy
+    }
     Column(modifier.fillMaxWidth().heightIn(min = 52.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(
             Modifier.fillMaxWidth().height(barH).clip(RoundedCornerShape(50))
-                .background(if (enabled || busy) tone else tone.copy(alpha = 0.35f))
+                .background(if (done) Color(0xFF23A55A) else if (enabled || busy) tone else tone.copy(alpha = 0.35f))
                 .drawWithContent {
                     drawContent()
                     if (busy) {
@@ -151,7 +160,7 @@ fun ProgressButton(label: String, busy: Boolean, onClick: () -> Unit, modifier: 
                 }
                 .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { if (!busy && barH > 40.dp) Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
+        ) { if (!busy && barH > 40.dp) Text(if (done) "Done" else label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
         if (busy) Text(busyLabel, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall, color = Bloom.colors.muted)
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -122,14 +123,16 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
     }
 }
 
-/** Spinner that only appears if loading takes longer than a moment, so fast loads never flash. */
+/** Skeleton rows that only appear if loading takes longer than a moment, so fast loads never flash. Replaces a spinner: the layout is already there. */
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
     var show by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(220); show = true }
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Column(modifier.fillMaxSize().clipToBounds().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AnimatedVisibility(show, enter = fadeIn(tween(240))) {
-            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(6) { i -> Skeleton(true, Modifier.fillMaxWidth(if (i % 3 == 2) 0.7f else 1f), 56.dp) { } }
+            }
         }
     }
 }
