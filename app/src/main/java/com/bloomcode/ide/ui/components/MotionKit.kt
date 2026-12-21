@@ -192,7 +192,7 @@ fun Skeleton(loading: Boolean, modifier: Modifier = Modifier, height: Dp = 20.dp
  * Closing it (the cross) clears the text and rolls it back up.
  */
 @Composable
-fun ExpandingSearch(query: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun ExpandingSearch(query: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onOpenChange: (Boolean) -> Unit = {}) {
     val anim = LocalSettings.current.animations
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     val f by animateFloatAsState(if (open) 1f else 0f, if (anim) spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow) else tween(0), label = "searchOpen")
@@ -223,5 +223,5 @@ fun ExpandingSearch(query: String, onChange: (String) -> Unit, placeholder: Stri
             }
         }
     }
-    LaunchedEffect(open) { if (open && query.isEmpty()) try { focus.requestFocus() } catch (_: Exception) { } }
+    LaunchedEffect(open) { onOpenChange(open); if (open && query.isEmpty()) try { focus.requestFocus() } catch (_: Exception) { } }
 }

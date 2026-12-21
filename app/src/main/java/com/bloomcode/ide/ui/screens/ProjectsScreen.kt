@@ -9,6 +9,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,6 +40,7 @@ import java.util.Date
 fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onOpenForge: () -> Unit = {}, onOpened: () -> Unit) {
     var showNew by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var showClone by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Project?>(null) }
@@ -56,8 +64,12 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
         })
         // Mode switch and search share one row: the search icon sits at the right and opens sideways, so there is no empty strip.
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ModeSwitch(false, { onOpenForge() })
-            if (vm.projects.size > 3) ExpandingSearch(query, { query = it }, "Search projects", Modifier.weight(1f))
+            // While the search is open the mode switch slides up and away, so the field gets the whole row.
+            AnimatedVisibility(
+                !searchOpen,
+                enter = fadeIn() + expandHorizontally() + slideInVertically { -it }, exit = fadeOut() + shrinkHorizontally() + slideOutVertically { -it },
+            ) { ModeSwitch(false, { onOpenForge() }) }
+            if (vm.projects.size > 3) ExpandingSearch(query, { query = it }, "Search projects", Modifier.weight(1f), onOpenChange = { searchOpen = it })
         }
         when {
             !vm.projectsLoaded -> LoadingState()
