@@ -270,9 +270,9 @@ fun ServerSection(vm: IdeViewModel, inset: Dp) {
 
         SectionLabel("Wispbyte (or any GitHub host)")
         SettingsCard {
-            SettingsRow(Icons.Rounded.Looks1, "Link the repository in your host", "In the host's panel, connect the same GitHub repository and branch")
-            SettingsRow(Icons.Rounded.Looks2, "Add the token there", "Set DISCORD_TOKEN in the host's environment. BotForge never pushes it.")
-            SettingsRow(Icons.Rounded.Looks3, "Push from here", "The host pulls the new files. New projects also reload the bot status by themselves within about 5 seconds.")
+            SettingsRow(Icons.Rounded.Link, "Link the repository in your host", "In the host's panel, connect the same GitHub repository and branch")
+            SettingsRow(Icons.Rounded.Key, "Add the token there", "Set DISCORD_TOKEN in the host's environment. BotForge never pushes it.")
+            SettingsRow(Icons.Rounded.CloudUpload, "Push from here", "The host pulls the new files. New projects also reload the bot status by themselves within about 5 seconds.")
         }
     }
     picking?.let { id -> RepoPicker(id, { picking = null }) { toast = it } }

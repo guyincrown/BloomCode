@@ -20,6 +20,8 @@ import com.bloomcode.ide.forge.ui.components.ForgeTopBar
 import com.bloomcode.ide.forge.ui.components.NavBarClearance
 import com.bloomcode.ide.forge.ui.components.PresenceEffect
 import com.bloomcode.ide.ui.IdeViewModel
+import com.bloomcode.ide.ui.screens.BotSection
+import com.bloomcode.ide.ui.screens.ServerSection
 import com.bloomcode.ide.ui.components.*
 import com.bloomcode.ide.ui.theme.Bloom
 import com.bloomcode.ide.ui.theme.LocalSettings

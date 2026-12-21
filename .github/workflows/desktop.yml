@@ -1,10 +1,12 @@
 name: Build Windows desktop app
 
+# One file comes out: BloomCodeWindows-<version>.exe (the installer). The version is versionName in app/build.gradle.kts,
+# the same number as the APK, so bumping it there updates the Windows build too.
+
 on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -18,39 +20,47 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Read version
+        id: ver
+        shell: bash
+        run: |
+          V=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "Version: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
       - name: Install dependencies
+        working-directory: desktop
         run: npm install --include=prod --no-audit --no-fund
       - name: Verify packaged runtime dependencies
+        working-directory: desktop
         run: node -e "console.log(require.resolve('call-bind-apply-helpers'))"
-      - name: Build installer and portable exe
-        run: npm run build
+      - name: Build installer
+        working-directory: desktop
+        shell: bash
+        run: npx electron-builder --win --x64 --publish never -c.extraMetadata.version=${{ steps.ver.outputs.v }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: List output
-        run: dir release
+      - name: Check output
+        shell: bash
+        run: |
+          ls desktop/release
+          test -f "desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: BloomCode-Desktop-Windows
-          path: |
-            desktop/release/*.exe
-      - name: Attach to the newest normal release (same place as the APK and IPA)
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+          name: BloomCodeWindows-${{ steps.ver.outputs.v }}
+          path: desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe
+      - name: Attach to the release for this version (same place as the APK)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=$(gh release list --limit 30 --json tagName --jq '[.[] | select(.tagName | startswith("desktop-") | not)][0].tagName')
-          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
-            echo "No normal release found yet. The .exe files stay in the workflow artifact only."
-            exit 0
+          TAG="v${{ steps.ver.outputs.v }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe" --clobber
+          else
+            echo "No release $TAG yet. The exe stays in the workflow artifact."
           fi
-          echo "Uploading to $TAG"
-          gh release upload "$TAG" release/*.exe --clobber

@@ -47,22 +47,13 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "BloomCode-Setup-${version}.${ext}"
-    },
-    "portable": {
-      "artifactName": "BloomCode-Portable-${version}.${ext}"
+      "artifactName": "BloomCodeWindows-${version}.${ext}"
     },
     "asarUnpack": [
       "node_modules/call-bind-apply-helpers/**/*"
