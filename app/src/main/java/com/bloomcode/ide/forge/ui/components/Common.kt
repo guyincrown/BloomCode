@@ -184,8 +184,14 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false) {
     AlertDialog(
         onDismissRequest = onDismiss, shape = ForgeShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) }, text = { Text(text, color = Forge.colors.muted) },
-        confirmButton = { TextButton(onClick = onConfirm, shape = ForgeShape.pill) { Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                Text(text, color = Forge.colors.muted)
+                if (destructive) com.bloomcode.ide.ui.components.HoldToConfirmButton("Hold to $confirmLabel".replaceFirstChar { it.uppercase() }, onConfirm, Modifier.padding(top = 16.dp))
+            }
+        },
+        confirmButton = { if (!destructive) TextButton(onClick = onConfirm, shape = ForgeShape.pill) { Text(confirmLabel, color = MaterialTheme.colorScheme.primary) } },
         dismissButton = { TextButton(onClick = onDismiss, shape = ForgeShape.pill) { Text("Cancel", color = Forge.colors.muted) } },
     )
 }
@@ -251,10 +257,10 @@ val NavBarClearance = com.bloomcode.ide.ui.components.NavBarClearance
 
 /** BloomCode's own floating tab bar, so the portal and the rest of the app navigate the same way. */
 @Composable
-fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier) {
+fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     com.bloomcode.ide.ui.components.FloatingNavBar(
         tabs.map { com.bloomcode.ide.ui.components.NavTab(it.key, it.label, it.icon, it.selectedIcon) }, selectedKey,
-        { t -> tabs.firstOrNull { it.key == t.key }?.let(onSelect) }, modifier,
+        { t -> tabs.firstOrNull { it.key == t.key }?.let(onSelect) }, modifier, compact,
     )
 }
 

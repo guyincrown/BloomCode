@@ -59,7 +59,7 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true }, mood = BloomMood.Wave)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (vm.projects.size > 3) item { BloomTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Search projects", leading = Icons.Rounded.Search) }
+                if (vm.projects.size > 3) item { ExpandingSearch(query, { query = it }, "Search projects") }
                 items(vm.projects.filter { vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true) }, key = { it.id }) { p ->
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }

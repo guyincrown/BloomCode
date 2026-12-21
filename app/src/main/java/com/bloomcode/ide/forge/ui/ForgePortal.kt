@@ -42,6 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import com.bloomcode.ide.forge.data.Prefs
 import com.bloomcode.ide.forge.data.Store
@@ -118,6 +121,8 @@ private fun PortalContent(vm: com.bloomcode.ide.ui.IdeViewModel, onExit: () -> U
     val route = Nav.current
     val animations = LocalSettings.current.animations
     val ime = WindowInsets.isImeVisible
+    val navScroll = remember { com.bloomcode.ide.ui.components.NavScrollTracker() }
+    LaunchedEffect(route) { navScroll.reset() }
     BackHandler {
         when {
             Nav.stack.size > 1 -> Nav.pop()
@@ -126,7 +131,27 @@ private fun PortalContent(vm: com.bloomcode.ide.ui.IdeViewModel, onExit: () -> U
         }
     }
     // Swallows taps on empty areas so they never reach BloomCode underneath.
-    Box(Modifier.fillMaxSize().canvasBackdrop().pointerInput(Unit) { detectTapGestures { } }.imePadding()) {
+    // Swipe anywhere: on a pushed page a right swipe goes back; on a main tab, left and right swipes move between tabs.
+    val tabOrder = listOf(Route.Bots, Route.Studio, Route.Live, Route.Settings)
+    Box(
+        Modifier.fillMaxSize().canvasBackdrop().nestedScroll(navScroll).pointerInput(Unit) { detectTapGestures { } }
+            .pointerInput(route) {
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dx = 0f },
+                    onHorizontalDrag = { _, d -> dx += d },
+                    onDragEnd = {
+                        val threshold = 110.dp.toPx()
+                        if (Nav.stack.size > 1) { if (dx > threshold) Nav.pop() }
+                        else {
+                            val i = tabOrder.indexOf(route)
+                            if (i >= 0 && dx < -threshold && i < tabOrder.lastIndex) Nav.tab(tabOrder[i + 1])
+                            else if (i >= 0 && dx > threshold && i > 0) Nav.tab(tabOrder[i - 1])
+                        }
+                    },
+                )
+            }.imePadding(),
+    ) {
         AnimatedContent(
             targetState = route,
             transitionSpec = {
@@ -157,7 +182,7 @@ private fun PortalContent(vm: com.bloomcode.ide.ui.IdeViewModel, onExit: () -> U
         if (tabKey(route) != null && !ime) {
             FloatingNavBar(Tabs, tabKey(route), { tab ->
                 when (tab.key) { "studio" -> Nav.tab(Route.Studio); "live" -> Nav.tab(Route.Live); "settings" -> Nav.tab(Route.Settings); else -> Nav.tab(Route.Bots) }
-            }, Modifier.align(Alignment.BottomCenter))
+            }, Modifier.align(Alignment.BottomCenter), compact = navScroll.compact)
         }
     }
 }

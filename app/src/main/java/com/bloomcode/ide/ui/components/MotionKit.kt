@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -174,4 +176,43 @@ fun Skeleton(loading: Boolean, modifier: Modifier = Modifier, height: Dp = 20.dp
                 },
         )
     }
+}
+
+/**
+ * Search expand: a round magnifier button that unrolls into a full text field, sliding toward the left as it opens.
+ * Closing it (the cross) clears the text and rolls it back up.
+ */
+@Composable
+fun ExpandingSearch(query: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val anim = LocalSettings.current.animations
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+    val f by animateFloatAsState(if (open) 1f else 0f, if (anim) spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow) else tween(0), label = "searchOpen")
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        val w = 48.dp + (maxWidth - 48.dp) * f
+        androidx.compose.foundation.layout.Row(
+            Modifier.width(w).height(48.dp).clip(CircleShape).background(Bloom.colors.field),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.Search, "Search",
+                Modifier.size(48.dp).clickable { if (!open) open = true }.padding(12.dp), tint = Bloom.colors.muted,
+            )
+            if (f > 0.4f) {
+                Box(Modifier.weight(1f).graphicsLayer { alpha = ((f - 0.4f) / 0.6f).coerceIn(0f, 1f) }) {
+                    if (query.isEmpty()) Text(placeholder, color = Bloom.colors.placeholder, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    androidx.compose.foundation.text.BasicTextField(
+                        query, onChange, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                    )
+                }
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Close, "Close search",
+                    Modifier.size(48.dp).clickable { onChange(""); open = false }.padding(12.dp), tint = Bloom.colors.muted,
+                )
+            }
+        }
+    }
+    LaunchedEffect(open) { if (open && query.isEmpty()) try { focus.requestFocus() } catch (_: Exception) { } }
 }

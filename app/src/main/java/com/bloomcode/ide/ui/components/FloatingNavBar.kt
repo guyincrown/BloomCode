@@ -1,7 +1,9 @@
 package com.bloomcode.ide.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,7 +48,7 @@ private const val UnlitAlpha = 0.7f
  * recomposes the bar.
  */
 @Composable
-fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier) {
+fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
     val selectedIndex = tabs.indexOfFirst { it.key == selectedKey }
     val anim = LocalSettings.current.animations
     val start = remember { Animatable(selectedIndex.coerceAtLeast(0).toFloat()) }
@@ -62,8 +64,10 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
     val colors = Bloom.colors
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(50)
+    // Shrinks on scroll: while the page scrolls down the bar narrows to a small pill and gets shorter; scrolling up brings it back.
+    val shrink by animateFloatAsState(if (compact) 1f else 0f, if (anim) tween(260) else tween(0), label = "navShrink")
     Box(
-        modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp).height(NavBarHeight)
+        modifier.fillMaxWidth(1f - 0.38f * shrink).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp).height(NavBarHeight - 14.dp * shrink)
             .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
             .clip(shape).background(colors.chrome).border(1.dp, colors.chromeOutline, shape),
     ) {
@@ -84,6 +88,7 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
                 val selected = tab.key == selectedKey
                 val lit by animateFloatAsState(if (selected) 1f else 0f, tween(if (anim) 200 else 0), label = "navLit")
                 val interaction = remember { MutableInteractionSource() }
+                val pop by animateFloatAsState(if (selected) 1f else 0.92f, if (anim) spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium) else tween(0), label = "navPop")
                 Box(
                     Modifier.weight(1f).fillMaxHeight().pressBounce(interaction, 0.85f)
                         .clickable(interaction, null, role = Role.Tab) { onSelect(tab) }
@@ -92,9 +97,26 @@ fun FloatingNavBar(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) 
                 ) {
                     val tint = MaterialTheme.colorScheme.onSurface
                     Icon(tab.icon, null, Modifier.size(24.dp).graphicsLayer { alpha = UnlitAlpha * (1f - lit) }, tint = tint)
-                    Icon(tab.selectedIcon, null, Modifier.size(24.dp).graphicsLayer { alpha = lit; val s = 0.9f + 0.1f * lit; scaleX = s; scaleY = s }, tint = accent)
+                    Icon(tab.selectedIcon, null, Modifier.size(24.dp).graphicsLayer { alpha = lit; val s = 0.9f + 0.1f * lit; scaleX = s * pop; scaleY = s * pop }, tint = accent)
                 }
             }
         }
     }
+}
+
+/** Tracks scroll direction of whatever scrolls underneath without consuming anything. [compact] is true while the user scrolls down. */
+class NavScrollTracker : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    var compact by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    private var acc = 0f
+    override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+        val dy = available.y
+        if (dy != 0f) {
+            if (acc * dy < 0f) acc = 0f // direction changed
+            acc += dy
+            if (acc < -48f) compact = true else if (acc > 24f) compact = false
+        }
+        return Offset.Zero
+    }
+    fun reset() { compact = false; acc = 0f }
 }

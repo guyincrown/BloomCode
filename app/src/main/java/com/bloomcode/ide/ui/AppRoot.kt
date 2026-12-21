@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,11 +85,13 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
 
     fun select(key: String) { tab = key }
     BackHandler(enabled = previewPath == null && tab != "projects") { tab = "projects" }
+    val navScroll = remember { NavScrollTracker() }
+    LaunchedEffect(tab) { navScroll.reset() }
 
     val inset = if (ime) 0.dp else NavBarClearance + navBottom - 0.dp
     CompositionLocalProvider(LocalMessage provides { vm.toast(it) }) {
         // Watches every touch (without consuming it) so Discord only shows "Idle" after a real pause, not while reading or scrolling.
-        Box(Modifier.fillMaxSize().canvasBackdrop().pointerInput(Unit) {
+        Box(Modifier.fillMaxSize().canvasBackdrop().nestedScroll(navScroll).pointerInput(Unit) {
             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); RpcManager.touch() } }
         }) {
             Box(Modifier.fillMaxSize().imePadding()) {
@@ -120,7 +123,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
             AnimatedVisibility(
                 !ime, Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(120)),
-            ) { FloatingNavBar(Tabs, tab, { select(it.key) }) }
+            ) { FloatingNavBar(Tabs, tab, { select(it.key) }, compact = navScroll.compact) }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (ime) 12.dp else NavBarClearance + navBottom).imePadding())
 
             if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {

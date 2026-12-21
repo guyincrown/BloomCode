@@ -208,8 +208,14 @@ fun ConfirmDialog(title: String, text: String, confirmLabel: String, onConfirm: 
     AlertDialog(
         onDismissRequest = onDismiss, shape = BloomShape.cardLarge, containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = { Column { Text(text, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted); extra?.invoke() } },
-        confirmButton = { TextButton(onClick = onConfirm, shape = BloomShape.pill) { Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) } },
+        text = {
+            Column {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted); extra?.invoke()
+                // Destructive actions are confirmed by holding the button, so a stray tap cannot delete anything.
+                if (destructive) HoldToConfirmButton("Hold to $confirmLabel".replaceFirstChar { it.uppercase() }, onConfirm, Modifier.padding(top = 16.dp))
+            }
+        },
+        confirmButton = { if (!destructive) TextButton(onClick = onConfirm, shape = BloomShape.pill) { Text(confirmLabel, color = MaterialTheme.colorScheme.onSurface) } },
         dismissButton = { TextButton(onClick = onDismiss, shape = BloomShape.pill) { Text("Cancel", color = Bloom.colors.muted) } },
     )
 }
