@@ -118,11 +118,13 @@ object Bloom {
 }
 
 object BloomShape {
-    val tile = RoundedCornerShape(12.dp)
-    val card = RoundedCornerShape(20.dp)
-    val cardLarge = RoundedCornerShape(28.dp)
+    /** True for the New UI: tighter, iOS-like corner radii. */
+    var ios by androidx.compose.runtime.mutableStateOf(true)
+    val tile get() = RoundedCornerShape(if (ios) 10.dp else 12.dp)
+    val card get() = RoundedCornerShape(if (ios) 14.dp else 20.dp)
+    val cardLarge get() = RoundedCornerShape(if (ios) 16.dp else 28.dp)
     val pill = RoundedCornerShape(50)
-    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val sheet get() = (if (ios) 14.dp else 28.dp).let { RoundedCornerShape(topStart = it, topEnd = it) }
 }
 
 private val BloomShapes = Shapes(
@@ -140,6 +142,18 @@ private val BloomType = Typography(
     titleLarge = style(22, 28), titleMedium = style(16, 24), titleSmall = style(14, 20),
     bodyLarge = style(16, 24), bodyMedium = style(14, 20), bodySmall = style(12, 16),
     labelLarge = style(14, 20), labelMedium = style(12, 16), labelSmall = style(11, 16),
+)
+
+/** iOS text styles: near-normal tracking, regular body, semibold titles. */
+private fun ios(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+    style(size, line, weight).copy(letterSpacing = (-0.01).em)
+
+private val IosType = Typography(
+    displayLarge = ios(57, 64, FontWeight.Bold), displayMedium = ios(45, 52, FontWeight.Bold), displaySmall = ios(34, 41, FontWeight.Bold),
+    headlineLarge = ios(32, 40, FontWeight.Bold), headlineMedium = ios(28, 34, FontWeight.Bold), headlineSmall = ios(22, 28, FontWeight.SemiBold),
+    titleLarge = ios(20, 25, FontWeight.SemiBold), titleMedium = ios(17, 22, FontWeight.SemiBold), titleSmall = ios(15, 20, FontWeight.SemiBold),
+    bodyLarge = ios(16, 22), bodyMedium = ios(15, 20), bodySmall = ios(13, 18),
+    labelLarge = ios(14, 20, FontWeight.Medium), labelMedium = ios(12, 16, FontWeight.Medium), labelSmall = ios(11, 14, FontWeight.Medium),
 )
 
 /** Syntax colours for the editor, one set per theme. */
@@ -211,9 +225,9 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     )
     val new = settings.uiStyle == AppUiStyle.NEW
     // New UI: flat solid surfaces. Accent colours and error stay the same as Old UI.
-    val bg = if (!dark) Color(0xFFF5F5F7) else if (black) Color.Black else Color(0xFF0D0E11)
+    val bg = if (!dark) Color(0xFFF2F2F7) else if (black) Color.Black else Color.Black
     val card = if (!dark) Color.White else if (black) Color(0xFF141416) else Color(0xFF1C1C1E)
-    val raised = if (!dark) Color(0xFFEBEBEF) else Color(0xFF242429)
+    val raised = if (!dark) Color(0xFFEBEBEF) else Color(0xFF2C2C2E)
     val line = (if (dark) Color.White else Color.Black).copy(alpha = 0.08f)
     val styled = if (!new) target else target.copy(
         background = bg, surface = bg, surfaceTint = bg, surfaceContainerLowest = bg,
@@ -221,6 +235,7 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         surfaceContainerHigh = raised, surfaceContainerHighest = raised,
         primaryContainer = raised, secondaryContainer = raised, outline = line, outlineVariant = line,
     )
+    SideEffect { BloomShape.ios = new }
     val scheme = styled.animated(settings.animations)
     val view = LocalView.current
     if (!view.isInEditMode) SideEffect {
@@ -237,11 +252,12 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     )
     val bloom = flat.copy(selection = accentColor.copy(alpha = 0.32f), bracket = accentColor.copy(alpha = 0.30f))
     CompositionLocalProvider(LocalSettings provides settings, LocalUiStyle provides settings.uiStyle, LocalIsDark provides dark, LocalBloomColors provides bloom) {
-        MaterialTheme(colorScheme = scheme, typography = BloomType, shapes = BloomShapes) {
+        val type = if (new) IosType else BloomType
+        MaterialTheme(colorScheme = scheme, typography = type, shapes = BloomShapes) {
             // Screens are drawn directly on the app canvas (not inside Surface), so provide
             // the correct foreground explicitly. This prevents default black text/icons in dark mode.
             CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
-                ProvideTextStyle(BloomType.bodyLarge, content)
+                ProvideTextStyle(type.bodyLarge, content)
             }
         }
     }

@@ -280,13 +280,19 @@ fun BloomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+    Text(text, modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
 }
 
 @Composable
 fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(vertical = 6.dp), content = content)
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(vertical = 4.dp), content = content)
 }
+
+/** iOS system colours for the square behind a row icon, stable per row title. */
+private fun iosTint(title: String, destructive: Boolean): Color =
+    if (destructive) Color(0xFFFF3B30)
+    else listOf(0xFF007AFF, 0xFF34C759, 0xFFFF9500, 0xFFAF52DE, 0xFFFF2D55, 0xFF5856D6, 0xFF8E8E93)
+        .let { Color(it[title.hashCode().mod(it.size)]) }
 
 @Composable
 fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null, destructive: Boolean = false) {
@@ -298,12 +304,12 @@ fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onCl
                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = if (LocalUiStyle.current == AppUiStyle.NEW) 9.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
-        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (LocalUiStyle.current == AppUiStyle.NEW) Color.Transparent else Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (destructive) MaterialTheme.colorScheme.error else if (LocalUiStyle.current == AppUiStyle.NEW) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)
+        else Box(Modifier.size(if (BloomShape.ios) 30.dp else 36.dp).clip(RoundedCornerShape(if (BloomShape.ios) 7.dp else 12.dp)).background(if (LocalUiStyle.current == AppUiStyle.NEW) iosTint(title, destructive) else Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (destructive && !BloomShape.ios) MaterialTheme.colorScheme.error else if (LocalUiStyle.current == AppUiStyle.NEW) Color.White else MaterialTheme.colorScheme.primary)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -330,8 +336,16 @@ fun Tag(text: String, modifier: Modifier = Modifier, color: Color = Bloom.colors
 /** Small coloured mark for a language (HT, JS, PY...). Replaces the generic code icon so languages are recognisable. */
 @Composable
 fun LangBadge(lang: Language, modifier: Modifier = Modifier, size: Dp = 36.dp) {
-    if (lang == Language.PYTHON) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.bloomcode.ide.R.drawable.forge_lang_py), "Python", modifier.size(size).clip(RoundedCornerShape(size * 0.3f)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    // Real artwork: bundled icons, or any res/drawable-nodpi/lang_<name>.png added later (lang_kotlin.png, lang_html.png...).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val art = when (lang) {
+        Language.PYTHON -> com.bloomcode.ide.R.drawable.forge_lang_py
+        Language.JAVASCRIPT -> com.bloomcode.ide.R.drawable.forge_lang_js
+        Language.TYPESCRIPT -> com.bloomcode.ide.R.drawable.forge_lang_ts
+        else -> remember(lang) { context.resources.getIdentifier("lang_" + lang.name.lowercase(), "drawable", context.packageName) }
+    }
+    if (art != 0) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art), lang.label, modifier.size(size).clip(RoundedCornerShape(size * 0.23f)), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         return
     }
     val fg = if (lang == Language.JAVASCRIPT) Color(0xFF1A1A1A) else Color.White

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.bloomcode.ide.ui.components
 
 import android.text.format.DateUtils
@@ -46,7 +48,7 @@ fun NowCard(vm: IdeViewModel, p: Project, onOpen: () -> Unit, onMenu: () -> Unit
     }
     Column(
         Modifier.fillMaxWidth().clip(BloomShape.cardLarge).background(Bloom.colors.tile).hairline(BloomShape.cardLarge)
-            .combinedClickable(onLongClick = onMenu, onClick = onOpen).padding(20.dp),
+            .combinedClickable(onLongClick = onMenu, onClick = onOpen).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             info?.lang?.let { LangBadge(it, size = 44.dp); Spacer(Modifier.width(14.dp)) }
@@ -57,7 +59,7 @@ fun NowCard(vm: IdeViewModel, p: Project, onOpen: () -> Unit, onMenu: () -> Unit
             BloomIconButton(Icons.Rounded.MoreVert, "Project options", onMenu, filled = false)
         }
         info?.let { g ->
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(g.branch ?: "No Git yet", style = MaterialTheme.typography.labelLarge)
                 if (g.branch != null) Text(

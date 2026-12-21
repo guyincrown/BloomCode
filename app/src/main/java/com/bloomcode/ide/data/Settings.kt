@@ -23,7 +23,7 @@ enum class AppUiStyle { OLD, NEW }
 /** Every field here is read by real code; nothing in Settings is decorative. */
 data class AppSettings(
     // appearance
-    val uiStyle: AppUiStyle = AppUiStyle.OLD,
+    val uiStyle: AppUiStyle = AppUiStyle.NEW,
     val themeMode: Int = 1,              // 0 system, 1 dark, 2 light
     val accent: Int = 0,
     val amoled: Boolean = true,         // dark theme: pure black background
