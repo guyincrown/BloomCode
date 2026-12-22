@@ -12,8 +12,11 @@ import java.util.concurrent.ConcurrentHashMap
 /** Runs user bots (Node/Python) inside an Alpine rootfs via proot. The project folder is bind-mounted at /app, so edits apply on restart. */
 object BotManager {
     // Unverified URLs: check they still resolve. Only arm64 is supported.
-    const val PROOT_URL = "https://github.com/proot-me/proot-static-build/raw/master/static/proot-aarch64"
-    const val ROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.3-aarch64.tar.gz"
+    // Tried in order. The first is a static build; the second is a dynamic build that also needs libtalloc.
+    const val PROOT_URL = "https://github.com/mkalmousli/proot-static-binaries/releases/latest/download/proot-aarch64-musl"
+    const val PROOT_URL2 = "https://raw.githubusercontent.com/codeplugs/proot-rootfs-android/refs/heads/main/proot/aarch64/proot"
+    const val TALLOC_URL2 = "https://raw.githubusercontent.com/codeplugs/proot-rootfs-android/refs/heads/main/proot/aarch64/libtalloc.so.2"
+    const val ROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.5-aarch64.tar.gz"
     enum class St { Stopped, Running, Restarting }
     class Cfg(val dir: String, val cmd: String, val env: String, val auto: Boolean, val boot: Boolean)
 
@@ -60,7 +63,7 @@ object BotManager {
         a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1") +
             env.map { "${it.key}=${it.value}" } + listOf("/bin/sh", "-c", cmd)
         val pb = ProcessBuilder(a).redirectErrorStream(true)
-        pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["PROOT_NO_SECCOMP"] = "1"
+        pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["LD_LIBRARY_PATH"] = File(b, "lib").path; pb.environment()["PROOT_NO_SECCOMP"] = "1"
         return pb.start()
     }
     private fun parseEnv(s: String) = s.lines().mapNotNull { l ->
@@ -73,6 +76,7 @@ object BotManager {
         cn.instanceFollowRedirects = true; cn.connectTimeout = 20000; cn.readTimeout = 30000
         check(cn.responseCode == 200) { "HTTP ${cn.responseCode} for $url" }
         cn.inputStream.use { i -> to.outputStream().use { i.copyTo(it) } }
+        to.setReadable(true, false)
     }
 
     fun install(c: Context) {
@@ -80,7 +84,15 @@ object BotManager {
             try {
                 check(android.os.Build.SUPPORTED_ABIS.first() == "arm64-v8a") { "Only 64-bit ARM phones are supported" }
                 val b = c.filesDir; val root = File(b, "alpine"); val proot = File(b, "proot")
-                if (!proot.exists()) { setup.value = "Downloading proot…"; download(PROOT_URL, proot); proot.setExecutable(true, false) }
+                if (!proot.exists()) {
+                    setup.value = "Downloading proot…"
+                    try { download(PROOT_URL, proot) } catch (e: Exception) {
+                        proot.delete(); setup.value = "Trying backup proot…"
+                        download(PROOT_URL2, proot); download(TALLOC_URL2, File(File(b, "lib").also { it.mkdirs() }, "libtalloc.so.2"))
+                    }
+                    proot.setExecutable(true, false)
+                }
+                check(proot.length() > 100_000) { "proot download looks wrong" }
                 if (!File(root, "bin/busybox").exists()) {
                     setup.value = "Downloading Alpine Linux…"
                     val tgz = File(b, "rootfs.tgz"); download(ROOTFS_URL, tgz); root.mkdirs()
