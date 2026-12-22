@@ -2,6 +2,7 @@
 
 package com.bloomcode.ide.ui.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
@@ -88,11 +89,34 @@ fun BloomIconButton(
 }
 
 /** Large editorial title with round actions; back is a round button (Folio TopBar). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun TopBand(title: String) {
+    val move = if (LocalSettings.current.animations) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
+    val dot = MaterialTheme.colorScheme.primary
+    val words = androidx.compose.ui.text.buildAnnotatedString {
+        repeat(8) {
+            for (w in listOf(title.uppercase(), "BLOOMCODE")) {
+                append(w)
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = dot)); append("     •     "); pop()
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        androidx.compose.material3.HorizontalDivider(color = Bloom.colors.chromeOutline)
+        Text(words, Modifier.fillMaxWidth().then(move).padding(vertical = 10.dp), color = Bloom.colors.muted,
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp), maxLines = 1, softWrap = false)
+        androidx.compose.material3.HorizontalDivider(color = Bloom.colors.chromeOutline)
+    }
+}
+
 @Composable
 fun BloomTopBar(
     title: String, modifier: Modifier = Modifier, subtitle: String? = null, onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val band = onBack == null && LocalUiStyle.current == AppUiStyle.NEW
+    Column {
     Row(
         modifier.fillMaxWidth().statusBarsPadding()
             .padding(start = if (onBack == null) 20.dp else 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 60.dp),
@@ -101,14 +125,16 @@ fun BloomTopBar(
         if (onBack != null) { BloomIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
         else { BloomLogo(30.dp); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (band) MaterialTheme.typography.displaySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) else if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 AnimatedContent(subtitle, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "subtitle") { s ->
-                    Text(s, style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s, style = if (band) MaterialTheme.typography.labelMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 0.sp) else MaterialTheme.typography.labelMedium, color = Bloom.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
+    }
+    if (band) TopBand(title)
     }
 }
 
@@ -150,7 +176,7 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val settings = LocalSettings.current
     val newUi = LocalUiStyle.current == AppUiStyle.NEW
     // New UI primary CTA: high-contrast pill (white on black in dark themes).
-    val bg = when { newUi && !secondary && !destructive -> MaterialTheme.colorScheme.onSurface; destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
+    val bg = when { newUi && !secondary && !destructive -> MaterialTheme.colorScheme.onSurface; destructive -> MaterialTheme.colorScheme.error; secondary -> if (newUi) Color.Transparent else Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
     val fg = when { newUi && !secondary && !destructive -> MaterialTheme.colorScheme.surface; destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
     val new = !newUi // the raised 3D edge is Old UI only
     val down by interaction.collectIsPressedAsState()
@@ -168,6 +194,7 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
                 val d = 4.dp.toPx() - drop.toPx()
                 drawRoundRect(edge, androidx.compose.ui.geometry.Offset(0f, d), androidx.compose.ui.geometry.Size(size.width, size.height), androidx.compose.ui.geometry.CornerRadius(inset * 6))
             }, shape = BloomShape.pill,
+        border = if (newUi && secondary) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)) else null,
         colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg, disabledContainerColor = Bloom.colors.field, disabledContentColor = Bloom.colors.placeholder),
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
     ) {
@@ -183,7 +210,7 @@ fun BloomChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val settings = LocalSettings.current
     val newUi = LocalUiStyle.current == AppUiStyle.NEW
     val on = if (newUi) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-    val bg by animateColorAsState(if (selected) on else if (newUi) Bloom.colors.tileHigh else Bloom.colors.field, tween(if (settings.animations) 200 else 0), label = "chipBg")
+    val bg by animateColorAsState(if (selected) on else if (newUi) Color.Transparent else Bloom.colors.field, tween(if (settings.animations) 200 else 0), label = "chipBg")
     val fg by animateColorAsState(if (!selected) MaterialTheme.colorScheme.onSurface else if (newUi) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary, tween(if (settings.animations) 200 else 0), label = "chipFg")
     Row(
         modifier.pressBounce(interaction, if (newUi) 0.94f else 0.92f).clip(BloomShape.pill).background(bg).hairline(BloomShape.pill)

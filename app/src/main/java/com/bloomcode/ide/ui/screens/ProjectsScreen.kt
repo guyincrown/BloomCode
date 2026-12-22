@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
 import com.bloomcode.ide.ui.components.hairline
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,21 +83,15 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                 items(vm.projects.filter { it.id != now?.id && (vm.projects.size <= 3 || it.name.contains(query.trim(), ignoreCase = true)) }, key = { it.id }) { p ->
                     val isCurrent = vm.current?.id == p.id
                     val src = remember { MutableInteractionSource() }
+                    val line = Bloom.colors.chromeOutline
                     Row(
-                        Modifier.fillMaxWidth().then(if (newUi) Modifier.revealOnAppear(p.id) else Modifier).pressBounce(src, 0.97f).clip(BloomShape.card).background(Bloom.colors.tile).hairline(BloomShape.card)
-                            .combinedClickable(src, androidx.compose.material3.ripple(), onLongClick = { menuFor = p }) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                        Modifier.fillMaxWidth().then(if (newUi) Modifier.revealOnAppear(p.id) else Modifier).pressBounce(src, 0.97f).then(if (newUi) Modifier.drawBehind { drawRect(line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+                                else Modifier.clip(BloomShape.card).background(Bloom.colors.tile))
+                            .combinedClickable(src, androidx.compose.material3.ripple(), onLongClick = { menuFor = p }) { vm.openProject(p); onOpened() }.padding(start = if (newUi) 4.dp else 18.dp, top = if (newUi) 22.dp else 14.dp, bottom = if (newUi) 22.dp else 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (newUi) {
-                            val accent = com.bloomcode.ide.ui.theme.Accents[1 + p.name.hashCode().mod(com.bloomcode.ide.ui.theme.Accents.size - 1)]
-                            val tone = if (com.bloomcode.ide.ui.theme.LocalIsDark.current) accent.dark else accent.light
-                            Box(Modifier.size(56.dp).clip(BloomShape.card).background(tone.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                                Text(p.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = tone)
-                            }
-                            Spacer(Modifier.width(14.dp))
-                        }
                         Column(Modifier.weight(1f)) {
-                            Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Text(p.name, style = if (newUi) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))
                             Text("${if (p.template == com.bloomcode.ide.forge.ForgeBridge.TEMPLATE) "BotForge" else Templates.byId(p.template).title} · ${if (newUi) ago(p.lastOpened) else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.lastOpened))}", style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
                         }

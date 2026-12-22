@@ -105,12 +105,12 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
             drawRect(Color.Black.copy(alpha = 0.82f))
             if (tabIndex >= 0) {
                 val h = if (newUi) 60.dp.toPx() else NavBarHeight.toPx() - 16.dp.toPx()
-                val w = if (newUi) (size.width - 40.dp.toPx()) / tabKeys.size else slotW.toPx() - 8.dp.toPx()
-                val top = if (newUi) size.height - navBottom.toPx() - 14.dp.toPx() - h else size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
-                val left = if (newUi) 20.dp.toPx() + w * tabIndex else navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
+                val w = if (newUi) size.width / tabKeys.size else slotW.toPx() - 8.dp.toPx()
+                val top = if (newUi) size.height - navBottom.toPx() - 4.dp.toPx() - h else size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
+                val left = if (newUi) w * tabIndex else navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
                 drawRoundRect(Color.Black, Offset(left, top), Size(w, h), CornerRadius(h / 2), blendMode = BlendMode.Clear)
                 val grow = 3.dp.toPx() * pulse
-                drawRoundRect(accent, Offset(left - grow, top - grow), Size(w + grow * 2, h + grow * 2), CornerRadius(h / 2 + grow), style = Stroke(2.5.dp.toPx()))
+                drawRoundRect(accent, Offset(left - grow, top - grow), Size(w + grow * 2, h + grow * 2), CornerRadius(if (newUi) 14.dp.toPx() else h / 2 + grow), style = Stroke(2.5.dp.toPx()))
             }
         }
 
@@ -125,7 +125,13 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
                 AnimatedContent(index, transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)) }, label = "bubble") { i ->
                     val s = Tour[i]
                     Column(Modifier.fillMaxWidth()) {
-                        Text(s.title, style = MaterialTheme.typography.titleLarge)
+                        if (newUi) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Tour.indices.forEach { n -> Box(Modifier.weight(1f).height(4.dp).clip(BloomShape.pill).background(if (n <= i) Color(0xFFFF5C8A) else Bloom.colors.tileHigh)) }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                        }
+                        Text(s.title, style = if (newUi) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(6.dp))
                         Text(s.body, style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
                     }

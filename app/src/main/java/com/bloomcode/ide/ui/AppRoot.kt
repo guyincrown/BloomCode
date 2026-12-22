@@ -78,6 +78,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     var showWelcome by remember { mutableStateOf(vm.c.profiles.firstRun && !vm.c.backupPrefs.welcomeDone) }
     if (showWelcome) WelcomeSheet(vm) { showWelcome = false }
     // The guided tour (Bloom) runs once for anyone who has not seen it (fresh installs right after the welcome sheet, existing installs on their next launch), and can be replayed from Settings.
+    val onboardPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("newui", 0)
+    var onboard by remember { mutableStateOf(!onboardPrefs.getBoolean("onboarded", false)) }
     var showTutorial by remember { mutableStateOf(!vm.c.backupPrefs.tutorialDone) }
     var tourReturnTab by remember { mutableStateOf("projects") }
     val tourRequest by TourState.request.collectAsState()
@@ -147,7 +149,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 }
             }
 
-            if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {
+            if (newUi && onboard && !showWelcome) com.bloomcode.ide.ui.screens.NewOnboarding(vm) { onboardPrefs.edit().putBoolean("onboarded", true).apply(); onboard = false }
+            if (showTutorial && !showWelcome && !(newUi && onboard)) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {
                 vm.c.backupPrefs.tutorialDone = true; showTutorial = false; tab = tourReturnTab
             }
 

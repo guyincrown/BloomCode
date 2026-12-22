@@ -98,9 +98,12 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                 val dark = LocalIsDark.current
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("UI Style", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+                    var restart by remember { mutableStateOf(false) }
+                    val host = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+                    LaunchedEffect(restart) { if (restart) { kotlinx.coroutines.delay(400); restart = false; host?.recreate() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BloomChip("Old UI", s.uiStyle == AppUiStyle.OLD, { vm.set(Keys.uiStyle, AppUiStyle.OLD.name) })
-                        BloomChip("New UI", s.uiStyle == AppUiStyle.NEW, { vm.set(Keys.uiStyle, AppUiStyle.NEW.name) })
+                        BloomChip("Old UI", s.uiStyle == AppUiStyle.OLD, { if (s.uiStyle != AppUiStyle.OLD) { vm.set(Keys.uiStyle, AppUiStyle.OLD.name); restart = true } })
+                        BloomChip("New UI", s.uiStyle == AppUiStyle.NEW, { if (s.uiStyle != AppUiStyle.NEW) { vm.set(Keys.uiStyle, AppUiStyle.NEW.name); restart = true } })
                     }
                     Text("Theme", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

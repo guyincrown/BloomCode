@@ -103,27 +103,26 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
     val haptics = LocalSettings.current.haptics
     if (!showDock) return
     Box(Modifier.fillMaxSize()) {
-        val shape = RoundedCornerShape(28.dp)
-        Row(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(68.dp)
-                .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, Bloom.colors.chromeOutline, shape).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { t ->
-                val on = t.key == selectedKey
-                val src = remember { MutableInteractionSource() }
-                val fg = if (on) MaterialTheme.colorScheme.surface else Bloom.colors.muted
-                Column(
-                    Modifier.weight(1f).height(56.dp).pressBounce(src, 0.9f).clip(RoundedCornerShape(22.dp))
-                        .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
-                        .clickable(src, ripple(), role = Role.Tab) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+            HorizontalDivider(color = Bloom.colors.chromeOutline)
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp)) {
+                tabs.forEach { t ->
+                    val on = t.key == selectedKey
+                    val src = remember { MutableInteractionSource() }
+                    val fg = if (on) MaterialTheme.colorScheme.onSurface else Bloom.colors.muted
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().pressBounce(src, 0.9f).clickable(src, null, role = Role.Tab) {
                             if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(t)
                         },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(if (on) t.selectedIcon else t.icon, t.label, Modifier.size(26.dp), tint = fg)
-                    Text(t.label, color = fg, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.size(28.dp, 3.dp).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent))
+                        Spacer(Modifier.height(11.dp))
+                        Icon(if (on) t.selectedIcon else t.icon, t.label, Modifier.size(28.dp), tint = fg)
+                        Spacer(Modifier.height(4.dp))
+                        Text(t.label, color = fg, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+                    }
                 }
             }
         }

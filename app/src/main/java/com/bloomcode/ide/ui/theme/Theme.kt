@@ -121,8 +121,8 @@ object BloomShape {
     /** True for the New UI: tighter, iOS-like corner radii. */
     var ios by androidx.compose.runtime.mutableStateOf(true)
     val tile get() = RoundedCornerShape(if (ios) 14.dp else 12.dp)
-    val card get() = RoundedCornerShape(if (ios) 20.dp else 20.dp)
-    val cardLarge get() = RoundedCornerShape(if (ios) 24.dp else 28.dp)
+    val card get() = RoundedCornerShape(if (ios) 24.dp else 20.dp)
+    val cardLarge get() = RoundedCornerShape(if (ios) 28.dp else 28.dp)
     val pill = RoundedCornerShape(50)
     val sheet get() = 28.dp.let { RoundedCornerShape(topStart = it, topEnd = it) }
 }
@@ -225,8 +225,8 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     )
     val new = settings.uiStyle == AppUiStyle.NEW
     // New UI: flat solid surfaces. Accent colours and error stay the same as Old UI.
-    val bg = if (!dark) Color(0xFFF2F2F7) else if (black) Color.Black else Color.Black
-    val card = if (!dark) Color.White else if (black) Color(0xFF121214) else Color(0xFF1C1C1E)
+    val bg = if (!dark) Color(0xFFF2F2F7) else if (black) Color(0xFF0F0F0F) else Color(0xFF131314)
+    val card = if (!dark) Color.White else if (black) Color(0xFF161618) else Color(0xFF1C1C1E)
     val raised = if (!dark) Color(0xFFEBEBEF) else if (black) Color(0xFF1E1E22) else Color(0xFF2C2C2E)
     val line = (if (dark) Color.White else Color.Black).copy(alpha = 0.08f)
     val styled = if (!new) target else target.copy(
