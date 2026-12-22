@@ -4,7 +4,7 @@ A modern Android mobile IDE designed for coding on the go. Featuring a powerful 
 
 Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
 
-**[Join the Discord community](https://discord.gg)** · Developer: **guyincrown (or isdivreal)**
+**[Join the Discord community](https://discord.gg/4VjEtj9Jtj)** · Developer: **guyincrown (or isdivreal)**
 
 ## Download
 
