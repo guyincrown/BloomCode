@@ -35,13 +35,13 @@ jobs:
         working-directory: desktop
         run: npm install --include=prod --no-audit --no-fund
 
-      - name: Verify packaged runtime dependencies
-        working-directory: desktop
-        run: node -e "console.log(require.resolve('call-bind-apply-helpers'))"
-
       - name: Build Windows installer
         working-directory: desktop
         run: npm run build
+
+      - name: Verify packaged app has every dependency
+        working-directory: desktop
+        run: node scripts/verify-asar.js
 
       - name: Verify installer exists
         shell: pwsh
