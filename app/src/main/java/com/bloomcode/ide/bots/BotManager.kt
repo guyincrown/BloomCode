@@ -65,14 +65,29 @@ object BotManager {
     }
     private fun mark(id: String, s: St) { status.value = status.value + (id to s) }
 
-    private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>): Process {
+    /** Some phones break getcwd() under proot. Probe both seccomp modes once, remember the one that works. */
+    private fun works(c: Context, mode: String): Boolean = try {
+        val p = spawn(c, "/bin/busybox pwd -P", null, emptyMap(), mode)
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor() == 0 && out.trim() == "/root"
+    } catch (e: Exception) { false }
+    private fun modeOf(c: Context): String {
+        val p = prefs(c)
+        p.getString("proot_mode", null)?.let { return it }
+        val m = listOf("noseccomp", "seccomp").firstOrNull { works(c, it) }
+        p.edit().putString("proot_mode", m ?: "noseccomp").putBoolean("cwd_broken", m == null).apply()
+        return m ?: "noseccomp"
+    }
+    fun cwdBroken(c: Context) = prefs(c).getBoolean("cwd_broken", false)
+
+    private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>, mode: String = modeOf(c)): Process {
         val b = c.filesDir; val tmp = File(b, "tmp").also { it.mkdirs() }
         val a = mutableListOf(File(b, "proot").path, "--link2symlink", "-0", "--kill-on-exit", "-r", File(b, "alpine").canonicalPath, "-b", "/dev", "-b", "/proc", "-b", "/sys")
         if (dir != null) a += listOf("-b", "${File(dir).canonicalPath}:/app", "-w", "/app") else a += listOf("-w", "/root")
-        a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1") +
+        a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1", "PYTHONPATH=/app") + (if (mode == "x" || cwdBroken(c)) listOf("PYTHONSAFEPATH=1") else emptyList()) +
             env.map { "${it.key}=${it.value}" } + listOf("/bin/sh", "-c", cmd)
         val pb = ProcessBuilder(a).redirectErrorStream(true)
-        pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["LD_LIBRARY_PATH"] = File(b, "lib").path; pb.environment()["PROOT_NO_SECCOMP"] = "1"
+        pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["LD_LIBRARY_PATH"] = File(b, "lib").path; if (mode == "noseccomp") pb.environment()["PROOT_NO_SECCOMP"] = "1"
         return pb.start()
     }
     private fun parseEnv(s: String) = s.lines().mapNotNull { l ->
@@ -130,7 +145,7 @@ object BotManager {
             var wait = 3000L
             while (gen[id] == g) {
                 val cur = cfg(app, id) ?: break // re-read each run so edited settings apply on restart
-                mark(id, St.Running); startedAt[id] = System.currentTimeMillis(); log(id, "▶ ${cur.cmd}")
+                if (cwdBroken(app)) log(id, "⚠ This phone breaks getcwd() in proot. Using a workaround; use absolute paths like /app/data."); mark(id, St.Running); startedAt[id] = System.currentTimeMillis(); log(id, "▶ ${cur.cmd}")
                 val t0 = System.currentTimeMillis()
                 val code = try {
                     val p = spawn(app, cur.cmd, cur.dir, parseEnv(cur.env)); procs[id] = p
