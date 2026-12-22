@@ -28,6 +28,11 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
     val allStatus by BotManager.status.collectAsState()
     val allLogs by BotManager.logs.collectAsState()
     var ready by remember(setup) { mutableStateOf(BotManager.installed(ctx)) }
+    val id = p?.id ?: ""
+    var cmd by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.cmd ?: root?.let { BotManager.defaultCmd(it) } ?: "") }
+    var env by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.env ?: "DISCORD_TOKEN=") }
+    var auto by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.auto ?: true) }
+    var boot by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.boot ?: false) }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = bottomInset + 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Bots", style = MaterialTheme.typography.headlineMedium) }
         if (!ready) item {
@@ -36,11 +41,6 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
             Spacer(Modifier.height(8.dp))
             BloomButton("Install runtime", { BotManager.install(ctx) }, enabled = !setup.endsWith("…"))
         } else if (p == null || root == null) item { Text("Open a project first.") } else {
-            val id = p.id
-            var cmd by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.cmd ?: BotManager.defaultCmd(root)) }
-            var env by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.env ?: "DISCORD_TOKEN=") }
-            var auto by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.auto ?: true) }
-            var boot by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.boot ?: false) }
             fun persist() = BotManager.save(ctx, id, root.path, cmd, env, auto, boot)
             val st = allStatus[id] ?: St.Stopped
             item {
