@@ -17,12 +17,9 @@ Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSd
 
 ## Install
 
-1. Download `BloomCode-<version>.apk` from the [Releases](../../releases) page (or install via [Obtainium](https://imranr.dev) for automatic updates).
-2. Open it and allow "Install unknown apps" for your browser or file manager when Android asks.
-3. If Google Play Protect shows "App not scanned" or "Unknown developer", tap **More details → Install anyway**.
-   BloomCode is distributed outside the Play Store, and Play Protect shows this notice for every app from a developer it
-   has not seen before. It is not a virus report. The APK is signed with the project's own release key, so future updates
-   install over the top without uninstalling.
+1. Download `BloomCode-<version>.apk` from the [Releases](https://github.com) page (or install via [Obtainium](https://imranr.dev) for automatic updates).
+2. Open the APK and allow "Install unknown apps" for your browser or file manager when prompted.
+3. If Google Play Protect warns about an unknown developer, tap **More details → Install anyway**. Because BloomCode is distributed outside the Play Store, this warning is normal; updates install directly over previous versions without losing your projects.
 
 ## Features
 
@@ -92,7 +89,6 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 BloomCode is proprietary, closed-source software. **Copyright (c) 2026 guyincrown. All Rights Reserved.**
 
 You may download and use the application, but copying, forking, modifying, reverse engineering, or redistributing the source code or installer files is strictly prohibited. See [LICENSE](LICENSE) for the full End User License Agreement. Third-party open-source components are listed in `THIRD_PARTY_LICENSES.md`.
-
 
 ## Docs
 
