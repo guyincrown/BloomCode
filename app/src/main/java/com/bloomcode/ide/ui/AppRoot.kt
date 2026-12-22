@@ -40,6 +40,7 @@ private val Tabs = listOf(
     NavTab("projects", "Projects", Icons.Outlined.Folder, Icons.Rounded.Folder),
     NavTab("code", "Code", Icons.Outlined.Code, Icons.Rounded.Code),
     NavTab("terminal", "Terminal", Icons.Outlined.Terminal, Icons.Rounded.Terminal),
+    NavTab("bots", "Bots", Icons.Outlined.SmartToy, Icons.Rounded.SmartToy),
     NavTab("git", "Git", Icons.Outlined.AccountTree, Icons.Rounded.AccountTree),
     NavTab("hub", "Hub", Icons.Outlined.Hub, Icons.Rounded.Hub),
     NavTab("settings", "Settings", Icons.Outlined.Settings, Icons.Rounded.Settings),
@@ -117,6 +118,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                                 onPreview = { of -> vm.save(of); previewPath = of.rel },
                                 onOpenProjects = { select("projects") },
                             )
+                            "bots" -> com.bloomcode.ide.ui.screens.BotsScreen(vm, inset)
                             "terminal" -> TerminalScreen(vm, inset, pendingCommand) { pendingCommand = null }
                             "git" -> GitScreen(vm, inset)
                             "hub" -> HubScreen(vm, inset, { select("code") })

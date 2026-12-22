@@ -1,0 +1,130 @@
+package com.bloomcode.ide.bots
+
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+
+/** Runs user bots (Node/Python) inside an Alpine rootfs via proot. The project folder is bind-mounted at /app, so edits apply on restart. */
+object BotManager {
+    // Unverified URLs: check they still resolve. Only arm64 is supported.
+    const val PROOT_URL = "https://github.com/proot-me/proot-static-build/raw/master/static/proot-aarch64"
+    const val ROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.3-aarch64.tar.gz"
+    enum class St { Stopped, Running, Restarting }
+    class Cfg(val dir: String, val cmd: String, val env: String, val auto: Boolean, val boot: Boolean)
+
+    val status = MutableStateFlow<Map<String, St>>(emptyMap())
+    val logs = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val setup = MutableStateFlow("")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val procs = ConcurrentHashMap<String, Process>()
+    private val gen = ConcurrentHashMap<String, Int>()
+    private var next = 0
+    private val ansi = Regex("\u001B\\[[0-9;?]*[A-Za-z]")
+
+    fun installed(c: Context) = File(c.filesDir, "alpine/usr/bin/node").exists() && File(c.filesDir, "proot").exists()
+    private fun prefs(c: Context) = c.getSharedPreferences("bots", 0)
+
+    fun save(c: Context, id: String, dir: String, cmd: String, env: String, auto: Boolean, boot: Boolean) {
+        val p = prefs(c)
+        p.edit().putString("$id.dir", dir).putString("$id.cmd", cmd).putString("$id.env", env).putBoolean("$id.auto", auto).putBoolean("$id.boot", boot)
+            .putStringSet("ids", (p.getStringSet("ids", emptySet()) ?: emptySet()) + id).apply()
+    }
+    fun cfg(c: Context, id: String): Cfg? {
+        val p = prefs(c); val d = p.getString("$id.dir", null) ?: return null
+        return Cfg(d, p.getString("$id.cmd", "") ?: "", p.getString("$id.env", "") ?: "", p.getBoolean("$id.auto", true), p.getBoolean("$id.boot", false))
+    }
+    fun bootIds(c: Context) = (prefs(c).getStringSet("ids", emptySet()) ?: emptySet()).filter { cfg(c, it)?.boot == true }
+    fun defaultCmd(dir: File): String = when {
+        File(dir, "package.json").exists() -> "[ -d node_modules ] || npm install --no-audit --no-fund; " +
+            (listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node $it" } ?: "npm start")
+        File(dir, "requirements.txt").exists() -> "pip install -q --break-system-packages -r requirements.txt; python3 ${listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() } ?: "main.py"}"
+        else -> listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() }?.let { "python3 $it" }
+            ?: listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node $it" } ?: "node index.js"
+    }
+
+    private fun log(id: String, line: String) {
+        val l = ansi.replace(line, "")
+        logs.value = logs.value + (id to ((logs.value[id] ?: emptyList()) + l).takeLast(500))
+    }
+    private fun mark(id: String, s: St) { status.value = status.value + (id to s) }
+
+    private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>): Process {
+        val b = c.filesDir; val tmp = File(b, "tmp").also { it.mkdirs() }
+        val a = mutableListOf(File(b, "proot").path, "--link2symlink", "-0", "--kill-on-exit", "-r", File(b, "alpine").path, "-b", "/dev", "-b", "/proc", "-b", "/sys")
+        if (dir != null) a += listOf("-b", "$dir:/app", "-w", "/app") else a += listOf("-w", "/root")
+        a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1") +
+            env.map { "${it.key}=${it.value}" } + listOf("/bin/sh", "-c", cmd)
+        val pb = ProcessBuilder(a).redirectErrorStream(true)
+        pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["PROOT_NO_SECCOMP"] = "1"
+        return pb.start()
+    }
+    private fun parseEnv(s: String) = s.lines().mapNotNull { l ->
+        val i = l.indexOf('='); val k = l.substringBefore('=').trim()
+        if (i > 0 && Regex("[A-Za-z_][A-Za-z0-9_]*").matches(k)) k to l.substring(i + 1).trim().removeSurrounding("\"") else null
+    }.toMap()
+
+    private fun download(url: String, to: File) {
+        val cn = URL(url).openConnection() as HttpURLConnection
+        cn.instanceFollowRedirects = true; cn.connectTimeout = 20000; cn.readTimeout = 30000
+        check(cn.responseCode == 200) { "HTTP ${cn.responseCode} for $url" }
+        cn.inputStream.use { i -> to.outputStream().use { i.copyTo(it) } }
+    }
+
+    fun install(c: Context) {
+        scope.launch {
+            try {
+                check(android.os.Build.SUPPORTED_ABIS.first() == "arm64-v8a") { "Only 64-bit ARM phones are supported" }
+                val b = c.filesDir; val root = File(b, "alpine"); val proot = File(b, "proot")
+                if (!proot.exists()) { setup.value = "Downloading proot…"; download(PROOT_URL, proot); proot.setExecutable(true, false) }
+                if (!File(root, "bin/busybox").exists()) {
+                    setup.value = "Downloading Alpine Linux…"
+                    val tgz = File(b, "rootfs.tgz"); download(ROOTFS_URL, tgz); root.mkdirs()
+                    setup.value = "Extracting…"
+                    ProcessBuilder("tar", "-xzf", tgz.path, "-C", root.path).redirectErrorStream(true).start().let { it.inputStream.readBytes(); it.waitFor() }
+                    tgz.delete()
+                }
+                check(File(root, "bin/busybox").exists()) { "Extraction failed" }
+                File(root, "etc/resolv.conf").writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+                setup.value = "Installing Node.js, Python, git (a few minutes)…"
+                val p = spawn(c, "apk add --no-cache nodejs npm python3 py3-pip git", null, emptyMap())
+                val out = p.inputStream.bufferedReader().readText()
+                check(p.waitFor() == 0) { out.takeLast(300) }
+                setup.value = "Ready"
+            } catch (e: Exception) { setup.value = "Failed: ${e.message}" }
+        }
+    }
+
+    fun start(c: Context, id: String) {
+        val app = c.applicationContext
+        val cf = cfg(app, id) ?: return
+        if (gen.containsKey(id)) return
+        val g = ++next; gen[id] = g
+        app.startForegroundService(Intent(app, BotService::class.java))
+        scope.launch {
+            var wait = 3000L
+            while (gen[id] == g) {
+                val cur = cfg(app, id) ?: break // re-read each run so edited settings apply on restart
+                mark(id, St.Running); log(id, "▶ ${cur.cmd}")
+                val t0 = System.currentTimeMillis()
+                val code = try {
+                    val p = spawn(app, cur.cmd, cur.dir, parseEnv(cur.env)); procs[id] = p
+                    p.inputStream.bufferedReader().forEachLine { log(id, it) }; p.waitFor()
+                } catch (e: Exception) { log(id, "error: ${e.message}"); -1 }
+                procs.remove(id)
+                if (gen[id] != g) break
+                log(id, "■ exited with code $code"); if (!cur.auto) break
+                wait = if (System.currentTimeMillis() - t0 > 60_000) 3000 else minOf(wait * 2, 60_000)
+                mark(id, St.Restarting); log(id, "restarting in ${wait / 1000}s"); delay(wait)
+            }
+            gen.remove(id, g); if (gen[id] == null) mark(id, St.Stopped)
+            if (gen.isEmpty()) app.stopService(Intent(app, BotService::class.java))
+        }
+    }
+    fun stop(id: String) { gen.remove(id); procs[id]?.destroyForcibly(); mark(id, St.Stopped) }
+    fun restart(c: Context, id: String) { stop(id); scope.launch { delay(700); start(c, id) } }
+}
