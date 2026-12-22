@@ -4,6 +4,9 @@ import android.content.*
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -52,7 +55,7 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BloomTextField(tokenOf(env), { env = joinEnv(othersOf(env), it.trim()) }, Modifier.weight(1f), placeholder = "Bot token", secret = !showToken)
                     com.bloomcode.ide.ui.components.BloomIconButton(
-                        if (showToken) androidx.compose.material.icons.Icons.Rounded.VisibilityOff else androidx.compose.material.icons.Icons.Rounded.Visibility,
+                        if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                         if (showToken) "Hide token" else "Show token", { showToken = !showToken }, size = 44.dp)
                 }
                 Spacer(Modifier.height(8.dp))
