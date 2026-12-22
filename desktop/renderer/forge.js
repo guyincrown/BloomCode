@@ -13,8 +13,31 @@
     const change = () => { save(); draw(); };
     const select = h('select', { class: 'botcmd', 'aria-label': 'Project', onchange: (e) => open(e.target.value) });
     const list = h('div');
+    let designs = [];
+    const link = h('input', { class: 'botcmd', type: 'password', placeholder: 'Discord webhook link', 'aria-label': 'Discord webhook link' });
+    try { link.value = localStorage.getItem('forge.webhook') || ''; } catch (e) {}
+    const pick = h('select', { class: 'botcmd', 'aria-label': 'Embed or design' });
+    const send = B.btn('Send to webhook', () => B.run(async () => {
+      const a = designs[pick.value];
+      if (!a) throw new Error('Add a "Send embed" or "Components v2 card" step first.');
+      const title = a.title || 'Title', text = a.text || '...';
+      const payload = a.type === 'embed' ? { embeds: [{ title, description: text, color: 0x8FB4FF }] }
+        : { flags: 32768, components: [{ type: 17, accent_color: 0x8FB4FF, components: [{ type: 10, content: '## ' + title }, { type: 14 }, { type: 10, content: text }] }] };
+      await B.call('forge:webhook', link.value.trim(), payload);
+      try { localStorage.setItem('forge.webhook', link.value.trim()); } catch (e) {}
+      B.toast('Sent');
+    }));
+    function listDesigns() {
+      const chosen = designs[pick.value];
+      designs = flows.flatMap(f => f.steps.filter(a => a.type === 'embed' || a.type === 'card'));
+      B.clear(pick);
+      designs.forEach((a, i) => pick.append(h('option', { value: i }, `${i + 1}. ${a.type === 'embed' ? 'Embed' : 'Card'}: ${a.title || a.text || 'untitled'}`)));
+      if (designs.includes(chosen)) pick.value = designs.indexOf(chosen);
+    }
+    pick.addEventListener('focus', listDesigns);
     function draw() {
       B.clear(list);
+      listDesigns();
       flows.forEach((f, i) => {
         list.append(h('div', { class: 'card botcard' },
           h('div', { class: 'bothead' }, h('b', null, KINDS.find(k => k[0] === f.kind)[1]), B.btn('Delete', () => { flows.splice(i, 1); change(); }, { small: true, destructive: true })),
@@ -55,7 +78,7 @@
           await queue; await B.call('forge:export', name, flows, 'py');
           B.toast('Exported. Add your token to .env, run pip install discord.py, then start: python forge_bot.py');
         }), { secondary: true });
-        body.append(h('div', { class: 'card botcard' }, select, h('span', { class: 'botstate' }, 'Use {user} and {server} in messages and embeds'), h('div', { class: 'bothead' }, add), exp, py), list);
+        body.append(h('div', { class: 'card botcard' }, select, h('span', { class: 'botstate' }, 'Use {user} and {server} in messages and embeds'), h('div', { class: 'bothead' }, add), exp, py), h('div', { class: 'card botcard' }, link, pick, send), list);
         await open(projects[0].name);
       } catch (e) { B.err(e); }
     })();

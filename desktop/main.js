@@ -81,6 +81,14 @@ const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
 
 handle('win:theme', (bg, fg) => { if (win && win.setTitleBarOverlay) { try { win.setTitleBarOverlay({ color: bg, symbolColor: fg, height: 38 }); } catch (e) {} } });
 handle('app:openExternal', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+handle('forge:webhook', async (link, payload) => {
+  if (!/^https:\/\/((canary|ptb)\.)?discord(app)?\.com\/api\/(v\d+\/)?webhooks\/\d+\/[\w-]+(\?thread_id=\d+)?$/.test(link)) throw new Error('That is not a Discord webhook link.');
+  const url = new URL(link);
+  if (payload.components) url.searchParams.set('with_components', 'true');
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) })
+    .catch(() => { throw new Error('Could not send. Check your connection.'); });
+  if (!res.ok) throw new Error(`Discord refused it (${res.status}): ${(await res.text()).slice(0, 200)}`);
+});
 handle('app:copy', (t) => clipboard.writeText(String(t)));
 handle('app:info', () => ({ version: app.getVersion(), root: projectsRoot(), platform: process.platform }));
 handle('app:revealRoot', () => shell.openPath(projectsRoot()));

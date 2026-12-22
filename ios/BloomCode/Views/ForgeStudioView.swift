@@ -7,6 +7,9 @@ struct ForgeStudioView: View {
     @AppStorage("studio.title") private var title = ""
     @AppStorage("studio.text") private var text = ""
     @State private var copied = false
+    @AppStorage("studio.webhook") private var webhook = ""
+    @State private var status = ""
+    @State private var sending = false
 
     var body: some View {
         Form {
@@ -23,9 +26,39 @@ struct ForgeStudioView: View {
                 UIPasteboard.general.string = json
                 copied = true
             }
+            Section("Send to Discord") {
+                SecureField("Webhook link", text: $webhook)
+                Button(sending ? "Sending..." : "Send") { Task { await send() } }
+                    .disabled(sending || webhook.isEmpty)
+                if !status.isEmpty { Text(status) }
+            }
         }
         .navigationTitle("Studio")
         .onChange(of: json) { _ in copied = false }
+    }
+
+    @MainActor private func send() async {
+        let link = webhook.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^https://((canary|ptb)\.)?discord(app)?\.com/api/(v\d+/)?webhooks/\d+/[\w-]+(\?thread_id=\d+)?$"#
+        guard link.range(of: pattern, options: .regularExpression) != nil, var parts = URLComponents(string: link) else {
+            status = "That is not a Discord webhook link."
+            return
+        }
+        if type == "card" { parts.queryItems = (parts.queryItems ?? []) + [URLQueryItem(name: "with_components", value: "true")] }
+        guard let url = parts.url else { return }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(json.utf8)
+        sending = true
+        defer { sending = false }
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            status = (200..<300).contains(code) ? "Sent" : "Discord refused it (\(code))."
+        } catch {
+            status = "Could not send. Check your connection."
+        }
     }
 
     private var json: String {

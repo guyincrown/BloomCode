@@ -1,5 +1,6 @@
 package com.bloomcode.ide.forge.ui.screens
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,6 +87,7 @@ fun DesignEditorScreen(id: String) {
     val bots by Store.bots.collectAsState()
     val owner = bots.firstOrNull { it.id == d.botId }
     var rename by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
     fun upd(f: (Design) -> Design) = Store.updateDesign(id, f)
     PresenceEffect(d.id, d.name, d.embed.title, d.embed.description, d.v2.nodes.size) {
         ForgeEvent.DesignEdit(owner?.name ?: "Project", owner?.lang ?: Lang.TypeScript, d.kind, d.name, if (d.kind == DesignKind.Embed) d.embed.title.ifBlank { d.embed.description } else d.v2.nodes.firstOrNull { it.type == V2Type.Text }?.text.orEmpty(), d.v2.nodes.size)
@@ -94,6 +96,7 @@ fun DesignEditorScreen(id: String) {
     Column(Modifier.fillMaxSize()) {
         ForgeTopBar(d.name, subtitle = (owner?.name?.let { "$it · " } ?: "") + d.kind.label, onBack = { Nav.pop() }, actions = {
             if (d.file.isNotEmpty()) ForgeIconButton(ForgeIcons.FileJson, "Open JSON file", { ForgeHost.openInCode(d.botId, d.file) }, filled = true)
+            TextButton({ sending = true }) { Text("Send") }
             ForgeIconButton(ForgeIcons.Edit, "Rename", { rename = true }, filled = true)
             ForgeIconButton(ForgeIcons.Copy, "Copy payload", { Actions.copy(ctx, "BotForge design", Payloads.message(d).toString(2)) }, filled = true)
         })
@@ -106,6 +109,7 @@ fun DesignEditorScreen(id: String) {
             Text("Placeholders like {user} and {server} are filled in when the bot runs.", style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)
         }
     }
+    if (sending) WebhookDialog(id) { sending = false }
     if (rename) InputDialog("Rename design", "Name", d.name, onConfirm = { n -> upd { it.copy(name = n) }; rename = false }, onDismiss = { rename = false })
 }
 
