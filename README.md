@@ -89,7 +89,10 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 
 ## License
 
-BloomCode is open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details. Third-party licences: `THIRD_PARTY_LICENSES.md`.
+BloomCode is proprietary, closed-source software. **Copyright (c) 2026 guyincrown. All Rights Reserved.**
+
+You may download and use the application, but copying, forking, modifying, reverse engineering, or redistributing the source code or installer files is strictly prohibited. See [LICENSE](LICENSE) for the full End User License Agreement. Third-party open-source components are listed in `THIRD_PARTY_LICENSES.md`.
+
 
 ## Docs
 
