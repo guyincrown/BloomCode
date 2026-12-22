@@ -18,6 +18,20 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
@@ -96,32 +110,123 @@ fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, on
     }
 }
 
-/** New UI navigation: bottom pill dock plus a floating slide-over sidebar. Fill the screen with it. */
+private val Rainbow = listOf(
+    Color(0xFFFF4D4D), Color(0xFFFF9F1C), Color(0xFFFFD60A), Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFF6366F1), Color(0xFFA855F7),
+)
+
+/** Step bar for onboarding and the tour: one spectrum across all segments, filled up to [current]. */
+@Composable
+fun RainbowSteps(count: Int, current: Int, modifier: Modifier = Modifier) {
+    val anim = LocalSettings.current.animations
+    val track = Bloom.colors.tileHigh
+    val filled by animateFloatAsState(current + 1f, if (anim) tween(420, easing = FastOutSlowInEasing) else snap(), label = "steps")
+    Canvas(modifier.fillMaxWidth().height(5.dp)) {
+        val gap = 6.dp.toPx()
+        val w = (size.width - gap * (count - 1)) / count
+        val r = CornerRadius(size.height / 2)
+        val spectrum = Brush.horizontalGradient(Rainbow, 0f, size.width)
+        repeat(count) { i ->
+            val at = Offset(i * (w + gap), 0f)
+            drawRoundRect(track, at, Size(w, size.height), r)
+            val part = (filled - i).coerceIn(0f, 1f)
+            if (part > 0f) drawRoundRect(spectrum, at, Size(w * part, size.height), r)
+        }
+    }
+}
+
+/**
+ * New UI navigation: the "string dock". The top edge is one taut string. It arches, lit in rainbow, around the current tab,
+ * rings like a plucked string when the tab changes, and follows the finger when dragged across. Fill the screen with it.
+ */
 @Composable
 fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, showDock: Boolean, touring: Boolean = false) {
+    if (!showDock || tabs.isEmpty()) return
     val haptic = LocalHapticFeedback.current
     val haptics = LocalSettings.current.haptics
-    if (!showDock) return
+    val anim = LocalSettings.current.animations
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val index = tabs.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+    val scope = rememberCoroutineScope()
+    val pos = remember { Animatable(index.toFloat()) }
+    val amp = remember { Animatable(1f) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableFloatStateOf(0f) }
+    val latestIndex by rememberUpdatedState(index)
+    val latestSelect by rememberUpdatedState(onSelect)
+    val travel: AnimationSpec<Float> = if (anim) spring(dampingRatio = 0.72f, stiffness = 320f) else snap()
+
+    LaunchedEffect(index) { pos.animateTo(index.toFloat(), travel) }
+    LaunchedEffect(index, anim) {
+        if (anim) { amp.snapTo(0.15f); amp.animateTo(1f, spring(dampingRatio = 0.22f, stiffness = 260f)) } else amp.snapTo(1f)
+    }
+    fun tick() { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+
+    val bar = MaterialTheme.colorScheme.background
+    val line = Bloom.colors.chromeOutline
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-            HorizontalDivider(color = Bloom.colors.chromeOutline)
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp)) {
-                tabs.forEach { t ->
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Canvas(Modifier.matchParentSize()) {
+                val slot = size.width / tabs.size
+                val at = (if (dragging) dragPos else pos.value)
+                val cx = ((at + 0.5f) * slot).let { if (rtl) size.width - it else it }
+                val base = 16.dp.toPx()
+                val peak = base - 14.dp.toPx() * amp.value
+                val half = maxOf(slot * 0.95f, 44.dp.toPx())
+                val string = Path().apply {
+                    moveTo(-half, base); lineTo(cx - half, base)
+                    cubicTo(cx - half * 0.5f, base, cx - half * 0.45f, peak, cx, peak)
+                    cubicTo(cx + half * 0.45f, peak, cx + half * 0.5f, base, cx + half, base)
+                    lineTo(size.width + half, base)
+                }
+                val fill = Path().apply { addPath(string); lineTo(size.width + half, size.height); lineTo(-half, size.height); close() }
+                drawPath(fill, bar)
+                drawPath(string, line, style = Stroke(1.dp.toPx()))
+                val lit = Brush.horizontalGradient(
+                    listOf(Color.Transparent) + Rainbow + Color.Transparent, startX = cx - half, endX = cx + half,
+                )
+                drawPath(string, lit, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            }
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().height(80.dp).pointerInput(tabs.size, rtl) {
+                    var over = 0
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragPos = pos.value; over = latestIndex; dragging = true },
+                        onDragCancel = { dragging = false; scope.launch { pos.snapTo(dragPos); pos.animateTo(latestIndex.toFloat(), travel) } },
+                        onDragEnd = {
+                            val target = dragPos.roundToInt().coerceIn(0, tabs.lastIndex)
+                            scope.launch { pos.snapTo(dragPos); dragging = false; pos.animateTo(target.toFloat(), travel) }
+                            if (target != latestIndex) latestSelect(tabs[target])
+                        },
+                    ) { change, _ ->
+                        change.consume()
+                        val x = if (rtl) size.width - change.position.x else change.position.x
+                        dragPos = (x / (size.width.toFloat() / tabs.size) - 0.5f).coerceIn(0f, tabs.lastIndex.toFloat())
+                        val now = dragPos.roundToInt()
+                        if (now != over) { over = now; tick() }
+                    }
+                },
+            ) {
+                tabs.forEachIndexed { i, t ->
                     val on = t.key == selectedKey
                     val src = remember { MutableInteractionSource() }
+                    val lift by animateFloatAsState(if (on) 1f else 0f, if (anim) spring(dampingRatio = 0.5f, stiffness = 380f) else snap(), label = "lift")
                     val fg = if (on) MaterialTheme.colorScheme.onSurface else Bloom.colors.muted
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().pressBounce(src, 0.9f).clickable(src, null, role = Role.Tab) {
-                            if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(t)
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().pressBounce(src, 0.86f).selectable(on, src, null, role = Role.Tab) {
+                            tick(); onSelect(t)
                         },
-                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.size(28.dp, 3.dp).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent))
-                        Spacer(Modifier.height(11.dp))
-                        Icon(if (on) t.selectedIcon else t.icon, t.label, Modifier.size(28.dp), tint = fg)
-                        Spacer(Modifier.height(4.dp))
-                        Text(t.label, color = fg, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+                        Icon(
+                            if (on) t.selectedIcon else t.icon, t.label,
+                            Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(26.dp)
+                                .graphicsLayer { translationY = -13.dp.toPx() * lift; scaleX = 1f + 0.18f * lift; scaleY = 1f + 0.18f * lift },
+                            tint = fg,
+                        )
+                        Text(
+                            t.label, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
+                                .graphicsLayer { alpha = lift.coerceIn(0f, 1f); translationY = 6.dp.toPx() * (1f - lift) },
+                            color = fg, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false,
+                        )
                     }
                 }
             }
@@ -195,11 +300,11 @@ fun BloomBurst(trigger: Int, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val v = p.value
         if (v < 1f) {
-            drawCircle(tones[0].copy(alpha = 1f - v), radius = 60.dp.toPx() * v, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx() * (1f - v)))
+            drawCircle(tones[0].copy(alpha = 1f - v), radius = 60.dp.toPx() * v, style = Stroke(4.dp.toPx() * (1f - v)))
             for (i in 0 until 12) {
                 val a = i * Math.PI / 6
                 val d = 90.dp.toPx() * v
-                drawCircle(tones[i % tones.size], 5.dp.toPx() * (1f - v), androidx.compose.ui.geometry.Offset(center.x + (Math.cos(a) * d).toFloat(), center.y + (Math.sin(a) * d).toFloat()))
+                drawCircle(tones[i % tones.size], 5.dp.toPx() * (1f - v), Offset(center.x + (Math.cos(a) * d).toFloat(), center.y + (Math.sin(a) * d).toFloat()))
             }
         }
     }

@@ -30,6 +30,12 @@ struct TutorialView: View {
                     Spacer()
                     Button("Skip") { onDone() }.foregroundColor(.white.opacity(0.85)).padding()
                 }
+                HStack(spacing: 5) {
+                    ForEach(tourSteps.indices, id: \.self) { n in
+                        Capsule().fill(n <= index ? bloomRainbow[n * (bloomRainbow.count - 1) / max(tourSteps.count - 1, 1)] : Color.white.opacity(0.15)).frame(height: 5)
+                    }
+                }
+                .padding(.horizontal, 20)
                 Spacer()
                 Image("BloomLogo")
                     .resizable()

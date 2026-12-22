@@ -126,9 +126,7 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
                     val s = Tour[i]
                     Column(Modifier.fillMaxWidth()) {
                         if (newUi) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Tour.indices.forEach { n -> Box(Modifier.weight(1f).height(4.dp).clip(BloomShape.pill).background(if (n <= i) Color(0xFFFF5C8A) else Bloom.colors.tileHigh)) }
-                            }
+                            com.bloomcode.ide.ui.components.RainbowSteps(Tour.size, i)
                             Spacer(Modifier.height(14.dp))
                         }
                         Text(s.title, style = if (newUi) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)

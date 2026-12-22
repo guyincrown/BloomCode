@@ -9,6 +9,7 @@ struct ProjectsView: View {
     var openCode: () -> Void
 
     @State private var showNew = false
+    @State private var showForge = false
     @State private var importing = false
     @State private var error: String?
     @State private var renameTarget: Project?
@@ -72,11 +73,13 @@ struct ProjectsView: View {
             .navigationTitle("Projects")
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button { showForge = true } label: { Image(systemName: "hammer") }.accessibilityLabel("BotForge")
                     Button { importing = true } label: { Image(systemName: "square.and.arrow.down") }
                     Button { showNew = true } label: { Image(systemName: "plus") }
                 }
             }
         }
+        .fullScreenCover(isPresented: $showForge) { BotForgeView() }
         .sheet(isPresented: $showNew) { NewProjectSheet(onCreated: { openCode() }) }
         .sheet(item: $share) { ShareSheet(items: [$0.url]) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { result in

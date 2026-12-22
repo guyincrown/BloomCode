@@ -33,9 +33,7 @@ fun NewOnboarding(vm: IdeViewModel, onDone: () -> Unit) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { }
             .systemBarsPadding().padding(24.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(4) { Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (it <= page) Color(0xFFFF5C8A) else Bloom.colors.tileHigh)) }
-        }
+        RainbowSteps(4, page)
         AnimatedContent(
             page, Modifier.weight(1f), label = "onboard",
             transitionSpec = {

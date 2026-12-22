@@ -154,3 +154,26 @@ input, textarea, select { font: inherit; letter-spacing: inherit; color: inherit
 .tour h2 { margin: 0; font-size: 24px; } .tour p { margin: 0; color: var(--muted); font-weight: 500; } .tour .dots { display: flex; gap: 6px; } .tour .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--tile-high); } .tour .dots i.on { background: var(--accent); }
 .tour .acts { display: flex; gap: 8px; margin-top: 8px; }
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } } .bob { animation: bob 2.4s ease-in-out infinite; }
+
+/* String dock: on desktop it stands on the left edge, and the string arches into the page. */
+:root { --nav-clear: 16px; }
+#app { padding-left: 84px; }
+#nav { left: 0; top: 0; bottom: 0; transform: none; animation: none; width: 84px; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; -webkit-app-region: no-drag; z-index: 6; }
+#nav .string { position: absolute; left: 0; top: 0; width: 100px; height: 100%; overflow: visible; pointer-events: none; }
+#nav .string path { fill: none; transition: d .38s cubic-bezier(.3,1.6,.5,1); }
+#nav .navtab { flex: 0 0 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+#nav .navtab .svg { color: var(--muted); } #nav .navtab.sel .svg { color: var(--on); }
+#nav .navtab span { font-size: 11px; opacity: 0; transition: opacity .2s; }
+#nav .navtab.sel span, #nav .navtab:hover span { opacity: 1; }
+#nav .navtab[title]:hover::after { content: none; }
+#toast { bottom: 24px; }
+.tour .dots { width: 100%; } .tour .dots i { flex: 1; width: auto; height: 5px; border-radius: 9px; }
+
+.botcard { display: flex; flex-direction: column; gap: 10px; padding: 16px; margin: 0 20px 12px; }
+.bothead { display: flex; gap: 10px; align-items: center; } .botstate { color: var(--muted); font-size: 12px; } .botstate.on { color: #34D399; }
+.botcmd { background: var(--field); color: var(--on); border: 0; border-radius: 999px; padding: 10px 14px; font-family: monospace; }
+.botlog { margin: 0; height: 160px; overflow: auto; font-size: 12px; white-space: pre-wrap; background: var(--bg); border-radius: 12px; padding: 10px; user-select: text; } .botlog:empty { display: none; }
+.botcard .bothead, .forgestep { flex-wrap: wrap; } .forgestep { display: flex; gap: 8px; align-items: center; } .forgestep input { flex: 1; min-width: 140px; }
+.dpreview { flex-basis: 100%; background: #313338; color: #dbdee1; border-radius: 8px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dembed { background: #2b2d31; border-left: 4px solid #8FB4FF; border-radius: 4px; padding: 8px 12px; margin-top: 4px; }
+.dbtn { display: inline-block; margin-top: 6px; background: #5865F2; color: #fff; border-radius: 4px; padding: 6px 14px; }

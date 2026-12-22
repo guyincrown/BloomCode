@@ -13,17 +13,17 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             ProjectsView(openCode: { tab = 1 })
-                .tabItem { Label("Projects", systemImage: "square.grid.2x2") }.tag(0)
+                .tag(0).modifier(DockSpace(tab: $tab))
             CodeView(goProjects: { tab = 0 })
-                .tabItem { Label("Code", systemImage: "chevron.left.forwardslash.chevron.right") }.tag(1)
+                .tag(1).modifier(DockSpace(tab: $tab))
             TerminalView()
-                .tabItem { Label("Terminal", systemImage: "terminal") }.tag(2)
+                .tag(2).modifier(DockSpace(tab: $tab))
             GitView(goHub: { tab = 4 })
-                .tabItem { Label("Git", systemImage: "arrow.triangle.branch") }.tag(3)
+                .tag(3).modifier(DockSpace(tab: $tab))
             HubView(openProjects: { tab = 0 })
-                .tabItem { Label("Hub", systemImage: "cloud") }.tag(4)
+                .tag(4).modifier(DockSpace(tab: $tab))
             SettingsView(replayTour: { showTour = true })
-                .tabItem { Label("Settings", systemImage: "gearshape") }.tag(5)
+                .tag(5).modifier(DockSpace(tab: $tab))
         }
         .tint(settings.accent(settings.effective(scheme)))
         .preferredColorScheme(settings.preferredScheme)
@@ -49,6 +49,18 @@ struct RootView: View {
 }
 
 // MARK: - Shared helpers
+
+/// Hides the system tab bar and puts the string dock under the screen.
+struct DockSpace: ViewModifier {
+    @Binding var tab: Int
+    private let items = [("Projects", "square.grid.2x2"), ("Code", "chevron.left.forwardslash.chevron.right"), ("Terminal", "terminal"),
+                         ("Git", "arrow.triangle.branch"), ("Hub", "cloud"), ("Settings", "gearshape")]
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) { StringDock(tab: $tab, items: items) }
+            .toolbar(.hidden, for: .tabBar)
+    }
+}
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]

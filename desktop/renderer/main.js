@@ -2,7 +2,7 @@
 // App shell (ui/AppRoot.kt): floating stadium nav, tab switching, welcome + guided tour.
 (function () {
   const { h } = B;
-  const TABS = [['projects', 'Projects', 'folder'], ['code', 'Code', 'code'], ['terminal', 'Terminal', 'terminal'], ['git', 'Git', 'git'], ['hub', 'Hub', 'hub'], ['settings', 'Settings', 'settings']];
+  const TABS = [['projects', 'Projects', 'folder'], ['code', 'Code', 'code'], ['terminal', 'Terminal', 'terminal'], ['bots', 'Bots', 'bot'], ['forge', 'BotForge', 'forge'], ['git', 'Git', 'git'], ['hub', 'Hub', 'hub'], ['settings', 'Settings', 'settings']];
   const app = document.getElementById('app'); let nav = null, pill = null, current = null;
 
   B.go = (tab) => {
@@ -13,14 +13,22 @@
     const fn = B.screens[B.state.tab]; if (current) current.remove();
     current = fn(); app.insertBefore(current, nav); movePill(); nav.querySelectorAll('.navtab').forEach(b => b.classList.toggle('sel', b.dataset.k === B.state.tab));
   }
+  const RAINBOW = ['#FF4D4D', '#FF9F1C', '#FFD60A', '#34D399', '#38BDF8', '#6366F1', '#A855F7'];
   function movePill() {
-    const i = Math.max(0, TABS.findIndex(t => t[0] === B.state.tab)); const slot = (nav.clientWidth - 12) / TABS.length;
-    const left = 6 + i * slot + 2, w = slot - 4; pill.style.transition = B.S.animations ? 'left .32s cubic-bezier(.3,1.3,.5,1), width .32s cubic-bezier(.3,1.3,.5,1)' : 'none'; pill.style.left = left + 'px'; pill.style.width = w + 'px';
+    const tab = nav.querySelectorAll('.navtab')[Math.max(0, TABS.findIndex(t => t[0] === B.state.tab))];
+    const y = tab.offsetTop + tab.offsetHeight / 2, x = 84, peak = 96, half = 58;
+    const arch = `C ${x} ${y - half / 2} ${peak} ${y - half * .45} ${peak} ${y} C ${peak} ${y + half * .45} ${x} ${y + half / 2} ${x} ${y + half}`;
+    nav.querySelector('.base').style.d = `path("M ${x} 0 L ${x} ${y - half} ${arch} L ${x} ${nav.clientHeight}")`;
+    nav.querySelector('.lit').style.d = `path("M ${x} ${y - half} ${arch}")`;
   }
   function buildNav() {
-    pill = h('div', { class: 'pill' });
-    nav = h('div', { id: 'nav' }, pill, TABS.map(([k, l, i]) => h('button', { class: 'navtab', 'data-k': k, title: l, 'aria-label': l, onclick: () => B.go(k) }, B.icon(i))));
+    pill = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); pill.setAttribute('class', 'string');
+    pill.innerHTML = `<defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1">${RAINBOW.map((c, i) => `<stop offset="${i / 6}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`
+      + '<path class="base" stroke="var(--muted)" stroke-opacity=".3"/><path class="lit" stroke="url(#rb)" stroke-width="3" stroke-linecap="round"/>';
+    nav = h('div', { id: 'nav' }, pill, TABS.map(([k, l, i]) => h('button', { class: 'navtab', 'data-k': k, title: l, 'aria-label': l, onclick: () => B.go(k) }, B.icon(i), h('span', null, l))));
     app.append(nav);
+    window.addEventListener('resize', movePill);
+    window.addEventListener('keydown', (e) => { const t = TABS[+e.key - 1]; if ((e.ctrlKey || e.metaKey) && t && !document.querySelector('.tour')) { e.preventDefault(); B.go(t[0]); } });
   }
 
   /* ---- tour ---- */
@@ -42,7 +50,7 @@
     const draw = () => {
       const [t, b, tab] = STEPS[i]; if (tab) B.go(tab);
       B.clear(el); el.append(h('div', { class: 'box' }, (() => { const m = B.mascot({ size: 150, mood: MOODS[i] || 'wave', talking: true }); setTimeout(() => m.setTalking && m.setTalking(false), 1800); return m; })(), h('h2', null, t), h('p', null, b),
-        h('div', { class: 'dots' }, STEPS.map((_, k) => h('i', { class: k === i ? 'on' : '' }))),
+        h('div', { class: 'dots' }, STEPS.map((_, k) => h('i', { style: k <= i ? `background:${RAINBOW[Math.round(k * 6 / (STEPS.length - 1))]}` : '' }))),
         h('div', { class: 'acts' }, i < STEPS.length - 1 ? B.btn('Skip', done, { secondary: true }) : null, i > 0 ? B.btn('Back', () => { i--; draw(); }, { secondary: true }) : null, B.btn(i === STEPS.length - 1 ? 'Done' : 'Next', () => { if (i === STEPS.length - 1) done(); else { i++; draw(); } }))));
     };
     draw();

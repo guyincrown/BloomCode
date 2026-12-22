@@ -91,7 +91,7 @@ fun BloomIconButton(
 /** Large editorial title with round actions; back is a round button (Folio TopBar). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun TopBand(title: String) {
+internal fun TopBand(title: String) {
     val move = if (LocalSettings.current.animations) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
     val dot = MaterialTheme.colorScheme.primary
     val words = androidx.compose.ui.text.buildAnnotatedString {

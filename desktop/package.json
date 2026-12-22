@@ -32,6 +32,8 @@
     },
     "files": [
       "main.js",
+      "forge-gen.js",
+      "forge-gen-py.js",
       "preload.js",
       "renderer/**/*",
       "node_modules/**/*",

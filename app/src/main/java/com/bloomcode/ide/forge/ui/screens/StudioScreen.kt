@@ -56,10 +56,10 @@ fun StudioScreen() {
                 ForgeButton("New v2", { target?.let { Nav.push(Route.Design(createDesign(it, DesignKind.V2).id)) } }, Modifier.weight(1f), ForgeIcons.Layout)
             }
             if (shown.isEmpty()) EmptyState(ForgeIcons.Embed, "Nothing designed yet", "Build an embed or a Components v2 layout and preview it in Discord's dark theme with your bot's name and icon. Then use it in any “Send” step.", Modifier.padding(top = 32.dp).revealOnAppear("studio-empty"))
-            else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, NavBarClearance + 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, NavBarClearance + 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) 0.dp else 12.dp)) {
                 items(shown, key = { it.id }) { d ->
                     val owner = bots.firstOrNull { it.id == d.botId }
-                    ForgeCard(Modifier.revealOnAppear(d.id), onClick = { Prefs.update { it.copy(lastDesignId = d.id, lastBotId = d.botId) }; Nav.push(Route.Design(d.id)) }) {
+                    ForgeRow(Modifier.revealOnAppear(d.id), onClick = { Prefs.update { it.copy(lastDesignId = d.id, lastBotId = d.botId) }; Nav.push(Route.Design(d.id)) }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             IconBadge(if (d.kind == DesignKind.Embed) ForgeIcons.Embed else ForgeIcons.Layout)
                             Column(Modifier.weight(1f)) {

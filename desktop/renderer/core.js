@@ -21,6 +21,8 @@ B.clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return 
 
 /* ---------- icons (24px stroke set) ---------- */
 const ICONS = {
+  forge: 'M4 5h7v5H4zM13 14h7v5h-7zM7.500 10v6.500H13',
+  bot: 'M5 8h14v11H5zM12 8V4M9 13h.01M15 13h.01M9 16h6M2 12v3M22 12v3',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   terminal: 'M4 6l6 6-6 6M12 19h8',

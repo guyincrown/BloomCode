@@ -79,6 +79,8 @@ fun ForgeIconButton(icon: ImageVector, description: String, onClick: () -> Unit,
 /** Same header as BloomCode: logo or back button, big semibold title, small muted subtitle, round action buttons. */
 @Composable
 fun ForgeTopBar(title: String, modifier: Modifier = Modifier, subtitle: String? = null, large: Boolean = false, onBack: (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null, badge: @Composable (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    val band = onBack == null && isNewUi()
+    Column {
     Row(
         modifier.fillMaxWidth().statusBarsPadding().padding(start = if (onBack == null) 20.dp else 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp).heightIn(min = 60.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -87,18 +89,37 @@ fun ForgeTopBar(title: String, modifier: Modifier = Modifier, subtitle: String? 
         else if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
         if (badge != null) { badge(); Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = Forge.colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(title, style = if (band) MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold) else if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.labelMedium.let { if (band) it.copy(fontFamily = FontFamily.Monospace) else it }, color = Forge.colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
+    if (band) com.bloomcode.ide.ui.components.TopBand(title)
+    }
+}
+
+@Composable
+private fun isNewUi() = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+
+/** List entry: a flat hairline row in New UI (like BloomCode's Projects), a card in Old UI. */
+@Composable
+fun ForgeRow(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    if (!isNewUi()) { ForgeCard(modifier, onClick, content); return }
+    val i = remember { MutableInteractionSource() }
+    val line = Forge.colors.chromeOutline
+    Column(
+        modifier.fillMaxWidth().pressBounce(i, 0.97f).drawBehind { drawRect(line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+            .clickable(i, ripple(), role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 20.dp),
+        content = content,
+    )
 }
 
 @Composable
 fun ForgeButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, secondary: Boolean = false, destructive: Boolean = false) {
     val i = remember { MutableInteractionSource() }
-    val bg = when { !enabled -> Forge.colors.field; destructive -> MaterialTheme.colorScheme.error; secondary -> Forge.colors.field; else -> MaterialTheme.colorScheme.primary }
-    val fg = when { !enabled -> Forge.colors.placeholder; destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
+    val new = isNewUi()
+    val bg = when { !enabled -> Forge.colors.field; destructive -> MaterialTheme.colorScheme.error; new && !secondary -> MaterialTheme.colorScheme.onSurface; secondary -> Forge.colors.field; else -> MaterialTheme.colorScheme.primary }
+    val fg = when { !enabled -> Forge.colors.placeholder; destructive -> MaterialTheme.colorScheme.surface; new && !secondary -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
     Row(
         modifier.heightIn(min = 48.dp).pressBounce(i, 0.94f).clip(ForgeShape.pill).background(bg)
             .clickable(i, ripple(), enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),
@@ -112,8 +133,9 @@ fun ForgeButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
 @Composable
 fun ForgeChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: ImageVector? = null) {
     val i = remember { MutableInteractionSource() }
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Forge.colors.field, tween(200), label = "chipBg")
-    val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
+    val new = isNewUi()
+    val bg by animateColorAsState(if (selected) { if (new) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary } else Forge.colors.field, tween(200), label = "chipBg")
+    val fg by animateColorAsState(if (selected) { if (new) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary } else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
     Row(
         modifier.pressBounce(i, 0.92f).clip(ForgeShape.pill).background(bg).clickable(i, ripple(), role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,

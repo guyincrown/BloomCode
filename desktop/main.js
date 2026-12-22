@@ -356,3 +356,53 @@ handle('rpc:set', async (activity) => {
   try { await rpcClient.user.setActivity(a); } catch (e) { rpcStatus('Could not update presence'); }
 });
 handle('rpc:disable', async () => { if (rpcClient && rpcClient.user) { try { await rpcClient.user.clearActivity(); } catch (e) {} } rpcShutdown(); rpcStatus('off'); });
+
+// ---------- bots: long-running project processes with auto-restart ----------
+const bots = new Map(); // project -> { child, cmd, wanted, fails, timer, since, log, running }
+function botLog(b, text) { b.log = (b.log + text).slice(-20000); }
+function botKill(child) {
+  if (!child) return;
+  if (process.platform === 'win32') killTree(child); else { try { process.kill(-child.pid, 'SIGKILL'); } catch (e) {} }
+}
+function botSpawn(name, b) {
+  const started = Date.now(); let done = false;
+  const end = (why) => {
+    if (done) return; done = true; b.running = false; botLog(b, `\n[stopped: ${why}]\n`);
+    if (!b.wanted) return;
+    b.fails = Date.now() - started > 60000 ? 0 : b.fails + 1;
+    if (b.fails >= 5) { b.wanted = false; botLog(b, '[crashed 5 times in a row, not restarting]\n'); return; }
+    b.timer = setTimeout(() => botSpawn(name, b), 2000 * (b.fails + 1));
+  };
+  try {
+    b.child = spawn(b.cmd, { shell: true, cwd: projectDir(name), windowsHide: true, detached: process.platform !== 'win32' });
+  } catch (e) { end(e.message); return; }
+  b.running = true; b.since = started; botLog(b, `> ${b.cmd}\n`);
+  b.child.stdout.on('data', d => botLog(b, d.toString('utf8')));
+  b.child.stderr.on('data', d => botLog(b, d.toString('utf8')));
+  b.child.on('error', e => end(e.message));
+  b.child.on('close', code => end('exit code ' + code));
+}
+function botStop(name) { const b = bots.get(name); if (!b) return; b.wanted = false; clearTimeout(b.timer); if (b.running) botKill(b.child); }
+const botHandle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { try { return { ok: true, value: fn(...a) }; } catch (err) { return { ok: false, error: String(err.message || err) }; } });
+botHandle('bots:start', (name, cmd) => {
+  projectDir(name); const old = bots.get(name); if (old && (old.running || old.wanted)) return;
+  const b = { cmd, wanted: true, fails: 0, log: old ? old.log : '', running: false }; bots.set(name, b); botSpawn(name, b);
+});
+botHandle('bots:stop', botStop);
+botHandle('bots:status', () => Object.fromEntries([...bots].map(([n, b]) => [n, { running: b.running, wanted: b.wanted, since: b.since, log: b.log }])));
+app.on('will-quit', () => { for (const n of bots.keys()) botStop(n); });
+
+// ---------- BotForge ----------
+const forgeGen = require('./forge-gen');
+botHandle('forge:load', (name) => { try { return JSON.parse(fs.readFileSync(safe(name, 'botforge-desktop.json'), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } });
+botHandle('forge:save', (name, flows) => fs.writeFileSync(safe(name, 'botforge-desktop.json'), JSON.stringify(flows, null, 2)));
+botHandle('forge:export', (name, flows, lang) => {
+  const py = lang === 'py';
+  fs.writeFileSync(safe(name, py ? 'forge_bot.py' : 'forge-bot.js'), py ? require('./forge-gen-py').generatePy(flows) : forgeGen.generate(flows));
+  const add = (file, text) => { try { fs.writeFileSync(safe(name, file), text, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+  const ig = safe(name, '.gitignore'); const old = fs.existsSync(ig) ? fs.readFileSync(ig, 'utf8') : '';
+  if (!old.split(/\r?\n/).includes('.env')) fs.writeFileSync(ig, old + (old && !old.endsWith('\n') ? '\n' : '') + '.env\nnode_modules\n');
+  add('.env', 'DISCORD_TOKEN=\n');
+  if (py) return add('requirements.txt', 'discord.py>=2,<3\n');
+  return add('package.json', JSON.stringify({ name: 'forge-bot', private: true, scripts: { start: 'node --env-file=.env forge-bot.js' }, dependencies: { 'discord.js': '^14' } }, null, 2));
+});
