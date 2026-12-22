@@ -47,14 +47,18 @@ fun Modifier.hairline(shape: Shape): Modifier = composed {
 @Composable
 fun StackedSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val top = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val anim = LocalSettings.current.animations
+    val rise = remember { Animatable(if (anim) 1f else 0f) }
+    LaunchedEffect(Unit) { rise.animateTo(0f, BloomMotion.sheet()) }
     ModalBottomSheet(
+        scrimColor = Color.Black.copy(alpha = 0.65f),
         onDismissRequest = onDismiss, containerColor = Color.Transparent, tonalElevation = 0.dp,
         dragHandle = null, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 18.dp).fillMaxWidth().height(40.dp)
                 .clip(top).background(Bloom.colors.tileHigh).border(1.dp, Bloom.colors.chromeOutline, top))
-            Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(top).background(MaterialTheme.colorScheme.surfaceContainer)
+            Column(Modifier.graphicsLayer { translationY = rise.value * 32.dp.toPx() }.padding(top = 10.dp).fillMaxWidth().clip(top).background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, Bloom.colors.chromeOutline, top).navigationBarsPadding().imePadding()) {
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp).size(36.dp, 4.dp)
                     .clip(CircleShape).background(Bloom.colors.placeholder.copy(alpha = 0.5f)))
@@ -68,10 +72,16 @@ fun StackedSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> U
 @Composable
 fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
     val anim = LocalSettings.current.animations
+    val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val haptics = LocalSettings.current.haptics
     Row(
-        modifier.height(48.dp).clip(CircleShape).background(Bloom.colors.tileHigh).border(1.dp, Bloom.colors.chromeOutline, CircleShape)
-            .combinedClickable(role = Role.Button, onLongClick = onHold, onClick = onClick)
-            .then(if (anim) Modifier.animateContentSize(spring(0.75f, 400f)) else Modifier).padding(horizontal = 20.dp),
+        modifier.height(48.dp).pressBounce(interaction, 0.94f).clip(CircleShape).background(Bloom.colors.tileHigh).border(1.dp, Bloom.colors.chromeOutline, CircleShape)
+            .combinedClickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onLongClick = onHold, onClick = {
+                if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            })
+            .then(if (anim) Modifier.animateContentSize(BloomMotion.slide()) else Modifier).padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedContent(icon to text, transitionSpec = {

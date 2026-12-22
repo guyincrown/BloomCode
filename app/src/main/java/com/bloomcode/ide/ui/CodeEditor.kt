@@ -358,9 +358,16 @@ fun SymbolBar(of: OpenFile, vm: IdeViewModel, settings: AppSettings) {
 @Composable
 private fun SymbolKey(label: String, wide: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = com.bloomcode.ide.ui.theme.LocalSettings.current.haptics
+    val keyShape = if (newUi) BloomShape.pill else androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     Box(
-        Modifier.height(36.dp).widthIn(min = if (wide) 52.dp else 38.dp).pressBounce(interaction, 0.9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .background(Bloom.colors.tileHigh).hairline(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(interaction, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.height(36.dp).widthIn(min = if (wide) 52.dp else 38.dp).pressBounce(interaction, if (newUi) 0.94f else 0.9f).clip(keyShape)
+            .background(Bloom.colors.tileHigh).hairline(keyShape).clickable(interaction, androidx.compose.material3.ripple()) {
+                if (newUi && haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                onClick()
+            }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
 }

@@ -2,6 +2,7 @@
 
 package com.bloomcode.ide.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -97,9 +98,12 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
             awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); RpcManager.touch() } }
         }) {
             Box(Modifier.fillMaxSize().imePadding()) {
+                val animOn = com.bloomcode.ide.ui.theme.LocalSettings.current.animations
                 AnimatedContent(tab, transitionSpec = {
                     val dir = if (Tabs.indexOfFirst { it.key == targetState } >= Tabs.indexOfFirst { it.key == initialState }) 1 else -1
-                    if (newUi || true) (fadeIn(tween(200)) + androidx.compose.animation.slideInHorizontally(tween(260)) { dir * it / 8 }) togetherWith fadeOut(tween(100))
+                    if (newUi && !animOn) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else if (newUi) (fadeIn(tween(180)) + androidx.compose.animation.slideInHorizontally(com.bloomcode.ide.ui.components.BloomMotion.slide()) { dir * it / 6 }) togetherWith fadeOut(tween(100))
+                    else if (true) (fadeIn(tween(200)) + androidx.compose.animation.slideInHorizontally(tween(260)) { dir * it / 8 }) togetherWith fadeOut(tween(100))
                     else fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120))
                 }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {
@@ -132,7 +136,16 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)), exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(120)),
             ) { FloatingNavBar(Tabs, tab, { select(it.key) }, compact = navScroll.compact) }
             if (newUi) NewNavigation(Tabs, tab, { select(it.key) }, showDock = !ime, touring = showTutorial)
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (ime) 12.dp else NavBarClearance + navBottom).imePadding())
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (ime) 12.dp else NavBarClearance + navBottom).imePadding()) { data ->
+                if (!newUi) androidx.compose.material3.Snackbar(data)
+                else {
+                    val on = com.bloomcode.ide.ui.theme.LocalSettings.current.animations
+                    val pop = remember(data) { androidx.compose.animation.core.Animatable(if (on) 0.8f else 1f) }
+                    LaunchedEffect(data) { pop.animateTo(1f, com.bloomcode.ide.ui.components.BloomMotion.Bouncy) }
+                    androidx.compose.material3.Snackbar(data, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50))
+                }
+            }
 
             if (showTutorial && !showWelcome) TutorialOverlay(Tabs.map { it.key }, navBottom, { tab = it }) {
                 vm.c.backupPrefs.tutorialDone = true; showTutorial = false; tab = tourReturnTab

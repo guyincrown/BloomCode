@@ -148,9 +148,11 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val interaction = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
-    val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
-    val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
-    val new = true
+    val newUi = LocalUiStyle.current == AppUiStyle.NEW
+    // New UI primary CTA: high-contrast pill (white on black in dark themes).
+    val bg = when { newUi && !secondary && !destructive -> MaterialTheme.colorScheme.onSurface; destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
+    val fg = when { newUi && !secondary && !destructive -> MaterialTheme.colorScheme.surface; destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
+    val new = !newUi // the raised 3D edge is Old UI only
     val down by interaction.collectIsPressedAsState()
     val drop by animateDpAsState(if (down && settings.animations) 4.dp else 0.dp, tween(70), label = "drop")
     val edge = androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.28f)
@@ -179,10 +181,12 @@ fun BloomChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val interaction = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Bloom.colors.field, tween(200), label = "chipBg")
-    val fg by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, tween(200), label = "chipFg")
+    val newUi = LocalUiStyle.current == AppUiStyle.NEW
+    val on = if (newUi) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+    val bg by animateColorAsState(if (selected) on else if (newUi) Bloom.colors.tileHigh else Bloom.colors.field, tween(if (settings.animations) 200 else 0), label = "chipBg")
+    val fg by animateColorAsState(if (!selected) MaterialTheme.colorScheme.onSurface else if (newUi) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onPrimary, tween(if (settings.animations) 200 else 0), label = "chipFg")
     Row(
-        modifier.pressBounce(interaction, 0.92f).clip(BloomShape.pill).background(bg)
+        modifier.pressBounce(interaction, if (newUi) 0.94f else 0.92f).clip(BloomShape.pill).background(bg).hairline(BloomShape.pill)
             .clickable(interaction, ripple(), role = Role.Tab) {
                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()

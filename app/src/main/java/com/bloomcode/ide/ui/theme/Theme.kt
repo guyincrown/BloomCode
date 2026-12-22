@@ -120,11 +120,11 @@ object Bloom {
 object BloomShape {
     /** True for the New UI: tighter, iOS-like corner radii. */
     var ios by androidx.compose.runtime.mutableStateOf(true)
-    val tile get() = RoundedCornerShape(if (ios) 10.dp else 12.dp)
-    val card get() = RoundedCornerShape(if (ios) 14.dp else 20.dp)
-    val cardLarge get() = RoundedCornerShape(if (ios) 16.dp else 28.dp)
+    val tile get() = RoundedCornerShape(if (ios) 14.dp else 12.dp)
+    val card get() = RoundedCornerShape(if (ios) 20.dp else 20.dp)
+    val cardLarge get() = RoundedCornerShape(if (ios) 24.dp else 28.dp)
     val pill = RoundedCornerShape(50)
-    val sheet get() = (if (ios) 14.dp else 28.dp).let { RoundedCornerShape(topStart = it, topEnd = it) }
+    val sheet get() = 28.dp.let { RoundedCornerShape(topStart = it, topEnd = it) }
 }
 
 private val BloomShapes = Shapes(
@@ -146,7 +146,7 @@ private val BloomType = Typography(
 
 /** iOS text styles: near-normal tracking, regular body, semibold titles. */
 private fun ios(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    style(size, line, weight).copy(letterSpacing = (-0.01).em)
+    style(size, line, weight).copy(letterSpacing = if (size >= 20) (-0.03).em else (-0.01).em)
 
 private val IosType = Typography(
     displayLarge = ios(57, 64, FontWeight.Bold), displayMedium = ios(45, 52, FontWeight.Bold), displaySmall = ios(34, 41, FontWeight.Bold),
@@ -226,8 +226,8 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val new = settings.uiStyle == AppUiStyle.NEW
     // New UI: flat solid surfaces. Accent colours and error stay the same as Old UI.
     val bg = if (!dark) Color(0xFFF2F2F7) else if (black) Color.Black else Color.Black
-    val card = if (!dark) Color.White else if (black) Color(0xFF141416) else Color(0xFF1C1C1E)
-    val raised = if (!dark) Color(0xFFEBEBEF) else Color(0xFF2C2C2E)
+    val card = if (!dark) Color.White else if (black) Color(0xFF121214) else Color(0xFF1C1C1E)
+    val raised = if (!dark) Color(0xFFEBEBEF) else if (black) Color(0xFF1E1E22) else Color(0xFF2C2C2E)
     val line = (if (dark) Color.White else Color.Black).copy(alpha = 0.08f)
     val styled = if (!new) target else target.copy(
         background = bg, surface = bg, surfaceTint = bg, surfaceContainerLowest = bg,

@@ -22,6 +22,9 @@ object BloomMotion {
     const val Short = 180
     const val Medium = 260
     const val Long = 380
+    // Mochy-Music springs (generic, so they work for size and offset too)
+    fun <T> sheet() = spring<T>(dampingRatio = 0.85f, stiffness = 500f)
+    fun <T> slide() = spring<T>(dampingRatio = 0.75f, stiffness = 600f)
     val Emphasized = FastOutSlowInEasing
     val Lead = spring<Float>(dampingRatio = 0.82f, stiffness = 700f)
     val Trail = spring<Float>(dampingRatio = 0.82f, stiffness = 320f)

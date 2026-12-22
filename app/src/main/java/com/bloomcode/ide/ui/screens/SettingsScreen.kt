@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
 import com.bloomcode.ide.ui.components.hairline
 import com.bloomcode.ide.data.AppUiStyle
 import com.bloomcode.ide.BuildConfig
@@ -107,10 +108,17 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                         Accents.forEachIndexed { i, a ->
                             val c = if (dark) a.dark else a.light
                             val picked = s.accent == i
+                            val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+                            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                            val pop by androidx.compose.animation.core.animateFloatAsState(if (newUi && picked) 1.14f else 1f,
+                                if (s.animations) com.bloomcode.ide.ui.components.BloomMotion.Bouncy else androidx.compose.animation.core.snap(), label = "accent")
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).background(c)
+                                Modifier.size(40.dp).graphicsLayer { scaleX = pop; scaleY = pop }.clip(CircleShape).background(c)
                                     .then(if (picked) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                                    .clickable { vm.set(Keys.accent, i) },
+                                    .clickable {
+                                        if (newUi && s.haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                        vm.set(Keys.accent, i)
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (picked) Icon(Icons.Rounded.Check, a.name, tint = if (dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White)

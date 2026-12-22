@@ -156,7 +156,9 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
 /** Speech cloud: rounded card with a tail pointing up at Bloom. */
 @Composable
 private fun Cloud(accent: Color, content: @Composable () -> Unit) {
-    val fill = MaterialTheme.colorScheme.surfaceContainerHigh
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val fill = if (newUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val edge = if (newUi) Bloom.colors.chromeOutline else accent.copy(alpha = 0.35f)
     Box(
         Modifier.fillMaxWidth()
             .drawBehind {
@@ -167,7 +169,7 @@ private fun Cloud(accent: Color, content: @Composable () -> Unit) {
                 drawPath(tail, fill)
             }
             .clip(BloomShape.cardLarge).background(fill)
-            .border(1.dp, accent.copy(alpha = 0.35f), BloomShape.cardLarge)
+            .border(1.dp, edge, BloomShape.cardLarge)
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) { content() }
 }
