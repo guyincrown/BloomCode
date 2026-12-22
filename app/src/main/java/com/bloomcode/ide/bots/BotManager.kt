@@ -80,13 +80,14 @@ object BotManager {
     }
     fun cwdBroken(c: Context) = prefs(c).getBoolean("cwd_broken", false)
 
-    private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>, mode: String = modeOf(c)): Process {
+    private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>, mode: String = modeOf(c), tag: String? = null): Process {
         val b = c.filesDir; val tmp = File(b, "tmp").also { it.mkdirs() }
         val a = mutableListOf(File(b, "proot").path, "--link2symlink", "-0", "--kill-on-exit", "-r", File(b, "alpine").canonicalPath, "-b", "/dev", "-b", "/proc", "-b", "/sys")
         if (dir != null) a += listOf("-b", "${File(dir).canonicalPath}:/app", "-w", "/app") else a += listOf("-w", "/root")
-        a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1", "PYTHONPATH=/app") + (if (mode == "x" || cwdBroken(c)) listOf("PYTHONSAFEPATH=1") else emptyList()) +
+        a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1", "PYTHONPATH=/app") + (if (tag != null) listOf("BLOOMBOT=$tag") else emptyList()) + (if (mode == "x" || cwdBroken(c)) listOf("PYTHONSAFEPATH=1") else emptyList()) +
             env.map { "${it.key}=${it.value}" } + listOf("/bin/sh", "-c", cmd)
         val pb = ProcessBuilder(a).redirectErrorStream(true)
+        if (tag != null) pb.environment()["BLOOMBOT"] = tag
         pb.environment()["PROOT_TMP_DIR"] = tmp.path; pb.environment()["LD_LIBRARY_PATH"] = File(b, "lib").path; if (mode == "noseccomp") pb.environment()["PROOT_NO_SECCOMP"] = "1"
         return pb.start()
     }
@@ -148,7 +149,7 @@ object BotManager {
                 if (cwdBroken(app)) log(id, "⚠ This phone breaks getcwd() in proot. Using a workaround; use absolute paths like /app/data."); mark(id, St.Running); startedAt[id] = System.currentTimeMillis(); log(id, "▶ ${cur.cmd}")
                 val t0 = System.currentTimeMillis()
                 val code = try {
-                    val p = spawn(app, cur.cmd, cur.dir, parseEnv(cur.env)); procs[id] = p
+                    val p = spawn(app, cur.cmd, cur.dir, parseEnv(cur.env), tag = id); procs[id] = p
                     p.inputStream.bufferedReader().forEachLine { log(id, it) }; p.waitFor()
                 } catch (e: Exception) { log(id, "error: ${e.message}"); -1 }
                 procs.remove(id)
@@ -161,6 +162,19 @@ object BotManager {
             if (gen.isEmpty()) app.stopService(Intent(app, BotService::class.java))
         }
     }
-    fun stop(id: String) { gen.remove(id); procs[id]?.destroyForcibly(); mark(id, St.Stopped) }
-    fun restart(c: Context, id: String) { stop(id); scope.launch { delay(700); start(c, id) } }
+    /** Kills every process started for this bot (proot, shell, python/node and anything they spawned), even orphans. */
+    private fun killAll(id: String) {
+        val me = android.os.Process.myPid()
+        File("/proc").listFiles()?.forEach { d ->
+            val pid = d.name.toIntOrNull() ?: return@forEach
+            if (pid == me) return@forEach
+            val env = try { File(d, "environ").readBytes() } catch (e: Exception) { return@forEach }
+            if (String(env, Charsets.ISO_8859_1).split('\u0000').contains("BLOOMBOT=$id")) android.os.Process.killProcess(pid)
+        }
+    }
+    fun stop(id: String) {
+        gen.remove(id); mark(id, St.Stopped)
+        scope.launch { procs[id]?.destroy(); killAll(id); delay(300); killAll(id); procs.remove(id) }
+    }
+    fun restart(c: Context, id: String) { gen.remove(id); mark(id, St.Stopped); scope.launch { procs[id]?.destroy(); killAll(id); delay(500); killAll(id); start(c, id) } }
 }
