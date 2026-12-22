@@ -139,7 +139,7 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
             val y by animateDpAsState(52.dp * index, if (anim) spring(0.7f, 400f) else snap(), label = "indicator")
             Column(
                 Modifier.statusBarsPadding().navigationBarsPadding().padding(12.dp).width(264.dp).fillMaxHeight()
-                    .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).border(1.dp, Bloom.colors.chromeOutline, shape)
+                    .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, Bloom.colors.chromeOutline, shape)
                     .clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(12.dp),
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,18 +162,21 @@ fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -
                 }
                 Spacer(Modifier.height(16.dp)); HorizontalDivider()
                 BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = "Search projects")
+                Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Text("Recent projects", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-                vm.projects.filter { it.name.contains(query, true) }.sortedByDescending { it.lastOpened }.take(4).forEach { p ->
+                vm.projects.filter { it.name.contains(query, true) }.sortedByDescending { it.lastOpened }.take(3).forEach { p ->
                     Row(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).clickable { vm.openProject(p); open = false }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (p.id == vm.current?.id) MaterialTheme.colorScheme.primary else Bloom.colors.placeholder))
                         Spacer(Modifier.width(14.dp)); Text(p.name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                StreakCard(streak)
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dark mode", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StreakPill(streak)
+                    Spacer(Modifier.weight(1f))
+                    Text("Dark", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+                    Spacer(Modifier.width(8.dp))
                     BloomSwitch(MaterialTheme.colorScheme.surface.luminance() < 0.5f, { vm.set(com.bloomcode.ide.data.Keys.themeMode, if (it) 1 else 2) })
                 }
             }
@@ -228,14 +231,11 @@ private fun dailyStreak(ctx: android.content.Context): Int {
 }
 
 @Composable
-private fun StreakCard(days: Int) {
+private fun StreakPill(days: Int) {
     val orange = Color(0xFFFF9600)
-    val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.fillMaxWidth().border(2.dp, orange.copy(alpha = 0.5f), shape).padding(14.dp)) {
-        Text("🔥 $days day streak", color = orange, style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val filled = (days - 1) % 7 + 1
-            repeat(7) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (it < filled) orange else Bloom.colors.field)) }
-        }
+    Row(Modifier.clip(CircleShape).background(orange.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🔥", fontSize = 16.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("$days", color = orange, style = MaterialTheme.typography.titleMedium)
     }
 }
