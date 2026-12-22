@@ -79,7 +79,10 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        BloomTopBar("Settings")
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val streak = remember { com.bloomcode.ide.ui.components.dailyStreak(ctx) }
+        val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+        BloomTopBar("Settings", actions = { if (newUi) com.bloomcode.ide.ui.components.StreakPill(streak) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomInset + 16.dp)) {
             SectionLabel("Profile")
             SettingsCard {

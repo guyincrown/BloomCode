@@ -87,6 +87,14 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
                             .combinedClickable(src, androidx.compose.material3.ripple(), onLongClick = { menuFor = p }) { vm.openProject(p); onOpened() }.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (newUi) {
+                            val accent = com.bloomcode.ide.ui.theme.Accents[1 + p.name.hashCode().mod(com.bloomcode.ide.ui.theme.Accents.size - 1)]
+                            val tone = if (com.bloomcode.ide.ui.theme.LocalIsDark.current) accent.dark else accent.light
+                            Box(Modifier.size(56.dp).clip(BloomShape.card).background(tone.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                Text(p.name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = tone)
+                            }
+                            Spacer(Modifier.width(14.dp))
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             Spacer(Modifier.height(2.dp))

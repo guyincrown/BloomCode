@@ -101,7 +101,7 @@ fun BloomTopBar(
         if (onBack != null) { BloomIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack); Spacer(Modifier.width(12.dp)) }
         else { BloomLogo(30.dp); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, style = if (onBack == null && LocalUiStyle.current == AppUiStyle.NEW) MaterialTheme.typography.displaySmall else if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 AnimatedContent(subtitle, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "subtitle") { s ->
                     Text(s, style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -161,7 +161,7 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
             if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         }, enabled = enabled, interactionSource = interaction,
-        modifier = if (!new || !enabled) modifier.heightIn(min = 48.dp).pressBounce(interaction, 0.94f) else modifier.padding(bottom = 4.dp).heightIn(min = 48.dp)
+        modifier = if (!new || !enabled) modifier.heightIn(min = if (newUi) 56.dp else 48.dp).pressBounce(interaction, 0.94f) else modifier.padding(bottom = 4.dp).heightIn(min = 48.dp)
             .graphicsLayer { translationY = drop.toPx() }
             .drawBehind {
                 val inset = 4.dp.toPx() // Material adds touch padding around the 40-48dp pill
@@ -215,7 +215,7 @@ fun BloomTextField(
         isError = error,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         textStyle = if (monospace) MaterialTheme.typography.bodyMedium.copy(fontFamily = fontFamily ?: androidx.compose.ui.text.font.FontFamily.Monospace) else MaterialTheme.typography.bodyLarge,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).onFocusChanged { focused = it.isFocused }.let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
+        modifier = modifier.fillMaxWidth().heightIn(min = if (LocalUiStyle.current == AppUiStyle.NEW) 60.dp else 52.dp).onFocusChanged { focused = it.isFocused }.let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
         shape = if (singleLine) BloomShape.pill else BloomShape.card,
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
@@ -298,7 +298,9 @@ fun BloomSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
+    val newUi = LocalUiStyle.current == AppUiStyle.NEW
+    Text(text, modifier.padding(start = 24.dp, end = 24.dp, top = if (newUi) 20.dp else 14.dp, bottom = if (newUi) 8.dp else 6.dp),
+        style = if (newUi) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, color = if (newUi) MaterialTheme.colorScheme.primary else Bloom.colors.muted)
 }
 
 @Composable
@@ -316,16 +318,20 @@ private fun iosTint(title: String, destructive: Boolean): Color =
 fun SettingsRow(icon: ImageVector, title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null, destructive: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     val settings = LocalSettings.current
+    val newUi = LocalUiStyle.current == AppUiStyle.NEW
     Row(
         modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(22.dp))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button) {
                 if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             } else Modifier)
-            .padding(horizontal = 10.dp, vertical = if (LocalUiStyle.current == AppUiStyle.NEW) 9.dp else 12.dp),
+            .padding(horizontal = 10.dp, vertical = if (newUi) 14.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
+        else if (newUi) Box(Modifier.size(44.dp).clip(BloomShape.pill).background(Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(22.dp), tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        }
         else Box(Modifier.size(if (BloomShape.ios) 30.dp else 36.dp).clip(RoundedCornerShape(if (BloomShape.ios) 7.dp else 12.dp)).background(if (LocalUiStyle.current == AppUiStyle.NEW) iosTint(title, destructive) else Bloom.colors.tileHigh), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(20.dp), tint = if (destructive && !BloomShape.ios) MaterialTheme.colorScheme.error else if (LocalUiStyle.current == AppUiStyle.NEW) Color.White else MaterialTheme.colorScheme.primary)
         }

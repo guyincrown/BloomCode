@@ -97,6 +97,9 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         )
         if (!imeVisible) com.bloomcode.ide.ui.components.ProjectPicker(vm)
         TabsRow(vm, onAdd = { vm.refreshTree(); showExplorer = true })
+        if (of != null && !imeVisible && of.language.run == RunSupport.Node && com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) {
+            com.bloomcode.ide.ui.components.BloomButton("Run in terminal", { onRun(of) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), Icons.Rounded.PlayArrow)
+        }
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
         if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)
 

@@ -151,14 +151,16 @@ fun ForgeTextField(
 @Composable
 fun ForgeCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val i = remember { MutableInteractionSource() }
-    val m = modifier.fillMaxWidth().let { if (onClick != null) it.pressBounce(i, 0.97f) else it }.clip(ForgeShape.card).background(Forge.colors.field).hairline(ForgeShape.card)
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val shape = if (newUi) com.bloomcode.ide.ui.theme.BloomShape.cardLarge else ForgeShape.card
+    val m = modifier.fillMaxWidth().let { if (onClick != null) it.pressBounce(i, 0.97f) else it }.clip(shape).background(Forge.colors.field).hairline(shape)
         .let { if (onClick != null) it.clickable(i, ripple(), role = Role.Button, onClick = onClick) else it }
-    Column(m.padding(16.dp), content = content)
+    Column(m.padding(if (newUi) 20.dp else 16.dp), content = content)
 }
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.fillMaxWidth().padding(start = 4.dp, top = 18.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = Forge.colors.muted)
+    Text(text, modifier.fillMaxWidth().padding(start = 4.dp, top = 18.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) MaterialTheme.colorScheme.primary else Forge.colors.muted)
 }
 
 @Composable

@@ -99,95 +99,31 @@ fun MorphPill(icon: ImageVector, text: String, modifier: Modifier = Modifier, on
 /** New UI navigation: bottom pill dock plus a floating slide-over sidebar. Fill the screen with it. */
 @Composable
 fun NewNavigation(tabs: List<NavTab>, selectedKey: String?, onSelect: (NavTab) -> Unit, showDock: Boolean, touring: Boolean = false) {
-    var open by remember { mutableStateOf(false) }
-    var wheel by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    val ctx = LocalContext.current
-    val streak = remember { dailyStreak(ctx) }
     val haptic = LocalHapticFeedback.current
-    val vm: com.bloomcode.ide.ui.IdeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    val anim = LocalSettings.current.animations
-    val index = tabs.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-    val current = tabs[index]
-    BackHandler(open) { open = false }
+    val haptics = LocalSettings.current.haptics
+    if (!showDock) return
     Box(Modifier.fillMaxSize()) {
-        if (showDock) Row(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        val shape = RoundedCornerShape(28.dp)
+        Row(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(68.dp)
+                .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, Bloom.colors.chromeOutline, shape).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BloomIconButton(Icons.Rounded.Menu, "Open sidebar", { open = true }, Modifier.hairline(CircleShape), size = 48.dp)
-            MorphPill(current.selectedIcon, current.label, if (touring) Modifier.width(172.dp) else Modifier, onHold = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); wheel = true }) { open = true }
-            val onSettings = current.key == "settings"
-            val target = tabs.firstOrNull { it.key == if (onSettings) tabs.first().key else "settings" } ?: tabs.first()
-            BloomIconButton(if (onSettings) Icons.Rounded.Home else Icons.Rounded.Settings, target.label, { onSelect(target) }, Modifier.hairline(CircleShape), size = 48.dp)
-        }
-        BackHandler(wheel) { wheel = false }
-        val spin by animateFloatAsState(if (wheel) 1f else 0f, if (anim) spring(0.65f, 380f) else snap(), label = "wheel")
-        if (wheel) {
-            Box(Modifier.fillMaxSize().background(Bloom.colors.scrim).clickable(remember { MutableInteractionSource() }, null) { wheel = false })
-            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 180.dp).size(64.dp)) {
-                tabs.forEachIndexed { i, t ->
-                    val a = Math.toRadians(i * 360.0 / tabs.size - 90)
-                    Column(Modifier.align(Alignment.Center).requiredSize(72.dp)
-                        .graphicsLayer { translationX = (Math.cos(a) * 112.dp.toPx() * spin).toFloat(); translationY = (Math.sin(a) * 112.dp.toPx() * spin).toFloat(); scaleX = 0.4f + 0.6f * spin; scaleY = scaleX }
-                        .clip(CircleShape).background(if (t.key == current.key) MaterialTheme.colorScheme.primaryContainer else Bloom.colors.tileHigh)
-                        .clickable { wheel = false; onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(t.icon, null); Text(t.label, fontSize = 10.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-        AnimatedVisibility(open, enter = if (anim) fadeIn() else EnterTransition.None, exit = if (anim) fadeOut() else ExitTransition.None) {
-            Box(Modifier.fillMaxSize().background(Bloom.colors.scrim).clickable(remember { MutableInteractionSource() }, null) { open = false })
-        }
-        AnimatedVisibility(
-            open,
-            enter = if (anim) slideInHorizontally(spring(0.8f, 380f)) { -it - 40 } else EnterTransition.None,
-            exit = if (anim) slideOutHorizontally(spring(1f, 500f)) { -it - 40 } else ExitTransition.None,
-        ) {
-            val shape = RoundedCornerShape(24.dp)
-            val y by animateDpAsState(52.dp * index, if (anim) spring(0.7f, 400f) else snap(), label = "indicator")
-            Column(
-                Modifier.statusBarsPadding().navigationBarsPadding().padding(12.dp).width(264.dp).fillMaxHeight()
-                    .clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).border(1.dp, Bloom.colors.chromeOutline, shape)
-                    .clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(12.dp),
-            ) {
-                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BloomLogo(32.dp); Spacer(Modifier.width(12.dp)); Text("BloomCode", style = MaterialTheme.typography.titleLarge)
-                }
-                Spacer(Modifier.height(12.dp))
-                Box {
-                    Box(Modifier.offset(y = y).fillMaxWidth().height(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        tabs.forEach { t ->
-                            val on = t.key == current.key
-                            val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            Row(Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).clickable(role = Role.Tab) { onSelect(t); open = false }.padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (on) t.selectedIcon else t.icon, null, Modifier.size(22.dp), tint = fg)
-                                Spacer(Modifier.width(14.dp)); Text(t.label, color = fg, style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp)); HorizontalDivider()
-                BloomTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), placeholder = "Search projects")
-                Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text("Recent projects", Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
-                vm.projects.filter { it.name.contains(query, true) }.sortedByDescending { it.lastOpened }.take(3).forEach { p ->
-                    Row(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).clickable { vm.openProject(p); open = false }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (p.id == vm.current?.id) MaterialTheme.colorScheme.primary else Bloom.colors.placeholder))
-                        Spacer(Modifier.width(14.dp)); Text(p.name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                }
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StreakPill(streak)
-                    Spacer(Modifier.weight(1f))
-                    Text("Dark", style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
-                    Spacer(Modifier.width(8.dp))
-                    BloomSwitch(MaterialTheme.colorScheme.surface.luminance() < 0.5f, { vm.set(com.bloomcode.ide.data.Keys.themeMode, if (it) 1 else 2) })
+            tabs.forEach { t ->
+                val on = t.key == selectedKey
+                val src = remember { MutableInteractionSource() }
+                val fg = if (on) MaterialTheme.colorScheme.surface else Bloom.colors.muted
+                Column(
+                    Modifier.weight(1f).height(56.dp).pressBounce(src, 0.9f).clip(RoundedCornerShape(22.dp))
+                        .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
+                        .clickable(src, ripple(), role = Role.Tab) {
+                            if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(t)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (on) t.selectedIcon else t.icon, t.label, Modifier.size(26.dp), tint = fg)
+                    Text(t.label, color = fg, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -230,7 +166,7 @@ fun BloomAlert(
 }
 
 /** Counts consecutive local days the app was opened. */
-private fun dailyStreak(ctx: android.content.Context): Int {
+internal fun dailyStreak(ctx: android.content.Context): Int {
     val prefs = ctx.getSharedPreferences("streak", 0)
     val now = System.currentTimeMillis()
     val today = (now + java.util.TimeZone.getDefault().getOffset(now)) / 86_400_000L
@@ -241,7 +177,7 @@ private fun dailyStreak(ctx: android.content.Context): Int {
 }
 
 @Composable
-private fun StreakPill(days: Int) {
+internal fun StreakPill(days: Int) {
     val orange = Color(0xFFFF9600)
     Row(Modifier.clip(CircleShape).background(orange.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("🔥", fontSize = 16.sp)

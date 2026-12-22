@@ -104,10 +104,10 @@ fun TutorialOverlay(tabKeys: List<String>, navBottom: Dp, onTab: (String) -> Uni
         ) {
             drawRect(Color.Black.copy(alpha = 0.82f))
             if (tabIndex >= 0) {
-                val h = if (newUi) 48.dp.toPx() else NavBarHeight.toPx() - 16.dp.toPx()
-                val w = if (newUi) 172.dp.toPx() else slotW.toPx() - 8.dp.toPx()
-                val top = if (newUi) size.height - navBottom.toPx() - 12.dp.toPx() - h else size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
-                val left = if (newUi) (size.width - w) / 2 else navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
+                val h = if (newUi) 60.dp.toPx() else NavBarHeight.toPx() - 16.dp.toPx()
+                val w = if (newUi) (size.width - 40.dp.toPx()) / tabKeys.size else slotW.toPx() - 8.dp.toPx()
+                val top = if (newUi) size.height - navBottom.toPx() - 14.dp.toPx() - h else size.height - ringBottom.toPx() - NavBarHeight.toPx() + 8.dp.toPx()
+                val left = if (newUi) 20.dp.toPx() + w * tabIndex else navSidePad.toPx() + slotW.toPx() * tabIndex + 4.dp.toPx()
                 drawRoundRect(Color.Black, Offset(left, top), Size(w, h), CornerRadius(h / 2), blendMode = BlendMode.Clear)
                 val grow = 3.dp.toPx() * pulse
                 drawRoundRect(accent, Offset(left - grow, top - grow), Size(w + grow * 2, h + grow * 2), CornerRadius(h / 2 + grow), style = Stroke(2.5.dp.toPx()))

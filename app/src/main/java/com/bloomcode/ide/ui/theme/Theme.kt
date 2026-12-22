@@ -144,17 +144,17 @@ private val BloomType = Typography(
     labelLarge = style(14, 20), labelMedium = style(12, 16), labelSmall = style(11, 16),
 )
 
-/** iOS text styles: near-normal tracking, regular body, semibold titles. */
-private fun ios(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    style(size, line, weight).copy(letterSpacing = if (size >= 20) (-0.03).em else (-0.01).em)
-
-private val IosType = Typography(
-    displayLarge = ios(57, 64, FontWeight.Bold), displayMedium = ios(45, 52, FontWeight.Bold), displaySmall = ios(34, 41, FontWeight.Bold),
-    headlineLarge = ios(32, 40, FontWeight.Bold), headlineMedium = ios(28, 34, FontWeight.Bold), headlineSmall = ios(22, 28, FontWeight.SemiBold),
-    titleLarge = ios(20, 25, FontWeight.SemiBold), titleMedium = ios(17, 22, FontWeight.SemiBold), titleSmall = ios(15, 20, FontWeight.SemiBold),
-    bodyLarge = ios(16, 22), bodyMedium = ios(15, 20), bodySmall = ios(13, 18),
-    labelLarge = ios(14, 20, FontWeight.Medium), labelMedium = ios(12, 16, FontWeight.Medium), labelSmall = ios(11, 14, FontWeight.Medium),
-)
+/** New UI: the app's own type (Inter SemiBold, tight tracking), 10% larger. */
+private fun TextStyle.big() = copy(fontSize = fontSize * 1.1f, lineHeight = lineHeight * 1.1f)
+private val BigType = BloomType.run {
+    Typography(
+        displayLarge = displayLarge, displayMedium = displayMedium, displaySmall = displaySmall,
+        headlineLarge = headlineLarge.big(), headlineMedium = headlineMedium.big(), headlineSmall = headlineSmall.big(),
+        titleLarge = titleLarge.big(), titleMedium = titleMedium.big(), titleSmall = titleSmall.big(),
+        bodyLarge = bodyLarge.big(), bodyMedium = bodyMedium.big(), bodySmall = bodySmall.big(),
+        labelLarge = labelLarge.big(), labelMedium = labelMedium.big(), labelSmall = labelSmall.big(),
+    )
+}
 
 /** Syntax colours for the editor, one set per theme. */
 fun syntaxColor(kind: Tok, dark: Boolean): Color = if (dark) when (kind) {
@@ -252,7 +252,7 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     )
     val bloom = flat.copy(selection = accentColor.copy(alpha = 0.32f), bracket = accentColor.copy(alpha = 0.30f))
     CompositionLocalProvider(LocalSettings provides settings, LocalUiStyle provides settings.uiStyle, LocalIsDark provides dark, LocalBloomColors provides bloom) {
-        val type = if (new) IosType else BloomType
+        val type = if (new) BigType else BloomType
         MaterialTheme(colorScheme = scheme, typography = type, shapes = BloomShapes) {
             // Screens are drawn directly on the app canvas (not inside Surface), so provide
             // the correct foreground explicitly. This prevents default black text/icons in dark mode.
