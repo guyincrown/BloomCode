@@ -21,7 +21,9 @@ object BotManager {
     class Cfg(val dir: String, val cmd: String, val env: String, val auto: Boolean, val boot: Boolean)
 
     val status = MutableStateFlow<Map<String, St>>(emptyMap())
-    val logs = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    class Line(val t: Long, val s: String)
+    val logs = MutableStateFlow<Map<String, List<Line>>>(emptyMap())
+    val startedAt = ConcurrentHashMap<String, Long>()
     val setup = MutableStateFlow("")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val procs = ConcurrentHashMap<String, Process>()
@@ -52,7 +54,14 @@ object BotManager {
 
     private fun log(id: String, line: String) {
         val l = ansi.replace(line, "")
-        logs.value = logs.value + (id to ((logs.value[id] ?: emptyList()) + l).takeLast(500))
+        logs.value = logs.value + (id to ((logs.value[id] ?: emptyList()) + Line(System.currentTimeMillis(), l)).takeLast(1000))
+    }
+    fun clear(id: String) { logs.value = logs.value + (id to emptyList()) }
+    /** Sends a line to the bot's stdin (readline/input() programs). */
+    fun send(id: String, text: String) {
+        val p = procs[id] ?: return
+        log(id, "> $text")
+        scope.launch { runCatching { p.outputStream.apply { write((text + "\n").toByteArray()); flush() } } }
     }
     private fun mark(id: String, s: St) { status.value = status.value + (id to s) }
 
@@ -121,7 +130,7 @@ object BotManager {
             var wait = 3000L
             while (gen[id] == g) {
                 val cur = cfg(app, id) ?: break // re-read each run so edited settings apply on restart
-                mark(id, St.Running); log(id, "▶ ${cur.cmd}")
+                mark(id, St.Running); startedAt[id] = System.currentTimeMillis(); log(id, "▶ ${cur.cmd}")
                 val t0 = System.currentTimeMillis()
                 val code = try {
                     val p = spawn(app, cur.cmd, cur.dir, parseEnv(cur.env)); procs[id] = p

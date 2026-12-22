@@ -63,7 +63,7 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
                         .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }, secondary = true)
                 }
             }
-            items(allLogs[id].orEmpty().takeLast(200)) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+            item { BotConsole(id, allLogs[id].orEmpty(), st) }
         }
     }
 }
