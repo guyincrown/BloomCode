@@ -1,29 +1,34 @@
 # BloomCode
 
-A modern Android mobile IDE designed for coding on the go. Featuring a powerful code editor, built-in terminal, multi-language support, Node.js and Discord.js development, GitHub integration, and Discord Rich Presence — all wrapped in a smooth, polished interface. Built with Kotlin and Jetpack Compose.
+A fast, modern code editor and IDE for **Android, Windows, and iOS**. Write, run, and ship code from any device with syntax highlighting, autocomplete, built-in Git & GitHub tools, BotForge visual bot builder, and Discord Rich Presence.
 
-Package `com.bloomcode.ide` · Kotlin + Jetpack Compose · minSdk 26 · targetSdk 35
+* **Android (`app/`):** Built with Kotlin & Jetpack Compose (Android 8.0+).
+* **Windows (`desktop/`):** Native Windows desktop experience.
+* **iOS (`ios/`):** Native SwiftUI app for iPhone and iPad.
 
-**[Join the Discord community](https://discord.gg)** · Developer: **guyincrown (or isdivreal)**
+**[Website](https://vercel.app)** · **[Join the Discord](https://discord.gg/4VjEtj9Jtj)** · Developer: **guyincrown (isdivreal)**
 
-## Download
+## Download & Install
 
+### Android
 <a href="https://imranr.dev">
-  <img src="https://shields.io" alt="Get it on Obtainium" height="44" />
+  <img src="https://shields.io" alt="Get it on Obtainium" height="40" />
 </a>
 <a href="https://github.com">
-  <img src="https://shields.io" alt="Download APK on GitHub" height="44" />
+  <img src="https://shields.io" alt="Download APK on GitHub" height="40" />
 </a>
 
-## Install
+1. Download `BloomCode-<version>.apk` from [Releases](https://github.com/guyincrown/BloomCode/releases/latest) or install via [Obtainium](https://imranr.dev) for automatic updates.
+2. Open the APK and allow **"Install unknown apps"** for your browser or file manager when prompted.
+3. If Google Play Protect shows an unknown developer notice, tap **More details → Install anyway**. Because BloomCode is distributed outside the Play Store, this warning is normal; future updates install directly over previous versions without losing your projects.
 
-1. Download `BloomCode-<version>.apk` from the [Releases](../../releases) page (or install via [Obtainium](https://imranr.dev) for automatic updates).
-2. Open it and allow "Install unknown apps" for your browser or file manager when Android asks.
-3. If Google Play Protect shows "App not scanned" or "Unknown developer", tap **More details → Install anyway**.
-   BloomCode is distributed outside the Play Store, and Play Protect shows this notice for every app from a developer it
-   has not seen before. It is not a virus report. The APK is signed with the project's own release key, so future updates
-   install over the top without uninstalling.
+### Windows
+1. Download the latest Windows release from [GitHub Releases](https://github.com/guyincrown/BloomCode/releases/latest).
+2. Run the installer or executable to launch BloomCode on desktop.
 
+### iOS (Sideloading)
+1. Download the latest `.ipa` from [GitHub Releases](https://github.com/guyincrown/BloomCode/releases/latest).
+2. Sideload it onto your iPhone or iPad using **AltStore**, **Sideloadly**, or **SideStore**.
 ## Features
 
 * **Editor:** syntax highlighting, line numbers, tabs, autocomplete (keywords, snippets, words, discord.js names), auto-indent,
@@ -89,7 +94,9 @@ reports "not configured". **Do not reuse another app's ID**: create your own, se
 
 ## License
 
-BloomCode is open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details. Third-party licences: `THIRD_PARTY_LICENSES.md`.
+BloomCode is proprietary, closed-source software. **Copyright (c) 2026 guyincrown. All Rights Reserved.**
+
+You may download and use the application, but copying, forking, modifying, reverse engineering, or redistributing the source code or installer files is strictly prohibited. See [LICENSE](LICENSE) for the full End User License Agreement. Third-party open-source components are listed in `THIRD_PARTY_LICENSES.md`.
 
 ## Docs
 
