@@ -1,0 +1,44 @@
+BLOOMCODE END USER LICENSE AGREEMENT (EULA)
+Copyright (c) 2026 guyincrown. All Rights Reserved.
+
+1. GRANT OF LICENSE
+guyincrown ("Author") grants you a personal, non-exclusive, non-transferable,
+revocable license to download, install, and use the compiled BloomCode
+application ("Software") for personal or commercial coding workflows, subject
+to the terms of this Agreement.
+
+2. RESTRICTIONS
+The Software is proprietary and closed-source. You may NOT:
+- Copy, clone, fork, mirror, or redistribute the Software, its source code,
+  assets, or installer files (APK, IPA, EXE).
+- Modify, adapt, translate, or create derivative works based on the Software.
+- Reverse engineer, decompile, disassemble, or attempt to extract the source
+  code, encryption keys, or algorithms from the Software.
+- Rent, lease, lend, sell, sublicense, or host the Software as a service.
+- Remove or alter any copyright, trademark, or proprietary notices.
+
+3. OWNERSHIP
+The Author retains all rights, title, and interest in and to the Software,
+including all intellectual property rights. This Agreement does not grant you
+any ownership rights to the Software or its source code.
+
+4. THIRD-PARTY COMPONENTS
+BloomCode incorporates certain open-source third-party libraries. Those
+components remain governed by their respective licenses as listed in the
+THIRD_PARTY_LICENSES.md file.
+
+5. TERMINATION
+This license is effective until terminated. Your rights under this Agreement
+will terminate automatically without notice if you fail to comply with any of
+its terms. Upon termination, you must cease all use of the Software and
+destroy all copies in your possession.
+
+6. DISCLAIMER OF WARRANTY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+7. LIMITATION OF LIABILITY
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.
