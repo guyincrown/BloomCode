@@ -10,6 +10,7 @@ function step(a) {
 function action(a) {
   if (a.type === 'message') return `await send({ content: fill(${J(a.text || '...')}, member) });`;
   if (a.type === 'embed') return `await send({ embeds: [{ title: fill(${J(a.title || 'Title')}, member), description: fill(${J(a.text || '...')}, member), color: 0x8FB4FF }] });`;
+  if (a.type === 'card') return `await send({ flags: 32768, components: [{ type: 17, accent_color: 0x8FB4FF, components: [{ type: 10, content: fill(${J('## ' + (a.title || 'Title'))}, member) }, { type: 14 }, { type: 10, content: fill(${J(a.text || '...')}, member) }] }] });`;
   if (a.type === 'wait') return `await new Promise(r => setTimeout(r, ${Math.min(Math.max(+a.text || 1, 1), 600) * 1000}));`;
   if (a.type === 'role') return `if (member) await member.roles.add(${J((a.text || '').trim())});`;
   if (a.type === 'button') {

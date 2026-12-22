@@ -3,7 +3,7 @@
 (function () {
   const { h } = B;
   const KINDS = [['slash', 'Slash command'], ['prefix', 'Prefix command'], ['contains', 'Message contains'], ['join', 'Member joins'], ['leave', 'Member leaves']];
-  const STEPS = [['message', 'Send message', 'Message'], ['embed', 'Send embed', 'Description'], ['wait', 'Wait', 'Seconds'], ['role', 'Add role', 'Role ID'], ['button', 'Button', 'Message above the button']];
+  const STEPS = [['message', 'Send message', 'Message'], ['embed', 'Send embed', 'Description'], ['card', 'Components v2 card', 'Body'], ['wait', 'Wait', 'Seconds'], ['role', 'Add role', 'Role ID'], ['button', 'Button', 'Message above the button']];
   const input = (obj, k, label, save) => h('input', { class: 'botcmd', placeholder: label, 'aria-label': label, value: obj[k] || '', oninput: (e) => { obj[k] = e.target.value; save(); } });
   B.screens.forge = function () {
     const body = h('div', { class: 'body' });
@@ -24,16 +24,16 @@
             const paint = () => {
               const t = (v, d) => (v || d).replaceAll('{user}', () => '@Div').replaceAll('{server}', () => 'My Server');
               B.clear(view);
-              view.append(h('b', null, 'My Bot'), a.type === 'embed'
+              view.append(h('b', null, 'My Bot'), a.type === 'embed' || a.type === 'card'
                 ? h('div', { class: 'dembed' }, h('b', null, t(a.title, 'Title')), h('div', null, t(a.text, '...')))
                 : h('div', null, t(a.text, '...')));
               if (a.type === 'button') view.append(h('span', { class: 'dbtn' }, a.title || 'Click'));
             };
             const typed = () => { save(); paint(); };
-            const shows = a.type === 'message' || a.type === 'embed' || a.type === 'button';
+            const shows = a.type === 'message' || a.type === 'embed' || a.type === 'card' || a.type === 'button';
             if (shows) paint();
             const s = STEPS.find(x => x[0] === a.type);
-            return h('div', { class: 'forgestep' }, h('span', null, s[1]), a.type === 'embed' || a.type === 'button' ? input(a, 'title', a.type === 'button' ? 'Button label' : 'Title', typed) : null, input(a, 'text', s[2], typed), a.type === 'button' ? input(a, 'reply', 'Reply when clicked', save) : null, input(a, 'ifRole', 'Only if role ID (optional)', save),
+            return h('div', { class: 'forgestep' }, h('span', null, s[1]), a.type === 'embed' || a.type === 'card' || a.type === 'button' ? input(a, 'title', a.type === 'button' ? 'Button label' : 'Title', typed) : null, input(a, 'text', s[2], typed), a.type === 'button' ? input(a, 'reply', 'Reply when clicked', save) : null, input(a, 'ifRole', 'Only if role ID (optional)', save),
               B.btn('Up', () => { if (j) { f.steps.splice(j - 1, 0, f.steps.splice(j, 1)[0]); change(); } }, { small: true, secondary: true }),
               B.btn('Remove', () => { f.steps.splice(j, 1); change(); }, { small: true, secondary: true }), shows ? view : null);
           }),

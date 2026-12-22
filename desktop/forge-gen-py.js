@@ -8,6 +8,9 @@ function step(a) {
   let code;
   if (a.type === 'message') code = [`await send(content=${fill(a.text, '...')})`];
   else if (a.type === 'embed') code = [`await send(embed=discord.Embed(title=${fill(a.title, 'Title')}, description=${fill(a.text, '...')}, color=0x8FB4FF))`];
+  else if (a.type === 'card') code = ['view = discord.ui.LayoutView(timeout=None)',
+    `view.add_item(discord.ui.Container(discord.ui.TextDisplay(${fill('## ' + (a.title || 'Title'))}), discord.ui.Separator(), discord.ui.TextDisplay(${fill(a.text, '...')}), accent_colour=0x8FB4FF))`,
+    'await send(view=view)'];
   else if (a.type === 'wait') code = [`await asyncio.sleep(${Math.min(Math.max(+a.text || 1, 1), 600)})`];
   else if (a.type === 'role') code = [`await member.add_roles(discord.Object(id=int(${J((a.text || '').trim())})))`];
   else code = ['view = discord.ui.View(timeout=None)',

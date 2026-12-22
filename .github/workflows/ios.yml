@@ -1,7 +1,8 @@
 name: Build iOS IPA
 
 on:
-  # Manual only for now. Run it from the Actions tab when you want a build.
+  push:
+    branches: ['**']
   workflow_dispatch:
 
 permissions:

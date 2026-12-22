@@ -2,13 +2,6 @@
 name: BloomCode Windows Auto Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'desktop/**'
-      - 'app/build.gradle.kts'
-      - '.github/workflows/windows-release.yml'
-
   release:
     types: [published, edited]
 

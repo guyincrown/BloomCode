@@ -4,7 +4,8 @@ name: Build Windows desktop app
 # the same number as the APK, so bumping it there updates the Windows build too.
 
 on:
-  # Manual only for now. Run it from the Actions tab when you want a build.
+  push:
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -52,13 +53,11 @@ jobs:
           name: BloomCodeWindows-${{ steps.ver.outputs.v }}
           path: desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe
       - name: Attach to the release for this version (same place as the APK)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.ver.outputs.v }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe" --clobber
-          else
-            echo "No release $TAG yet. The exe stays in the workflow artifact."
-          fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "" || true
+          gh release upload "$TAG" "desktop/release/BloomCodeWindows-${{ steps.ver.outputs.v }}.exe" --clobber

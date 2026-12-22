@@ -403,6 +403,6 @@ botHandle('forge:export', (name, flows, lang) => {
   const ig = safe(name, '.gitignore'); const old = fs.existsSync(ig) ? fs.readFileSync(ig, 'utf8') : '';
   if (!old.split(/\r?\n/).includes('.env')) fs.writeFileSync(ig, old + (old && !old.endsWith('\n') ? '\n' : '') + '.env\nnode_modules\n');
   add('.env', 'DISCORD_TOKEN=\n');
-  if (py) return add('requirements.txt', 'discord.py>=2,<3\n');
+  if (py) return add('requirements.txt', 'discord.py>=2.6,<3\n');
   return add('package.json', JSON.stringify({ name: 'forge-bot', private: true, scripts: { start: 'node --env-file=.env forge-bot.js' }, dependencies: { 'discord.js': '^14' } }, null, 2));
 });

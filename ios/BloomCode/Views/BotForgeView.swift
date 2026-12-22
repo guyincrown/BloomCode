@@ -22,7 +22,7 @@ struct ForgeFlow: Codable, Identifiable, Equatable {
 }
 
 private let forgeKinds = [("slash", "Slash command"), ("prefix", "Prefix command"), ("contains", "Message contains"), ("join", "Member joins"), ("leave", "Member leaves")]
-private let forgeSteps = [("message", "Send message"), ("embed", "Send embed"), ("wait", "Wait"), ("role", "Add role"), ("button", "Button")]
+private let forgeSteps = [("message", "Send message"), ("embed", "Send embed"), ("card", "Components v2 card"), ("wait", "Wait"), ("role", "Add role"), ("button", "Button")]
 
 /// Runs the desktop generators in JavaScriptCore, so both apps export identical code.
 enum ForgeExport {
@@ -57,7 +57,7 @@ struct ForgePreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("My Bot").font(.subheadline.weight(.semibold))
-            if step.type == "embed" {
+            if step.type == "embed" || step.type == "card" {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(sample(step.title, "Title")).font(.subheadline.weight(.bold))
                     Text(sample(step.text, "...")).font(.subheadline)
@@ -127,7 +127,10 @@ struct BotForgeView: View {
                 }
             }
             .navigationTitle("BotForge")
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar {
+                NavigationLink("Studio") { ForgeStudioView() }
+                Button("Done") { dismiss() }
+            }
             .onChange(of: flows) { _ in save() }
             .onAppear { if project == nil { open(store.current) } }
             .sheet(item: $share) { ShareSheet(items: [$0.url]) }
@@ -147,11 +150,11 @@ struct BotForgeView: View {
                 Spacer()
                 Button("Remove", role: .destructive, action: remove).buttonStyle(.borderless)
             }
-            if s.type == "embed" || s.type == "button" { field(s.type == "button" ? "Button label" : "Title", opt(step.title)) }
+            if s.type == "embed" || s.type == "card" || s.type == "button" { field(s.type == "button" ? "Button label" : "Title", opt(step.title)) }
             field(s.type == "wait" ? "Seconds" : s.type == "role" ? "Role ID" : "Text", opt(step.text))
             if s.type == "button" { field("Reply when clicked", opt(step.reply)) }
             field("Only if role ID (optional)", opt(step.ifRole))
-            if s.type == "message" || s.type == "embed" || s.type == "button" { ForgePreview(step: s) }
+            if s.type == "message" || s.type == "embed" || s.type == "card" || s.type == "button" { ForgePreview(step: s) }
         }
     }
 
@@ -181,7 +184,7 @@ struct BotForgeView: View {
             let old = (try? String(contentsOf: ignore, encoding: .utf8)) ?? ""
             if !old.components(separatedBy: .newlines).contains(".env") { try (old + "\n.env\nnode_modules\n").write(to: ignore, atomically: true, encoding: .utf8) }
             var extras = [".env": "DISCORD_TOKEN=\n"]
-            if python { extras["requirements.txt"] = "discord.py>=2,<3\n" }
+            if python { extras["requirements.txt"] = "discord.py>=2.6,<3\n" }
             else { extras["package.json"] = "{\"name\":\"forge-bot\",\"private\":true,\"scripts\":{\"start\":\"node --env-file=.env forge-bot.js\"},\"dependencies\":{\"discord.js\":\"^14\"}}\n" }
             for (name, text) in extras where !FileManager.default.fileExists(atPath: p.url.appendingPathComponent(name).path) {
                 try text.write(to: p.url.appendingPathComponent(name), atomically: true, encoding: .utf8)

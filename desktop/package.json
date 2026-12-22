@@ -1,7 +1,7 @@
 {
   "name": "bloomcode-desktop",
   "productName": "BloomCode",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "BloomCode for PC: the same mobile IDE, on Windows.",
   "main": "main.js",
   "author": "guyincrown",
