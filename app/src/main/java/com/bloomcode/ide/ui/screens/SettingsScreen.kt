@@ -281,7 +281,7 @@ private const val DISCORD_INVITE = "https://discord.gg/a5MYaZCCdk"
 @Composable
 private fun DiscordRow() {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
-    SettingsRow(Icons.Rounded.Forum, "Discord server", null, leading = if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) ({ com.bloomcode.ide.ui.components.BrandLogo("discord") }) else null, onClick = { runCatching { links.openUri(DISCORD_INVITE) } })
+    SettingsRow(Icons.Rounded.Forum, "Discord server", null, leading = { com.bloomcode.ide.ui.components.BrandLogo("discord") }, onClick = { runCatching { links.openUri(DISCORD_INVITE) } })
 }
 
 @Composable

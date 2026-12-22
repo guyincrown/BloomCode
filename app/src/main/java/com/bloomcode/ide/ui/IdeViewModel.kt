@@ -304,6 +304,27 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves files, or folders as a zip, to a place the person picked (Storage Access Framework, no permission needed). */
+    fun download(items: List<File>, uri: android.net.Uri) {
+        val ctx = getApplication<Application>()
+        val root = files?.root ?: return
+        io("Saving", {
+            val out = ctx.contentResolver.openOutputStream(uri, "w") ?: error("Cannot write to that location")
+            out.use { o ->
+                if (items.size == 1 && items[0].isFile) items[0].inputStream().use { it.copyTo(o) }
+                else {
+                    val base = items.map { it.parentFile }.distinct().singleOrNull() ?: root
+                    java.util.zip.ZipOutputStream(o.buffered()).use { z ->
+                        items.flatMap { it.walkTopDown().filter { c -> c.isFile }.toList() }.distinct().forEach { c ->
+                            z.putNextEntry(java.util.zip.ZipEntry(c.relativeTo(base).invariantSeparatorsPath)); c.inputStream().use { it.copyTo(z) }; z.closeEntry()
+                        }
+                    }
+                }
+            }
+            true
+        }) { toast("Saved") }
+    }
+
     fun zip(items: List<File>) {
         val root = files?.root ?: return
         io("Zipping", {

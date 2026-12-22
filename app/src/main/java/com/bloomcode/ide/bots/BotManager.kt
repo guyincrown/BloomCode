@@ -46,10 +46,10 @@ object BotManager {
     fun bootIds(c: Context) = (prefs(c).getStringSet("ids", emptySet()) ?: emptySet()).filter { cfg(c, it)?.boot == true }
     fun defaultCmd(dir: File): String = when {
         File(dir, "package.json").exists() -> "[ -d node_modules ] || npm install --no-audit --no-fund; " +
-            (listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node $it" } ?: "npm start")
-        File(dir, "requirements.txt").exists() -> "pip install -q --break-system-packages -r requirements.txt; python3 ${listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() } ?: "main.py"}"
-        else -> listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() }?.let { "python3 $it" }
-            ?: listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node $it" } ?: "node index.js"
+            (listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node /app/$it" } ?: "npm start")
+        File(dir, "requirements.txt").exists() -> "pip install -q --break-system-packages -r requirements.txt; python3 /app/${listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() } ?: "main.py"}"
+        else -> listOf("main.py", "bot.py").firstOrNull { File(dir, it).exists() }?.let { "python3 /app/$it" }
+            ?: listOf("index.js", "bot.js", "main.js").firstOrNull { File(dir, it).exists() }?.let { "node /app/$it" } ?: "node /app/index.js"
     }
 
     private fun log(id: String, line: String) {

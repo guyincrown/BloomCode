@@ -99,7 +99,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
             Box(Modifier.fillMaxSize().imePadding()) {
                 AnimatedContent(tab, transitionSpec = {
                     val dir = if (Tabs.indexOfFirst { it.key == targetState } >= Tabs.indexOfFirst { it.key == initialState }) 1 else -1
-                    if (newUi) (fadeIn(tween(200)) + androidx.compose.animation.slideInHorizontally(tween(260)) { dir * it / 8 }) togetherWith fadeOut(tween(100))
+                    if (newUi || true) (fadeIn(tween(200)) + androidx.compose.animation.slideInHorizontally(tween(260)) { dir * it / 8 }) togetherWith fadeOut(tween(100))
                     else fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120))
                 }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {

@@ -166,7 +166,7 @@ private fun ChatGptLogo() {
     val ctx = LocalContext.current
     val bmp = remember { ChatGptFix.icon(ctx)?.toBitmap(96, 96)?.asImageBitmap() }
     if (bmp != null) androidx.compose.foundation.Image(bmp, "ChatGPT", Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
-    else if (com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) com.bloomcode.ide.ui.components.BrandLogo("chatgpt", Modifier.size(24.dp)) else Icon(Icons.Rounded.AutoAwesome, "ChatGPT")
+    else com.bloomcode.ide.ui.components.BrandLogo("chatgpt", Modifier.size(24.dp))
 }
 
 @Composable
@@ -310,6 +310,16 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(listOf<File>()) }
     var bulk by remember { mutableStateOf<String?>(null) }
+    var dl by remember { mutableStateOf<List<File>>(emptyList()) }
+    val saver = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if (uri != null && dl.isNotEmpty()) vm.download(dl, uri); dl = emptyList()
+    }
+    fun startDownload(picked0: List<File>) {
+        val items = picked0.filter { p -> picked0.none { it != p && p.path.startsWith(it.path + File.separator) } }
+        if (items.isEmpty()) return
+        dl = items
+        saver.launch(if (items.size > 1) (vm.current?.name ?: "files") + ".zip" else if (items[0].isFile) items[0].name else items[0].name + ".zip")
+    }
     val settings by vm.settings.collectAsState()
     var query by remember { mutableStateOf("") }
     var addInto by remember { mutableStateOf(f.root) }
@@ -334,11 +344,12 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
             BloomChip("Add", false, { addFiles(f.root) }, leading = Icons.Rounded.UploadFile)
             BloomChip("Select", selecting, { selecting = !selecting; picked = emptyList() }, leading = Icons.Rounded.Checklist)
         }
-        if (selecting && picked.isNotEmpty() && settings.uiStyle == com.bloomcode.ide.data.AppUiStyle.NEW) {
+        if (selecting && picked.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 fun done() { picked = emptyList(); selecting = false }
                 TextButton({ vm.openFiles(picked.filter { it.isFile }); done(); onDismiss?.invoke() }, enabled = picked.any { it.isFile }) { Text("Open") }
                 TextButton({ vm.zip(picked); done() }) { Text("Zip") }
+                TextButton({ startDownload(picked); done() }) { Text("Save") }
                 TextButton({ bulk = "move" }) { Text("Move") }
                 TextButton({ bulk = "delete" }) { Text("Delete (${picked.size})", color = MaterialTheme.colorScheme.error) }
             }
@@ -372,7 +383,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (newUi) 2.dp else 0.dp).clip(rowShape)
                         .then(if (!newUi) Modifier else Modifier.background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Bloom.colors.field).hairline(rowShape))
-                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir && !(selecting && settings.uiStyle == com.bloomcode.ide.data.AppUiStyle.NEW)) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
+                        .combinedClickable(onLongClick = { menuFor = row }) { if (row.isDir && !selecting) vm.toggleFolder(row) else if (selecting) picked = if (row.file in picked) picked - row.file else picked + row.file else onOpen(row.file) }
                         .padding(start = (12 + row.depth * 18).dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -422,6 +433,7 @@ private fun Explorer(vm: IdeViewModel, onDismiss: (() -> Unit)? = null, onOpen: 
                     SheetItem(Icons.Rounded.DriveFileMove, "Extract to…", "Pick a folder") { menuFor = null; dialog = FileDialog.ExtractTo(row.file) }
                 }
                 SheetItem(Icons.Rounded.Archive, "Compress to .zip", if (row.isDir) "Contents go in directly, no root folder" else null) { menuFor = null; vm.compress(row.file) }
+                SheetItem(Icons.Rounded.Download, "Download", if (row.isDir) "Save the folder as a .zip" else "Save a copy to your phone") { menuFor = null; startDownload(listOf(row.file)) }
                 SheetItem(Icons.Rounded.DriveFileRenameOutline, "Rename", null) { menuFor = null; dialog = FileDialog.Rename(row.file) }
                 SheetItem(Icons.Rounded.ContentCopy, "Duplicate", null) { menuFor = null; vm.duplicate(row.file) }
                 SheetItem(Icons.Rounded.FileCopy, "Copy to…", null) { menuFor = null; dialog = FileDialog.CopyTo(row.file) }

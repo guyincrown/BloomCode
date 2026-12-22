@@ -150,7 +150,7 @@ fun BloomButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val settings = LocalSettings.current
     val bg = when { destructive -> MaterialTheme.colorScheme.error; secondary -> Bloom.colors.field; else -> MaterialTheme.colorScheme.primary }
     val fg = when { destructive -> MaterialTheme.colorScheme.surface; secondary -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onPrimary }
-    val new = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val new = true
     val down by interaction.collectIsPressedAsState()
     val drop by animateDpAsState(if (down && settings.animations) 4.dp else 0.dp, tween(70), label = "drop")
     val edge = androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.28f)

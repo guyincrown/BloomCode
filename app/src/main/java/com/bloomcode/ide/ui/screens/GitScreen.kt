@@ -172,6 +172,12 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                             Text("Nothing to commit. All clean!", style = MaterialTheme.typography.bodyMedium, color = Bloom.colors.muted)
                         }
                     }
+                    if (st.changes.isNotEmpty()) item(key = "discard-all") {
+                        TextButton({ discardAll = true }, Modifier.padding(horizontal = 8.dp)) {
+                            Icon(Icons.Rounded.DeleteForever, null, tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp))
+                            Text("Discard all changes (${st.changes.size})", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                     if (staged.isNotEmpty()) {
                         item(key = "h-staged") { ChangeHeader("Staged (${staged.size})", "Unstage all") { run("Updating", block = { git.unstage(dir, staged.map { it.path }) }) {} } }
                         items(staged, key = { "s:" + it.path }) { ch -> ChangeRow(ch, { run("Diff", block = { git.diff(dir, ch) }) { diffText = ch.path to it.ifBlank { "(no textual changes)" } } }, { run("Updating", block = { git.unstage(dir, listOf(ch.path)) }) {} }, null) }
