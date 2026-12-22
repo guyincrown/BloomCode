@@ -249,3 +249,23 @@ private fun StreakPill(days: Int) {
         Text("$days", color = orange, style = MaterialTheme.typography.titleMedium)
     }
 }
+
+/** Threads-style burst: a ring and dots fly out once each time [trigger] goes up. */
+@Composable
+fun BloomBurst(trigger: Int, modifier: Modifier = Modifier) {
+    if (!LocalSettings.current.animations) return
+    val p = remember { Animatable(1f) }
+    LaunchedEffect(trigger) { if (trigger > 0) { p.snapTo(0f); p.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) } }
+    val tones = listOf(Color(0xFFFF6B81), Color(0xFFFFC043), Color(0xFF5FD3C4), Color(0xFF8FB4FF), Color(0xFFB79CFF))
+    Canvas(modifier) {
+        val v = p.value
+        if (v < 1f) {
+            drawCircle(tones[0].copy(alpha = 1f - v), radius = 60.dp.toPx() * v, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx() * (1f - v)))
+            for (i in 0 until 12) {
+                val a = i * Math.PI / 6
+                val d = 90.dp.toPx() * v
+                drawCircle(tones[i % tones.size], 5.dp.toPx() * (1f - v), androidx.compose.ui.geometry.Offset(center.x + (Math.cos(a) * d).toFloat(), center.y + (Math.sin(a) * d).toFloat()))
+            }
+        }
+    }
+}

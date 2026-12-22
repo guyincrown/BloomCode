@@ -1,5 +1,10 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.Box
+import com.bloomcode.ide.ui.components.pressBounce
+import com.bloomcode.ide.ui.components.BloomChip
+import com.bloomcode.ide.ui.components.BloomButton
 import com.bloomcode.ide.ui.components.hairline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +58,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     var discard by remember { mutableStateOf<FileChange?>(null) }
     var discardAll by remember { mutableStateOf(false) }
     var branches by remember { mutableStateOf<List<BranchInfo>>(emptyList()) }
+    var burst by remember { mutableIntStateOf(0) }
     var commits by remember { mutableStateOf<List<CommitInfo>>(emptyList()) }
     var hasToken by remember { mutableStateOf(vm.c.secrets.gitToken() != null) }
     var blocked by remember { mutableStateOf<com.bloomcode.ide.hub.SecretBlockedException?>(null) }
@@ -115,6 +121,16 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                 val unstaged = st.changes.filter { !it.staged }
                 val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (newUi) item(key = "branch-scroller") {
+                        LaunchedEffect(st) { runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.branches(dir) } }.onSuccess { branches = it } }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            branches.filter { !it.remote }.sortedByDescending { it.current }.forEach { b ->
+                                BloomChip(b.name, b.current, {
+                                    if (!b.current && working == null) guardTabs(vm) { run("Switching", block = { git.checkout(dir, b.name) }) { RpcManager.post(IdeEvent.Git(GitAction.BranchSwitched)); vm.refreshTree() } }
+                                }, leading = Icons.Rounded.AccountTree)
+                            }
+                        }
+                    }
                     item(key = "head") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.cardLarge).background(Bloom.colors.field).hairline(BloomShape.cardLarge).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,9 +140,15 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                                 if (st.behind > 0) Tag("${st.behind} to pull")
                             }
                             Text(st.remoteUrl?.removePrefix("https://")?.removeSuffix(".git") ?: "No remote", style = MaterialTheme.typography.labelMedium, color = if (st.hasRemote) Bloom.colors.muted else Bloom.colors.warning, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (newUi) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BloomButton("Pull", { run("Pulling", JobKind.GitPull, { git.pull(dir) }) { vm.toast(it); vm.refreshTree() } }, Modifier.weight(1f), Icons.Rounded.South, secondary = true)
+                                BloomButton("Push", { if (!hasToken) sheet = "setup" else run("Pushing", JobKind.GitPush, { git.push(dir) }) { vm.toast(it) } }, Modifier.weight(1f), Icons.Rounded.North)
+                            }
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!newUi) {
                                 BloomChip("Pull", false, { run("Pulling", JobKind.GitPull, { git.pull(dir) }) { vm.toast(it); vm.refreshTree() } }, leading = Icons.Rounded.South)
                                 BloomChip("Push", false, { if (!hasToken) sheet = "setup" else run("Pushing", JobKind.GitPush, { git.push(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.North)
+                                }
                                 BloomChip("Fetch", false, { run("Fetching", JobKind.GitFetch, { git.fetch(dir) }) { vm.toast(it) } }, leading = Icons.Rounded.Sync)
                                 BloomChip("History", false, { run("Loading", block = { git.log(dir) }) { commits = it; sheet = "log" } }, leading = Icons.Rounded.History)
                             }
@@ -152,10 +174,13 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                     item(key = "commit") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             BloomTextField(message, { message = it }, placeholder = "Commit message", singleLine = false)
+                            Box(contentAlignment = Alignment.Center) {
                             BloomButton("Commit", {
                                 if (message.isBlank()) vm.toast("Write a commit message")
-                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty() && !st.merging) git.stageAll(dir); git.commit(dir, message.trim()) }, newCommit = true, ok = { vm.toast("Committed $it"); message = "" })
+                                else run("Committing", JobKind.GitCommit, { if (staged.isEmpty() && !st.merging) git.stageAll(dir); git.commit(dir, message.trim()) }, newCommit = true, ok = { vm.toast("Committed $it"); message = ""; burst++ })
                             }, Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = (st.changes.isNotEmpty() || st.merging) && working == null)
+                            if (newUi) com.bloomcode.ide.ui.components.BloomBurst(burst, Modifier.matchParentSize())
+                            }
                             BloomButton("Commit & push", {
                                 if (!ready) sheet = "setup"
                                 else if (working == null) {
@@ -300,9 +325,10 @@ private fun NoProject(vm: IdeViewModel, bottomInset: Dp, onClone: () -> Unit) {
 
 @Composable
 private fun ChangeHeader(title: String, action: String, onAction: () -> Unit) {
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Bloom.colors.muted)
-        TextButton(onAction) { Text(action) }
+        if (newUi) BloomChip(action, true, onAction) else TextButton(onAction) { Text(action) }
     }
 }
 
@@ -310,13 +336,18 @@ private fun ChangeHeader(title: String, action: String, onAction: () -> Unit) {
 private fun ChangeRow(ch: FileChange, onDiff: () -> Unit, onToggle: () -> Unit, onDiscard: (() -> Unit)?) {
     val name = ch.path.substringAfterLast('/')
     val folder = ch.path.substringBeforeLast('/', "")
+    val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val tone = if (ch.staged) Bloom.colors.success else Bloom.colors.warning
+    val shape = if (newUi) BloomShape.cardLarge else BloomShape.tile
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(BloomShape.tile).background(Bloom.colors.tile).hairline(BloomShape.tile).clickable(onClick = onDiff).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (newUi) Modifier.pressBounce(src, 0.97f) else Modifier).clip(shape).background(Bloom.colors.tile).hairline(shape).clickable(src, androidx.compose.material3.ripple(), onClick = onDiff).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             when (ch.kind) { ChangeKind.Added -> "A"; ChangeKind.Modified -> "M"; ChangeKind.Removed -> "D"; ChangeKind.Untracked -> "U"; ChangeKind.Conflict -> "!"; ChangeKind.Missing -> "D" },
-            color = if (ch.staged) Bloom.colors.success else Bloom.colors.warning, fontFamily = FontFamily.Monospace,
+            color = tone, fontFamily = FontFamily.Monospace,
+            modifier = if (newUi) Modifier.clip(BloomShape.pill).background(tone.copy(alpha = 0.16f)).padding(horizontal = 11.dp, vertical = 7.dp) else Modifier,
         )
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
