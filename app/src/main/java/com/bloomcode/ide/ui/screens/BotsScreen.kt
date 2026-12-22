@@ -30,8 +30,9 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
     var ready by remember(setup) { mutableStateOf(BotManager.installed(ctx)) }
     val id = p?.id ?: ""
     var cmd by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.cmd ?: root?.let { BotManager.defaultCmd(it) } ?: "") }
-    var env by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.env ?: "DISCORD_TOKEN=") }
+    var env by remember(id) { mutableStateOf(normEnv(BotManager.cfg(ctx, id)?.env ?: "")) }
     var auto by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.auto ?: true) }
+    var showToken by remember { mutableStateOf(false) }
     var boot by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.boot ?: false) }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = bottomInset + 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Bots", style = MaterialTheme.typography.headlineMedium) }
@@ -48,7 +49,14 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
                 Spacer(Modifier.height(8.dp))
                 BloomTextField(cmd, { cmd = it }, Modifier.fillMaxWidth(), placeholder = "Start command")
                 Spacer(Modifier.height(8.dp))
-                BloomTextField(env, { env = it }, Modifier.fillMaxWidth(), placeholder = "KEY=value, one per line")
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BloomTextField(tokenOf(env), { env = joinEnv(othersOf(env), it.trim()) }, Modifier.weight(1f), placeholder = "Bot token", secret = !showToken)
+                    com.bloomcode.ide.ui.components.BloomIconButton(
+                        if (showToken) androidx.compose.material.icons.Icons.Rounded.VisibilityOff else androidx.compose.material.icons.Icons.Rounded.Visibility,
+                        if (showToken) "Hide token" else "Show token", { showToken = !showToken }, size = 44.dp)
+                }
+                Spacer(Modifier.height(8.dp))
+                BloomTextField(othersOf(env), { env = joinEnv(it, tokenOf(env)) }, Modifier.fillMaxWidth(), placeholder = "Other variables: KEY=value, one per line", singleLine = false)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Auto-restart on crash", Modifier.weight(1f)); Switch(auto, { auto = it }) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Start when phone boots", Modifier.weight(1f)); Switch(boot, { boot = it }) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,3 +75,11 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
         }
     }
 }
+
+// The token lives in its own hidden-by-default field but is stored as the first DISCORD_TOKEN line of the env text.
+private const val TK = "DISCORD_TOKEN"
+private fun isTok(line: String) = line.substringBefore('=').trim() == TK
+private fun tokenOf(env: String) = env.lines().firstOrNull { isTok(it) }?.substringAfter('=', "")?.trim()?.removeSurrounding("\"") ?: ""
+private fun othersOf(env: String) = if (env.startsWith("$TK=")) env.substringAfter('\n', "") else env
+private fun joinEnv(others: String, token: String) = if (token.isEmpty()) others else "$TK=$token\n$others"
+private fun normEnv(env: String) = joinEnv(env.lines().filter { !isTok(it) }.joinToString("\n"), tokenOf(env))
