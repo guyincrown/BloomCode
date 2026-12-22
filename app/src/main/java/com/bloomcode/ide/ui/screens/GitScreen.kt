@@ -51,6 +51,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
     var sheet by remember { mutableStateOf<String?>(null) }
     var diffText by remember { mutableStateOf<Pair<String, String>?>(null) }
     var discard by remember { mutableStateOf<FileChange?>(null) }
+    var discardAll by remember { mutableStateOf(false) }
     var branches by remember { mutableStateOf<List<BranchInfo>>(emptyList()) }
     var commits by remember { mutableStateOf<List<CommitInfo>>(emptyList()) }
     var hasToken by remember { mutableStateOf(vm.c.secrets.gitToken() != null) }
@@ -220,6 +221,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
                 SettingsRow(Icons.Rounded.Key, "GitHub token", if (hasToken) "Saved, encrypted" else "Not set", onClick = { sheet = "token" },
                     trailing = if (hasToken) ({ TextButton({ vm.c.secrets.setGitToken(null); hasToken = false; sheet = null }) { Text("Remove", color = MaterialTheme.colorScheme.error) } }) else null)
                 SettingsRow(Icons.Rounded.Person, "Commit identity", null, onClick = { sheet = "identity" })
+                if (status?.changes?.isNotEmpty() == true) SettingsRow(Icons.Rounded.DeleteForever, "Discard all changes", "Restore the last commit and delete new files", onClick = { sheet = null; discardAll = true }, destructive = true)
                 SettingsRow(Icons.Rounded.CloudDownload, "Clone a repository", null, onClick = { sheet = "clone" })
             }
         }
@@ -238,6 +240,7 @@ fun GitScreen(vm: IdeViewModel, bottomInset: Dp) {
             }
         }
     }
+    if (discardAll) ConfirmDialog("Discard all changes?", "All ${status?.changes?.size ?: 0} changed files go back to the last commit, and new untracked files are deleted (files in .gitignore are kept). Staged changes are lost too. This cannot be undone.", "Discard all", { discardAll = false; run("Discarding", block = { git.discardAll(dir) }) { vm.refreshTree(); vm.toast("Back to the last commit") } }, { discardAll = false }, destructive = true)
     discard?.let { ch -> ConfirmDialog("Discard changes?", "\"${ch.path}\" will be restored to the last commit (untracked files are deleted). This cannot be undone.", "Discard", { discard = null; run("Discarding", block = { git.discard(dir, ch) }) { vm.refreshTree() } }, { discard = null }, destructive = true) }
 }
 

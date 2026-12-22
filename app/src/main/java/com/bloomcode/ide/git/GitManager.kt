@@ -148,6 +148,15 @@ class GitManager(private val token: () -> String?, private val identity: () -> P
         }
     }
 
+    /** Restores every tracked file to the last commit and deletes untracked files (ignored files are kept). */
+    fun discardAll(dir: File) = guard {
+        open(dir).use { git ->
+            if (git.repository.resolve(Constants.HEAD) == null) throw IdeException("Nothing to go back to yet. Make a first commit before using Discard all.")
+            git.reset().setMode(org.eclipse.jgit.api.ResetCommand.ResetType.HARD).setRef(Constants.HEAD).call()
+            git.clean().setCleanDirectories(true).call()
+        }
+    }
+
     fun commit(dir: File, message: String): String = guard {
         if (message.isBlank()) throw IdeException("Enter a commit message")
         val (name, email) = identity()

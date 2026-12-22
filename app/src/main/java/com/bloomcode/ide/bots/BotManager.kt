@@ -67,8 +67,8 @@ object BotManager {
 
     private fun spawn(c: Context, cmd: String, dir: String?, env: Map<String, String>): Process {
         val b = c.filesDir; val tmp = File(b, "tmp").also { it.mkdirs() }
-        val a = mutableListOf(File(b, "proot").path, "--link2symlink", "-0", "--kill-on-exit", "-r", File(b, "alpine").path, "-b", "/dev", "-b", "/proc", "-b", "/sys")
-        if (dir != null) a += listOf("-b", "$dir:/app", "-w", "/app") else a += listOf("-w", "/root")
+        val a = mutableListOf(File(b, "proot").path, "--link2symlink", "-0", "--kill-on-exit", "-r", File(b, "alpine").canonicalPath, "-b", "/dev", "-b", "/proc", "-b", "/sys")
+        if (dir != null) a += listOf("-b", "${File(dir).canonicalPath}:/app", "-w", "/app") else a += listOf("-w", "/root")
         a += listOf("/usr/bin/env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TERM=dumb", "LANG=C.UTF-8", "PYTHONUNBUFFERED=1") +
             env.map { "${it.key}=${it.value}" } + listOf("/bin/sh", "-c", cmd)
         val pb = ProcessBuilder(a).redirectErrorStream(true)
