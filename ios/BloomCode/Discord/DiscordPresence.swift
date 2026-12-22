@@ -26,7 +26,7 @@ final class DiscordPresence: ObservableObject {
     @Published var showProject: Bool { didSet { UserDefaults.standard.set(showProject, forKey: "rpcShowProject"); schedule(force: true) } }
     @Published var showFile: Bool { didSet { UserDefaults.standard.set(showFile, forKey: "rpcShowFile"); schedule(force: true) } }
 
-    private let sdk = DiscordBridge.shared
+    private let sdk: DiscordBridge = DiscordBridge.shared()
     private weak var session: EditorSession?
     private weak var store: ProjectStore?
 
