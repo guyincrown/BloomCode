@@ -22,3 +22,30 @@ workflows:
           zip -qry "BloomCode-$VERSION.ipa" Payload
     artifacts:
       - ios/BloomCode-*.ipa
+
+  ios-screens:
+    name: BloomCode Screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Take screenshots
+        script: |
+          set -e
+          brew install xcodegen
+          cd ios
+          sed -i '' 's/private var tab = 0$/private var tab = UserDefaults.standard.integer(forKey: "shotTab")/' BloomCode/Views/RootView.swift
+          xcodegen generate
+          xcodebuild -project BloomCode.xcodeproj -scheme BloomCode \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 build
+          ID=$(xcrun simctl list devices available | grep 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/BloomCode.app
+          xcrun simctl ui "$ID" appearance dark
+          mkdir -p screens
+          n=0
+          for name in projects code terminal git hub settings; do
+            xcrun simctl launch
