@@ -14,12 +14,14 @@ struct DockString: Shape {
     func path(in r: CGRect) -> Path {
         let slot = r.width / CGFloat(count), cx = (at + 0.5) * slot
         let half = max(slot * 0.95, 44), base: CGFloat = 16, peak: CGFloat = 2
+        // Shorter on the outer side for the first and last tab, so the arch is never cut off.
+        let left = min(half, cx), right = min(half, r.width - cx)
         var p = Path()
-        if litOnly { p.move(to: CGPoint(x: cx - half, y: base)) } else {
-            p.move(to: CGPoint(x: -half, y: base)); p.addLine(to: CGPoint(x: cx - half, y: base))
+        if litOnly { p.move(to: CGPoint(x: cx - left, y: base)) } else {
+            p.move(to: CGPoint(x: -half, y: base)); p.addLine(to: CGPoint(x: cx - left, y: base))
         }
-        p.addCurve(to: CGPoint(x: cx, y: peak), control1: CGPoint(x: cx - half * 0.5, y: base), control2: CGPoint(x: cx - half * 0.45, y: peak))
-        p.addCurve(to: CGPoint(x: cx + half, y: base), control1: CGPoint(x: cx + half * 0.45, y: peak), control2: CGPoint(x: cx + half * 0.5, y: base))
+        p.addCurve(to: CGPoint(x: cx, y: peak), control1: CGPoint(x: cx - left * 0.5, y: base), control2: CGPoint(x: cx - left * 0.45, y: peak))
+        p.addCurve(to: CGPoint(x: cx + right, y: base), control1: CGPoint(x: cx + right * 0.45, y: peak), control2: CGPoint(x: cx + right * 0.5, y: base))
         if !litOnly { p.addLine(to: CGPoint(x: r.width + half, y: base)) }
         if closed { p.addLine(to: CGPoint(x: r.width + half, y: r.height + 60)); p.addLine(to: CGPoint(x: -half, y: r.height + 60)); p.closeSubpath() }
         return p

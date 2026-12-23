@@ -73,7 +73,9 @@ struct GitView: View {
     @EnvironmentObject var account: Account
     @Environment(\.colorScheme) var scheme
     @StateObject private var model = GitModel()
+    @Environment(\.tabActive) private var tabActive
     var goHub: () -> Void
+    var goProjects: () -> Void
 
     @State private var commitMessage = ""
     @State private var repoName = ""
@@ -89,7 +91,12 @@ struct GitView: View {
                     if let p = store.current {
                         if let meta = model.meta { connected(p, meta, pal) } else { notConnected(p, pal) }
                     } else {
-                        Text("Open a project first.").foregroundColor(pal.muted).padding(.top, 60)
+                        VStack(spacing: 14) {
+                            Image(systemName: "arrow.triangle.branch").font(.system(size: 40)).foregroundColor(pal.muted)
+                            Text("No project open").font(.headline).foregroundColor(pal.text)
+                            Button("Go to Projects") { goProjects() }.buttonStyle(AccentButtonStyle())
+                        }
+                        .padding(.top, 120)
                     }
                 }
                 .padding(16)
@@ -110,6 +117,12 @@ struct GitView: View {
             session.saveAll()
             Task { await model.refresh(store.current) }
         }
+        .onChange(of: tabActive) { active in
+            if active {
+                session.saveAll()
+                Task { await model.refresh(store.current) }
+            }
+        }
     }
 
     @ViewBuilder
@@ -124,7 +137,7 @@ struct GitView: View {
         if !account.signedIn {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Sign in to GitHub to push and pull.").font(.subheadline)
-                Button("Open Hub") { goHub() }.buttonStyle(.borderedProminent)
+                Button("Open Hub") { goHub() }.buttonStyle(AccentButtonStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .tile()
@@ -174,7 +187,7 @@ struct GitView: View {
                         if model.error == nil { commitMessage = "" }
                     }
                 } label: { Label("Commit & Push", systemImage: "arrow.up").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AccentButtonStyle())
                     .disabled(model.busy || !account.signedIn || model.changes.isEmpty
                               || commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -202,12 +215,12 @@ struct GitView: View {
                     .padding(12)
                     .background(pal.field)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Toggle("Private repository", isOn: $makePrivate)
+                Toggle("Private repository", isOn: $makePrivate).tint(.green)
                 Button {
                     let n = repoName.trimmingCharacters(in: .whitespaces)
                     Task { await model.publish(p, account: account, name: n.isEmpty ? p.name : n, isPrivate: makePrivate, settings: settings) }
                 } label: { Label("Create repository and push", systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AccentButtonStyle())
                     .disabled(model.busy)
                 if model.busy { ProgressView() }
             }

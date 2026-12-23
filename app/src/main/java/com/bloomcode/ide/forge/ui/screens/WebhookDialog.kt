@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bloomcode.ide.forge.codegen.Payloads
@@ -20,6 +21,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private val WebhookLink = Regex("""https://((canary|ptb)\.)?discord(app)?\.com/api/(v\d+/)?webhooks/\d+/[\w-]+(\?thread_id=\d+)?""")
+
+/** The webhook's name and picture URL, or null if Discord doesn't know the link. */
+private fun lookup(link: String): Triple<String, String, String>? = runCatching {
+    val c = URL(link.substringBefore('?')).openConnection() as HttpURLConnection
+    try {
+        c.connectTimeout = 15000
+        c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", "BloomCode")
+        val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        val avatar = if (j.isNull("avatar")) "https://cdn.discordapp.com/embed/avatars/0.png"
+            else "https://cdn.discordapp.com/avatars/${j.getString("id")}/${j.getString("avatar")}.png?size=128"
+        Triple(j.optString("name", "Webhook"), avatar, j.optString("guild_id"))
+    } finally { c.disconnect() }
+}.getOrNull()
 
 /** Returns the line to show the user after trying to post the design. */
 private fun send(link: String, d: Design, editId: String = "", onSent: (String) -> Unit = {}): String {
@@ -72,6 +87,21 @@ fun WebhookDialog(currentId: String, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     val sentKey = "$picked|${link.hashCode()}"
     var sentId by remember(sentKey) { mutableStateOf(secrets.sentMessage(sentKey)) }
+    var hook by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var server by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    LaunchedEffect(link) {
+        hook = null
+        server = null
+        if (WebhookLink.matches(link)) {
+            kotlinx.coroutines.delay(400)
+            hook = withContext(Dispatchers.IO) { lookup(link) }
+            val guildId = hook?.third.orEmpty()
+            if (guildId.isNotEmpty()) server = withContext(Dispatchers.IO) {
+                // A webhook link only gives the server's id, so ask with a saved bot that is in that server.
+                secrets.botTokens().firstNotNullOfOrNull { com.bloomcode.ide.hub.DiscordApi.server(it, guildId) }
+            }
+        }
+    }
     fun deliver(editId: String) {
         val d = design ?: return
         if (!WebhookLink.matches(link)) { status = "That is not a Discord webhook link."; return }
@@ -94,6 +124,19 @@ fun WebhookDialog(currentId: String, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(link, { link = it.trim(); status = "" }, label = { Text("Webhook link") },
                     singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                hook?.let { (hookName, avatar, _) ->
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        coil.compose.AsyncImage(avatar, null, Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape))
+                        Spacer(Modifier.width(12.dp))
+                        Text(hookName, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                server?.let { (serverName, icon) ->
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        icon?.let { coil.compose.AsyncImage(it, null, Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape)); Spacer(Modifier.width(8.dp)) }
+                        Text("Server: $serverName", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 saved.forEach { (n, url) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton({ link = url; status = "" }, Modifier.weight(1f)) { Text(if (url == link) "✓ $n" else n) }

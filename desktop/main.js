@@ -92,6 +92,15 @@ handle('forge:hookSet', async (link) => {
   const { safeStorage } = require('electron');
   if (safeStorage.isEncryptionAvailable()) require('fs').writeFileSync(hookFile(), safeStorage.encryptString(String(link)));
 });
+handle('forge:hookInfo', async (link) => {
+  if (!/^https:\/\/((canary|ptb)\.)?discord(app)?\.com\/api\/(v\d+\/)?webhooks\/\d+\/[\w-]+(\?thread_id=\d+)?$/.test(link)) return null;
+  try {
+    const res = await fetch(link.split('?')[0], { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const j = await res.json();
+    return { name: j.name || 'Webhook', avatar: j.avatar ? `https://cdn.discordapp.com/avatars/${j.id}/${j.avatar}.png?size=128` : 'https://cdn.discordapp.com/embed/avatars/0.png' };
+  } catch (e) { return null; }
+});
 handle('forge:webhook', async (link, payload) => {
   if (!/^https:\/\/((canary|ptb)\.)?discord(app)?\.com\/api\/(v\d+\/)?webhooks\/\d+\/[\w-]+(\?thread_id=\d+)?$/.test(link)) throw new Error('That is not a Discord webhook link.');
   const url = new URL(link);

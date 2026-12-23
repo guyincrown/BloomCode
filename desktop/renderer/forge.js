@@ -15,6 +15,20 @@
     const list = h('div');
     let designs = [];
     const link = h('input', { class: 'botcmd', type: 'password', placeholder: 'Discord webhook link', 'aria-label': 'Discord webhook link' });
+    const hookCard = h('div', { style: 'display:flex;align-items:center;gap:10px;margin:8px 0' });
+    let hookTimer;
+    const showHook = () => {
+      clearTimeout(hookTimer);
+      B.clear(hookCard);
+      const value = link.value.trim();
+      hookTimer = setTimeout(async () => {
+        const info = await B.call('forge:hookInfo', value).catch(() => null);
+        if (!info || link.value.trim() !== value) return;
+        B.clear(hookCard);
+        hookCard.append(h('img', { src: info.avatar, alt: '', style: 'width:40px;height:40px;border-radius:50%' }), h('b', null, info.name));
+      }, 400);
+    };
+    link.addEventListener('input', showHook);
     (async () => {
       let old = '';
       try { old = localStorage.getItem('forge.webhook') || ''; } catch (e) {}
@@ -22,6 +36,7 @@
         if (old) { await B.call('forge:hookSet', old); localStorage.removeItem('forge.webhook'); }
         link.value = old || await B.call('forge:hookGet') || '';
       } catch (e) { link.value = old; }
+      showHook();
     })();
     const pick = h('select', { class: 'botcmd', 'aria-label': 'Embed or design' });
     const send = B.btn('Send to webhook', () => B.run(async () => {
@@ -88,7 +103,7 @@
           await queue; await B.call('forge:export', name, flows, 'py');
           B.toast('Exported. Add your token to .env, run pip install discord.py, then start: python forge_bot.py');
         }), { secondary: true });
-        body.append(h('div', { class: 'card botcard' }, select, h('span', { class: 'botstate' }, 'Use {user} and {server} in messages and embeds'), h('div', { class: 'bothead' }, add), exp, py), h('div', { class: 'card botcard' }, link, pick, send), list);
+        body.append(h('div', { class: 'card botcard' }, select, h('span', { class: 'botstate' }, 'Use {user} and {server} in messages and embeds'), h('div', { class: 'bothead' }, add), exp, py), h('div', { class: 'card botcard' }, link, hookCard, pick, send), list);
         await open(projects[0].name);
       } catch (e) { B.err(e); }
     })();

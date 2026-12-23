@@ -118,7 +118,22 @@ fun BotSection(vm: IdeViewModel, inset: Dp) {
         // Servers
         live?.info?.guilds?.takeIf { it.isNotEmpty() }?.let { gs ->
             SectionLabel("Servers")
-            SettingsCard { gs.take(12).forEach { g -> SettingsRow(Icons.Rounded.Groups, g.name, if (g.members > 0) "${g.members} members" else null) } }
+            SettingsCard {
+                gs.take(12).forEach { g ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Bloom.colors.muted.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                            // The first letter stays visible when the server has no icon.
+                            Text(g.name.take(1), style = MaterialTheme.typography.titleMedium)
+                            g.iconUrl?.let { coil.compose.AsyncImage(it, null, Modifier.fillMaxSize()) }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(g.name, style = MaterialTheme.typography.titleSmall)
+                            if (g.members > 0) Text("${g.members} members", style = MaterialTheme.typography.bodySmall, color = Bloom.colors.muted)
+                        }
+                    }
+                }
+            }
         }
 
         // Invite

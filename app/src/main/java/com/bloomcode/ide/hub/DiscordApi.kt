@@ -127,6 +127,13 @@ object DiscordApi {
         )
     }
 
+    /** Name and icon URL of a server the bot is in; null when this bot can't see it. */
+    fun server(token: String, guildId: String): Pair<String, String?>? = runCatching {
+        val g = JSONObject(check(get("/guilds/$guildId", token)).body)
+        val icon = g.optString("icon").takeIf { it.isNotEmpty() && it != "null" }
+        g.getString("name") to icon?.let { "https://cdn.discordapp.com/icons/$guildId/$it.png?size=64" }
+    }.getOrNull()
+
     /** Invite link. permissions: 0 = none, 8 = Administrator, or a custom bit field. */
     fun inviteUrl(clientId: String, permissions: Long) =
         "https://discord.com/oauth2/authorize?client_id=$clientId&scope=bot%20applications.commands&permissions=$permissions"

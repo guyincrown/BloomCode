@@ -81,6 +81,10 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
     }
 
     /** Discord bot tokens by bot id. Same encrypted file as the GitHub token: never written into a project, a commit or a backup folder. */
+    @Synchronized fun botTokens(): List<String> = load().optJSONObject("bot_tokens")?.let { o ->
+        o.keys().asSequence().map { o.optString(it) }.filter { it.isNotEmpty() }.toList()
+    } ?: emptyList()
+
     @Synchronized fun botToken(id: String): String? = load().optJSONObject("bot_tokens")?.optString(id)?.ifEmpty { null }
     @Synchronized fun setBotToken(id: String, token: String?) {
         val obj = load()

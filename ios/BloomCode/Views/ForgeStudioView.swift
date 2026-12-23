@@ -10,6 +10,8 @@ struct ForgeStudioView: View {
     @AppStorage("studio.webhook") private var webhook = ""
     @State private var status = ""
     @State private var sending = false
+    @State private var hookName = ""
+    @State private var hookAvatar: URL?
 
     var body: some View {
         Form {
@@ -28,13 +30,43 @@ struct ForgeStudioView: View {
             }
             Section("Send to Discord") {
                 SecureField("Webhook link", text: $webhook)
+                if !hookName.isEmpty {
+                    HStack(spacing: 12) {
+                        AsyncImage(url: hookAvatar) { $0.resizable().scaledToFill() } placeholder: { Color.gray.opacity(0.3) }
+                            .frame(width: 40, height: 40).clipShape(Circle())
+                        Text(hookName).font(.headline)
+                    }
+                }
                 Button(sending ? "Sending..." : "Send") { Task { await send() } }
                     .disabled(sending || webhook.isEmpty)
                 if !status.isEmpty { Text(status) }
             }
         }
         .navigationTitle("Studio")
+        .task(id: webhook) { await loadHook() }
         .onChange(of: json) { _ in copied = false }
+    }
+
+    /// Reads the webhook's name and picture from Discord.
+    @MainActor private func loadHook() async {
+        hookName = ""
+        hookAvatar = nil
+        let link = webhook.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^https://((canary|ptb)\.)?discord(app)?\.com/api/(v\d+/)?webhooks/\d+/[\w-]+(\?thread_id=\d+)?$"#
+        guard link.range(of: pattern, options: .regularExpression) != nil,
+              let url = URL(string: String(link.prefix { $0 != "?" })) else { return }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        guard !Task.isCancelled,
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              !Task.isCancelled else { return }
+        hookName = info["name"] as? String ?? "Webhook"
+        if let id = info["id"] as? String, let avatar = info["avatar"] as? String {
+            hookAvatar = URL(string: "https://cdn.discordapp.com/avatars/\(id)/\(avatar).png?size=128")
+        } else {
+            hookAvatar = URL(string: "https://cdn.discordapp.com/embed/avatars/0.png")
+        }
     }
 
     @MainActor private func send() async {

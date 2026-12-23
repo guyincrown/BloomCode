@@ -20,7 +20,7 @@ struct SettingsView: View {
                         Text("Light").tag(2)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("Black background", isOn: $settings.blackBackground)
+                    Toggle("Black background", isOn: $settings.blackBackground).tint(.green)
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Accent colour")
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 10) {
@@ -45,7 +45,7 @@ struct SettingsView: View {
                         Text("8").tag(8)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("Wrap long lines", isOn: $settings.wrap)
+                    Toggle("Wrap long lines", isOn: $settings.wrap).tint(.green)
                 }
 
                 Section("GitHub") {
@@ -92,9 +92,9 @@ struct SettingsView: View {
                         }
                     }
                     if discord.signedIn || discord.phase == .ready {
-                        Toggle("Show Rich Presence", isOn: $discord.enabled)
-                        Toggle("Show project name", isOn: $discord.showProject)
-                        Toggle("Show file name", isOn: $discord.showFile)
+                        Toggle("Show Rich Presence", isOn: $discord.enabled).tint(.green)
+                        Toggle("Show project name", isOn: $discord.showProject).tint(.green)
+                        Toggle("Show file name", isOn: $discord.showFile).tint(.green)
                         if !discord.lastSent.isEmpty {
                             Text("Showing: \(discord.lastSent)").font(.footnote).foregroundColor(pal.muted)
                         }

@@ -66,7 +66,7 @@ struct HubView: View {
                             UIPasteboard.general.string = dc.userCode
                             if let u = URL(string: dc.verificationUri) { openURL(u) }
                         } label: { Label("Open GitHub", systemImage: "safari").frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(AccentButtonStyle())
                         HStack(spacing: 8) {
                             ProgressView()
                             Text("Waiting for approval…").font(.footnote).foregroundColor(pal.muted)
@@ -79,7 +79,7 @@ struct HubView: View {
                     Button { account.start(settings: settings) } label: {
                         Label("Sign in with GitHub", systemImage: "person.crop.circle.badge.checkmark").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AccentButtonStyle())
                     .disabled(account.busy)
                 }
                 if let e = account.error { Banner(text: e, isError: true) }
@@ -150,7 +150,7 @@ struct RepoDetailView: View {
                     Button { clone() } label: {
                         Label(cloning ? "Cloning…" : "Clone as project", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AccentButtonStyle())
                     .disabled(cloning)
                 }
                 .listRowBackground(pal.tile)

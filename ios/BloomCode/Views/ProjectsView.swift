@@ -28,7 +28,7 @@ struct ProjectsView: View {
                         Text("Create one from a template, import a ZIP, or clone a repository from the Hub tab.")
                             .font(.subheadline).foregroundColor(pal.muted).multilineTextAlignment(.center)
                         Button { showNew = true } label: { Label("New project", systemImage: "plus") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(AccentButtonStyle())
                     }
                     .padding(32)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

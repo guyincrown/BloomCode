@@ -118,7 +118,7 @@ struct CodeView: View {
         VStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 44)).foregroundColor(.secondary)
             Text(title).font(.headline)
-            Button(button, action: action).buttonStyle(.borderedProminent)
+            Button(button, action: action).buttonStyle(AccentButtonStyle())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
