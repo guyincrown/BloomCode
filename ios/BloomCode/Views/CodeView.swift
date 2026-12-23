@@ -22,7 +22,16 @@ struct CodeView: View {
                     Banner(text: error, isError: true).padding(10)
                 }
                 if store.current == nil {
-                    placeholder(icon: "folder", title: "No project open", button: "Go to Projects", action: goProjects)
+                    HStack {
+                        Button(action: goProjects) {
+                            Label("Select project", systemImage: "folder.fill").font(.custom("Inter24pt-SemiBold", size: 15.4))
+                                .foregroundColor(pal.text).padding(.horizontal, 16).padding(.vertical, 10)
+                                .overlay(Capsule().stroke(pal.divider, lineWidth: 1))
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16).padding(.top, 6)
+                    BloomEmptyState(title: "No project open", message: "Open or create a project to start editing.", button: "Go to projects", action: goProjects)
                 } else if let f = session.active {
                     tabStrip(pal)
                     CodeTextView(text: session.binding(for: f.id),
@@ -40,6 +49,10 @@ struct CodeView: View {
                 }
             }
             .background(pal.bg)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if store.current == nil { BloomHeader(title: "Code") }
+            }
+            .toolbar(store.current == nil ? .hidden : .visible, for: .navigationBar)
             .navigationTitle(store.current?.name ?? "Code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

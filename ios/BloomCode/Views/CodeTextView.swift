@@ -64,7 +64,10 @@ struct CodeTextView: UIViewRepresentable {
             needs = true
         }
         applyStyle(tv)
-        if needs { c.highlight(tv) }
+        if needs {
+            c.highlight(tv)
+            c.refreshSuggestions(tv)
+        }
         if c.findTick != findTick {
             c.findTick = findTick
             if findTick > 0 {
@@ -79,6 +82,8 @@ struct CodeTextView: UIViewRepresentable {
         var sig = ""
         var findTick = 0
         var programmatic = false
+        private let suggestionStack = UIStackView()
+        private let suggestionScroll = UIScrollView()
 
         init(_ p: CodeTextView) { parent = p }
 
@@ -104,6 +109,51 @@ struct CodeTextView: UIViewRepresentable {
         func textViewDidChange(_ tv: UITextView) {
             parent.text = tv.text
             highlight(tv)
+            refreshSuggestions(tv)
+        }
+
+        func textViewDidChangeSelection(_ tv: UITextView) { refreshSuggestions(tv) }
+
+        // MARK: Autocomplete
+
+        func refreshSuggestions(_ tv: UITextView) {
+            suggestionStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            suggestionScroll.contentOffset = .zero
+            let sel = tv.selectedRange
+            guard sel.length == 0 else { return }
+            let result = Completion.suggest(tv.text ?? "", cursor: sel.location, language: parent.language)
+            for item in result.items {
+                var cfg = UIButton.Configuration.tinted()
+                cfg.title = item.label
+                cfg.baseForegroundColor = .label
+                cfg.baseBackgroundColor = parent.accent
+                cfg.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10)
+                let b = UIButton(configuration: cfg, primaryAction: UIAction { [weak self, weak tv] _ in
+                    guard let self = self, let tv = tv else { return }
+                    self.accept(item, prefix: result.prefix, in: tv)
+                })
+                b.accessibilityHint = item.detail
+                suggestionStack.addArrangedSubview(b)
+            }
+        }
+
+        private func accept(_ item: Suggestion, prefix: String, in tv: UITextView) {
+            let cursor = tv.selectedRange.location
+            let length = prefix.utf16.count
+            guard cursor >= length,
+                  let from = tv.position(from: tv.beginningOfDocument, offset: cursor - length),
+                  let to = tv.position(from: tv.beginningOfDocument, offset: cursor),
+                  let range = tv.textRange(from: from, to: to) else { return }
+            let ns = (tv.text ?? "") as NSString
+            let line = ns.substring(with: ns.lineRange(for: NSRange(location: cursor - length, length: 0)))
+            let indent = String(line.prefix(while: { $0 == " " || $0 == "\t" }))
+            var insert = item.insert.replacingOccurrences(of: "\n", with: "\n" + indent)
+            let marker = (insert as NSString).range(of: "$0").location
+            insert = insert.replacingOccurrences(of: "$0", with: "")
+            tv.replace(range, withText: insert)
+            let caret = cursor - length + (marker == NSNotFound ? insert.utf16.count : marker)
+            tv.selectedRange = NSRange(location: caret, length: 0)
+            textViewDidChange(tv)
         }
 
         private func closer(_ s: String) -> String? {
@@ -168,11 +218,24 @@ struct CodeTextView: UIViewRepresentable {
         // MARK: Symbol bar above the keyboard
 
         func makeBar(_ tv: UITextView) -> UIView {
-            let bar = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+            let bar = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 84))
             bar.autoresizingMask = .flexibleWidth
             bar.backgroundColor = UIColor.secondarySystemBackground
-            let scroll = UIScrollView(frame: bar.bounds)
-            scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            suggestionScroll.frame = CGRect(x: 0, y: 0, width: 320, height: 40)
+            suggestionScroll.autoresizingMask = .flexibleWidth
+            suggestionScroll.showsHorizontalScrollIndicator = false
+            bar.addSubview(suggestionScroll)
+            suggestionStack.axis = .horizontal
+            suggestionStack.spacing = 6
+            suggestionStack.translatesAutoresizingMaskIntoConstraints = false
+            suggestionScroll.addSubview(suggestionStack)
+            NSLayoutConstraint.activate([
+                suggestionStack.leadingAnchor.constraint(equalTo: suggestionScroll.contentLayoutGuide.leadingAnchor, constant: 8),
+                suggestionStack.trailingAnchor.constraint(equalTo: suggestionScroll.contentLayoutGuide.trailingAnchor, constant: -8),
+                suggestionStack.centerYAnchor.constraint(equalTo: suggestionScroll.frameLayoutGuide.centerYAnchor),
+            ])
+            let scroll = UIScrollView(frame: CGRect(x: 0, y: 40, width: 320, height: 44))
+            scroll.autoresizingMask = .flexibleWidth
             scroll.showsHorizontalScrollIndicator = false
             bar.addSubview(scroll)
             let stack = UIStackView()

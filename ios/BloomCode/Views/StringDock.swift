@@ -50,7 +50,7 @@ struct StringDock: View {
                     ForEach(items.indices, id: \.self) { i in
                         let on = i == tab
                         VStack(spacing: 4) {
-                            Image(systemName: items[i].1).font(.system(size: 20, weight: on ? .semibold : .regular))
+                            Image(systemName: items[i].1).symbolVariant(on ? .fill : .none).font(.system(size: 20, weight: on ? .semibold : .regular))
                                 .frame(height: 26).scaleEffect(on ? 1.18 : 1).offset(y: on ? -8 : 0)
                             Text(items[i].0).font(.system(size: 10, weight: .semibold)).opacity(on ? 1 : 0).lineLimit(1)
                         }

@@ -27,7 +27,7 @@ struct RootView: View {
     var body: some View {
         // Not a TabView: with six tabs iOS moves the last ones into a "More" list with a back button.
         ZStack {
-            page(0) { ProjectsView(openCode: { tab = 1 }) }
+            page(0) { ProjectsView(openCode: { tab = 1 }, openHub: { tab = 4 }) }
             page(1) { CodeView(goProjects: { tab = 0 }) }
             page(2) { TerminalView() }
             page(3) { GitView(goHub: { tab = 4 }, goProjects: { tab = 0 }) }
@@ -94,8 +94,8 @@ struct AccentButtonStyle: ButtonStyle {
 /// Hides the system tab bar and puts the string dock under the screen.
 struct DockSpace: ViewModifier {
     @Binding var tab: Int
-    private let items = [("Projects", "square.grid.2x2"), ("Code", "chevron.left.forwardslash.chevron.right"), ("Terminal", "terminal"),
-                         ("Git", "arrow.triangle.branch"), ("Hub", "cloud"), ("Settings", "gearshape")]
+    private let items = [("Projects", "folder"), ("Code", "chevron.left.forwardslash.chevron.right"), ("Terminal", "terminal"),
+                         ("Git", "rectangle.3.group"), ("Hub", "point.3.connected.trianglepath.dotted"), ("Settings", "gearshape")]
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) { StringDock(tab: $tab, items: items) }

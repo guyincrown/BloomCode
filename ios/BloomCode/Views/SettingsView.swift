@@ -120,7 +120,10 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(pal.bg)
-            .navigationTitle("Settings")
+            .safeAreaInset(edge: .top, spacing: 0) {
+                BloomHeader(title: "Settings")
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

@@ -38,14 +38,14 @@ struct HubView: View {
                 if !account.signedIn { signIn(pal) } else { repoList(pal) }
             }
             .background(pal.bg)
-            .navigationTitle("Hub")
-            .toolbar {
-                if account.signedIn {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button { Task { await model.load(account: account) } } label: { Image(systemName: "arrow.clockwise") }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                BloomHeader(title: "Hub") {
+                    if account.signedIn {
+                        CircleButton(icon: "arrow.clockwise", label: "Refresh") { Task { await model.load(account: account) } }
                     }
                 }
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: account.token) { if account.signedIn { await model.load(account: account) } }
     }

@@ -8,6 +8,8 @@ struct BloomCodeApp: App {
     @StateObject private var session = EditorSession()
     @StateObject private var discord = DiscordPresence()
 
+    init() { BloomFont.register() }
+
     var body: some Scene {
         WindowGroup {
             RootView()

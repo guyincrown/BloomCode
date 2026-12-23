@@ -54,7 +54,7 @@ struct Palette {
     var muted: Color { Color(hex: mutedHex) }
     var editor: UIColor { UIColor(hex: editorHex) }
     var text: Color { dark ? Color(hex: 0xF2F2F4) : Color(hex: 0x111113) }
-    var success: Color { Color(hex: dark ? 0x7FD68A : 0x2E8B3E) }
+    var success: Color { Color(hex: dark ? 0x7FD68A : 0x2E7D32) }
     var warning: Color { Color(hex: dark ? 0xF2B35C : 0xA8620A) }
     var danger: Color { Color(hex: dark ? 0xFF8A78 : 0xC0432F) }
 }
@@ -109,49 +109,31 @@ final class AppSettings: ObservableObject {
     func palette(_ scheme: ColorScheme) -> Palette {
         if scheme == .dark {
             if blackBackground {
-                return Palette(dark: true, bgHex: 0x000000, tileHex: 0x121214, fieldHex: 0x141416, dividerHex: 0x232326, mutedHex: 0x9A9AA0, editorHex: 0x000000)
+                return Palette(dark: true, bgHex: 0x0F0F0F, tileHex: 0x161618, fieldHex: 0x161618, dividerHex: 0x222224, mutedHex: 0x9A9AA0, editorHex: 0x0F0F0F)
             }
-            return Palette(dark: true, bgHex: 0x111113, tileHex: 0x18181B, fieldHex: 0x1A1A1D, dividerHex: 0x2C2C30, mutedHex: 0x9A9AA0, editorHex: 0x111113)
+            return Palette(dark: true, bgHex: 0x131314, tileHex: 0x1C1C1E, fieldHex: 0x1C1C1E, dividerHex: 0x2A2A2B, mutedHex: 0x9A9AA0, editorHex: 0x131314)
         }
-        return Palette(dark: false, bgHex: 0xFFFFFF, tileHex: 0xEDEDEF, fieldHex: 0xF1F1F3, dividerHex: 0xE2E2E5, mutedHex: 0x66666C, editorHex: 0xFFFFFF)
+        return Palette(dark: false, bgHex: 0xF2F2F7, tileHex: 0xFFFFFF, fieldHex: 0xFFFFFF, dividerHex: 0xDFDFE3, mutedHex: 0x5E5E68, editorHex: 0xFFFFFF)
     }
 }
 
 enum SyntaxColors {
     static func color(_ t: Tok, dark: Bool) -> UIColor {
         let hex: UInt32
-        if dark {
-            switch t {
-            case .keyword: hex = 0xB79CFF
-            case .type: hex = 0x7CD4FF
-            case .string: hex = 0x9BD67A
-            case .number: hex = 0xF2B35C
-            case .comment: hex = 0x6B7280
-            case .function: hex = 0x8FB4FF
-            case .constant: hex = 0xFF8A78
-            case .annotation: hex = 0xF2B35C
-            case .tag: hex = 0xFF8A78
-            case .attribute: hex = 0xF2B35C
-            case .property: hex = 0x7CD4FF
-            case .op: hex = 0x9A9AA0
-            case .heading: hex = 0x8FB4FF
-            }
-        } else {
-            switch t {
-            case .keyword: hex = 0x6A47D6
-            case .type: hex = 0x0B7BB5
-            case .string: hex = 0x3F7D26
-            case .number: hex = 0xA8620A
-            case .comment: hex = 0x8E8E94
-            case .function: hex = 0x315FCB
-            case .constant: hex = 0xC0432F
-            case .annotation: hex = 0xA8620A
-            case .tag: hex = 0xC0432F
-            case .attribute: hex = 0xA8620A
-            case .property: hex = 0x0B7BB5
-            case .op: hex = 0x66666C
-            case .heading: hex = 0x315FCB
-            }
+        switch t {
+        case .keyword: hex = dark ? 0xC4A1FF : 0x7B3FD6
+        case .type: hex = dark ? 0x7FD6C6 : 0x0E7C70
+        case .string: hex = dark ? 0xA5D68A : 0x3F7D26
+        case .number: hex = dark ? 0xF2B35C : 0xA8620A
+        case .comment: hex = dark ? 0x6E6E76 : 0x8E8E94
+        case .function: hex = dark ? 0x8FB4FF : 0x315FCB
+        case .constant: hex = dark ? 0xFF8A78 : 0xC0432F
+        case .annotation: hex = dark ? 0xE5C07B : 0x8A6A00
+        case .tag: hex = dark ? 0xFF8A78 : 0xC0432F
+        case .attribute: hex = dark ? 0xF2B35C : 0xA8620A
+        case .property: hex = dark ? 0x8FB4FF : 0x315FCB
+        case .op: hex = dark ? 0x9A9AA0 : 0x66666C
+        case .heading: hex = dark ? 0x8FB4FF : 0x315FCB
         }
         return UIColor(hex: hex)
     }

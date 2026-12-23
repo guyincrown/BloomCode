@@ -317,18 +317,17 @@ struct TerminalView: View {
                 .background(palette.tile)
             }
             .background(palette.bg)
-            .navigationTitle("Terminal")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+            .safeAreaInset(edge: .top, spacing: 0) {
+                BloomHeader(title: "Terminal", subtitle: store.current?.name) {
                     Menu {
                         Button("Help") { model.input = "help"; model.submit(store: store) }
                         Button("List files") { model.input = "ls"; model.submit(store: store) }
                         Button("Show project tree") { model.input = "tree"; model.submit(store: store) }
                         Button("Clear output", role: .destructive) { model.lines = [] }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40) }
                 }
             }
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear { model.reset(for: store.current) }
             .onChange(of: store.current) { project in model.reset(for: project) }
         }

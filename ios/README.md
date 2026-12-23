@@ -13,7 +13,7 @@ Native SwiftUI app (iOS 16+), maintained alongside the Android app. The XcodeGen
 ## iOS features
 
 - **Projects:** create from templates, rename, delete, import/export ZIP, and manage project folders.
-- **Editor:** syntax highlighting, line numbers, auto-indent, auto-close brackets, symbol bar, undo/redo,
+- **Editor:** autocomplete, syntax highlighting, line numbers, auto-indent, auto-close brackets, symbol bar, undo/redo,
   find and replace, multiple tabs and autosave.
 - **File manager:** create, import, rename, move, extract and delete project files and folders.
 - **Terminal:** project-scoped console with `pwd`, `ls`, `tree`, `cd`, `cat`, `echo`, `touch`, `mkdir`,
@@ -46,8 +46,8 @@ Termux bridge or an unrestricted POSIX shell. The Terminal tab is therefore a sa
 console, not a full shell. `node` runs plain JavaScript in JavaScriptCore; it does **not** provide Node.js,
 `require`, `fs`, npm, native modules, or Discord.js. Python, Java, C/C++, and other runtimes are not bundled.
 
-Android's background services, APK updater, and Discord Rich Presence depend on Android platform APIs and
-do not have direct iOS equivalents in this codebase. They are not represented as working iOS features.
+Android's background services and APK updater depend on Android platform APIs and do not have direct iOS
+equivalents in this codebase. Discord Rich Presence works differently on iOS (see above) and is untested.
 GitHub integration on iOS uses the GitHub API rather than a local JGit/Termux environment.
 
 ## Project layout

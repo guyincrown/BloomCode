@@ -91,23 +91,19 @@ struct GitView: View {
                     if let p = store.current {
                         if let meta = model.meta { connected(p, meta, pal) } else { notConnected(p, pal) }
                     } else {
-                        VStack(spacing: 14) {
-                            Image(systemName: "arrow.triangle.branch").font(.system(size: 40)).foregroundColor(pal.muted)
-                            Text("No project open").font(.headline).foregroundColor(pal.text)
-                            Button("Go to Projects") { goProjects() }.buttonStyle(AccentButtonStyle())
-                        }
-                        .padding(.top, 120)
+                        BloomEmptyState(title: "No project open", message: "Open a project to use Git.", button: "Go to projects") { goProjects() }
+                            .padding(.top, 80)
                     }
                 }
                 .padding(16)
             }
             .background(pal.bg)
-            .navigationTitle("Git")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { session.saveAll(); Task { await model.refresh(store.current) } } label: { Image(systemName: "arrow.clockwise") }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                BloomHeader(title: "Git", subtitle: store.current?.name) {
+                    CircleButton(icon: "arrow.clockwise", label: "Refresh") { session.saveAll(); Task { await model.refresh(store.current) } }
                 }
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: store.current) {
             session.saveAll()

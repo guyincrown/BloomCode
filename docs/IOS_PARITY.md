@@ -8,7 +8,7 @@ explicit: a similarly named screen is not considered equivalent unless its under
 | Projects and templates | ProjectsView, ProjectStore, Templates | Implemented; native file sandbox |
 | File create/rename/move/delete/import/export | FileTreeView, ProjectStore | Implemented; native document picker/share sheet |
 | Code editor and tabs | CodeView, CodeTextView, EditorSession | Implemented; native text input and editor UI |
-| Syntax highlighting and completion | Highlighter, Language | Highlighting and editor assistance available; platform editor behavior differs |
+| Syntax highlighting and completion | Highlighter, Completion | Completion ported from Android (bar above the keyboard); needs device testing |
 | HTML preview | WebKit preview | Implemented |
 | JavaScript execution | JavaScriptCore | Plain JS only; no Node.js APIs or npm |
 | Terminal | TerminalView | Project-scoped command console; not a POSIX shell |
