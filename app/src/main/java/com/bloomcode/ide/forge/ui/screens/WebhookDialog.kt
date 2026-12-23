@@ -22,14 +22,21 @@ import java.net.URL
 private val WebhookLink = Regex("""https://((canary|ptb)\.)?discord(app)?\.com/api/(v\d+/)?webhooks/\d+/[\w-]+(\?thread_id=\d+)?""")
 
 /** Returns the line to show the user after trying to post the design. */
-private fun send(link: String, d: Design): String {
+private fun send(link: String, d: Design, editId: String = "", onSent: (String) -> Unit = {}): String {
     if (d.kind == DesignKind.V2 && d.v2.nodes.any { it.type == V2Type.Select || (it.type == V2Type.Button && it.style != "link") })
         return "Webhooks can only use link buttons. Remove the menus and other buttons."
+    if (d.kind == DesignKind.Embed && d.embed.title.length > 256) return "The title is over Discord's 256 character limit."
+    if (d.kind == DesignKind.Embed && d.embed.description.length > 4096) return "The description is over Discord's 4096 character limit."
     return try {
-        val query = if (d.kind == DesignKind.V2) (if ('?' in link) "&" else "?") + "with_components=true" else ""
-        val c = URL(link + query).openConnection() as HttpURLConnection
+        val params = listOfNotNull(
+            link.substringAfter('?', "").ifEmpty { null },
+            if (editId.isEmpty()) "wait=true" else null,
+            if (d.kind == DesignKind.V2) "with_components=true" else null,
+        ).joinToString("&")
+        val path = link.substringBefore('?') + if (editId.isEmpty()) "" else "/messages/$editId"
+        val c = URL(if (params.isEmpty()) path else "$path?$params").openConnection() as HttpURLConnection
         try {
-            c.requestMethod = "POST"
+            c.requestMethod = if (editId.isEmpty()) "POST" else "PATCH"
             c.connectTimeout = 15000
             c.readTimeout = 15000
             c.doOutput = true
@@ -37,7 +44,10 @@ private fun send(link: String, d: Design): String {
             c.setRequestProperty("User-Agent", "BloomCode")
             c.outputStream.use { it.write(Payloads.message(d).toString().toByteArray()) }
             val code = c.responseCode
-            if (code in 200..299) "Sent ✓" else {
+            if (code in 200..299) {
+                if (editId.isEmpty()) runCatching { onSent(JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getString("id")) }
+                if (editId.isEmpty()) "Sent ✓" else "Updated ✓"
+            } else {
                 val body = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val why = runCatching { JSONObject(body).getString("message") }.getOrDefault(body.take(200))
                 "Discord refused it ($code): $why"
@@ -51,13 +61,31 @@ private fun send(link: String, d: Design): String {
 @Composable
 fun WebhookDialog(currentId: String, onDismiss: () -> Unit) {
     val designs by Store.designs.collectAsState()
-    val settings by Prefs.settings.collectAsState()
-    var link by remember { mutableStateOf(settings.webhookUrl) }
+    var link by remember { mutableStateOf(com.bloomcode.ide.forge.ForgeBridge.secrets.webhook()) }
     var picked by remember { mutableStateOf(currentId) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val design = designs.firstOrNull { it.id == picked }
+    val secrets = com.bloomcode.ide.forge.ForgeBridge.secrets
+    var saved by remember { mutableStateOf(secrets.webhooks()) }
+    var name by remember { mutableStateOf("") }
+    val sentKey = "$picked|${link.hashCode()}"
+    var sentId by remember(sentKey) { mutableStateOf(secrets.sentMessage(sentKey)) }
+    fun deliver(editId: String) {
+        val d = design ?: return
+        if (!WebhookLink.matches(link)) { status = "That is not a Discord webhook link."; return }
+        runCatching { secrets.setWebhook(link) }
+        busy = true
+        status = if (editId.isEmpty()) "Sending…" else "Updating…"
+        val key = sentKey
+        scope.launch {
+            status = withContext(Dispatchers.IO) {
+                send(link, d, editId) { id -> runCatching { secrets.setSentMessage(key, id); sentId = id } }
+            }
+            busy = false
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -66,6 +94,19 @@ fun WebhookDialog(currentId: String, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(link, { link = it.trim(); status = "" }, label = { Text("Webhook link") },
                     singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                saved.forEach { (n, url) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ link = url; status = "" }, Modifier.weight(1f)) { Text(if (url == link) "✓ $n" else n) }
+                        TextButton({ runCatching { secrets.setSavedWebhook(n, null) }; saved = secrets.webhooks() }) { Text("Remove") }
+                    }
+                }
+                if (WebhookLink.matches(link) && link !in saved.values) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Name, e.g. #announcements") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextButton(enabled = name.isNotBlank(), onClick = {
+                        runCatching { secrets.setSavedWebhook(name.trim(), link) }
+                        saved = secrets.webhooks(); name = ""
+                    }) { Text("Save webhook") }
+                }
                 designs.forEach { d ->
                     Row(Modifier.fillMaxWidth().clickable { picked = d.id; status = "" }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(d.id == picked, onClick = { picked = d.id; status = "" })
@@ -76,17 +117,10 @@ fun WebhookDialog(currentId: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && design != null && link.isNotEmpty(), onClick = {
-                val d = design ?: return@TextButton
-                if (!WebhookLink.matches(link)) { status = "That is not a Discord webhook link."; return@TextButton }
-                Prefs.update { it.copy(webhookUrl = link) }
-                busy = true
-                status = "Sending…"
-                scope.launch {
-                    status = withContext(Dispatchers.IO) { send(link, d) }
-                    busy = false
-                }
-            }) { Text("Send") }
+            Row {
+                if (sentId.isNotEmpty()) TextButton(enabled = !busy && design != null, onClick = { deliver(sentId) }) { Text("Update message") }
+                TextButton(enabled = !busy && design != null && link.isNotEmpty(), onClick = { deliver("") }) { Text("Send") }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )

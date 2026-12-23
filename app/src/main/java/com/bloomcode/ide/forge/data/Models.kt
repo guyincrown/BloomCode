@@ -18,7 +18,7 @@ enum class FlowKind(val key: String, val label: String) {
 }
 
 enum class EventType(val key: String, val label: String) {
-    MemberJoin("memberJoin", "On Member Join"), Message("message", "On Message"), Component("component", "On Button / Select Click");
+    MemberJoin("memberJoin", "On Member Join"), MemberLeave("memberLeave", "On Member Leave"), Message("message", "On Message"), Component("component", "On Button / Select Click");
     companion object { fun of(k: String?) = entries.firstOrNull { it.key == k } ?: MemberJoin }
 }
 
@@ -59,6 +59,14 @@ enum class StepType(val key: String, val label: String, val group: StepGroup, va
         Field("design", "Components v2 design", kind = FieldKind.V2Design),
         Field("ephemeral", "Only visible to the user (slash commands)", kind = FieldKind.Switch, default = "false"),
         Field("channelId", "Send to channel ID (optional)"))),
+    RandomSend("randomSend", "Random reply", StepGroup.Message, "Reply with one line picked at random", listOf(
+        Field("lines", "Replies (one per line)", "Heads\nTails", FieldKind.Multiline, default = "Heads\nTails"),
+        Field("channelId", "Send to channel ID (optional)"))),
+    Wait("wait", "Wait", StepGroup.Message, "Pause before the next step. In slash commands, reply first", listOf(
+        Field("seconds", "Seconds (up to 600)", kind = FieldKind.Number, default = "2"))),
+    React("react", "Add reaction", StepGroup.Message, "React to the message that started this (prefix commands and On Message)", listOf(
+        Field("emoji", "Emoji", "👍", default = "👍"))),
+    DeleteMessage("deleteMessage", "Delete message", StepGroup.Message, "Delete the message that started this. Put it last", emptyList()),
     Dm("dm", "DM user", StepGroup.Message, "Send the user a direct message", listOf(
         Field("text", "Message", "Welcome to {server}!", FieldKind.Multiline))),
     AddRole("addRole", "Add role", StepGroup.Member, "Give a role to a member", listOf(
@@ -78,7 +86,8 @@ enum class StepType(val key: String, val label: String, val group: StepGroup, va
         Field("name", "Variable name", "points", default = "points"),
         Field("scope", "Stored per", kind = FieldKind.Choice, options = listOf("user", "global"), default = "user"),
         Field("op", "Action", kind = FieldKind.Choice, options = listOf("set", "add", "subtract"), default = "add"),
-        Field("value", "Value", "1", default = "1"))),
+        Field("value", "Value", "1", default = "1"),
+        Field("target", "Target option (empty = the person running it)"))),
     Http("http", "HTTP request", StepGroup.Data, "Call a web API and keep a value from the answer", listOf(
         Field("url", "URL", "https://api.example.com/data"),
         Field("method", "Method", kind = FieldKind.Choice, options = listOf("GET", "POST"), default = "GET"),

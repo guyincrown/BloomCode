@@ -157,6 +157,7 @@ object Codegen {
         ) ?: stem
         val desc = firstMatch(text, Regex("""setDescription\(\s*["'`]([^"'`]{1,100})["'`]"""), Regex("""\bdescription\s*[:=]\s*["']([^"']{1,100})["']""")) ?: ""
         val event = when {
+            Regex("GuildMemberRemove|member_remove|memberLeave").containsMatchIn(text) -> EventType.MemberLeave
             Regex("GuildMemberAdd|member_join|memberAdd|memberJoin").containsMatchIn(text) -> EventType.MemberJoin
             Regex("MessageCreate|on_message|\"message\"").containsMatchIn(text) -> EventType.Message
             Regex("InteractionCreate|isButton|component").containsMatchIn(text) -> EventType.Component
@@ -268,10 +269,25 @@ object Codegen {
                 }
             }
             StepType.Send -> out("await ctx.send(" + msg("content" to f("text")).let { if (eph) msg("content" to f("text"), "flags" to "64") else it } + ", $ch)" + if (ts) ";" else "")
+            StepType.RandomSend -> {
+                val items = p("lines").lines().filter { it.isNotBlank() }.ifEmpty { listOf("...") }.joinToString(", ") { "fmt(ctx, ${q(it)})" }
+                val pick = if (ts) "[$items][Math.floor(Math.random() * [$items].length)]" else "__import__(\"random\").choice([$items])"
+                out("await ctx.send(" + msg("content" to pick) + ", $ch)" + if (ts) ";" else "")
+            }
+            StepType.Wait -> {
+                val n = (p("seconds").trim().toIntOrNull() ?: 2).coerceIn(1, 600)
+                out(if (ts) "await new Promise((r) => setTimeout(r, ${n * 1000}));" else "await __import__(\"asyncio\").sleep($n)")
+            }
+            StepType.React ->
+                if (ts) out("if (ctx.kind === \"message\") await ctx.raw.react(${f("emoji")});")
+                else out("if ctx.kind == \"message\":", "    await ctx.raw.add_reaction(${f("emoji")})")
+            StepType.DeleteMessage ->
+                if (ts) out("if (ctx.kind === \"message\") await ctx.raw.delete();")
+                else out("if ctx.kind == \"message\":", "    await ctx.raw.delete()")
             StepType.Edit -> out("await ctx.edit(" + msg("content" to f("text")) + ")" + if (ts) ";" else "")
             StepType.Embed, StepType.V2 -> {
                 val d = designs.firstOrNull { it.id == p("design") }
-                if (d == null) out(if (ts) "// (design not found — pick one in BotForge)" else "# (design not found — pick one in BotForge)")
+                if (d == null) out(if (ts) "// (design not found — pick one in BotForge)" else "pass  # (design not found — pick one in BotForge)")
                 else if (ts) out("await ctx.send(fmtDeep(ctx, rt.design(${q(d.id)}, $eph)), $ch);")
                 else out("await ctx.send(fmt_deep(ctx, rt.design(${q(d.id)}, ${if (eph) "True" else "False"})), $ch)")
             }
@@ -294,14 +310,21 @@ object Codegen {
             }
             StepType.SetVar -> {
                 val scope = q(p("scope")); val name = q(p("name"))
-                val uid = if (ts) "ctx.user && ctx.user.id" else "ctx.user.id if ctx.user else None"
+                val who = p("target").trim().takeIf { it.isNotEmpty() && p("scope") == "user" }
+                val uid = when {
+                    who == null -> if (ts) "ctx.user && ctx.user.id" else "ctx.user.id if ctx.user else None"
+                    ts -> "ctx.ids[${q(who)}]"
+                    else -> "ctx.ids.get(${q(who)})"
+                }
                 val cur = "rt.num(rt.vars.get($scope, $name, $uid))"
                 val value = when (p("op")) {
                     "add" -> "$cur + rt.num(${f("value")})"
                     "subtract" -> "$cur - rt.num(${f("value")})"
                     else -> "rt.coerce(${f("value")})"
                 }
-                out("rt.vars.set($scope, $name, $uid, $value)" + if (ts) ";" else "")
+                // With a target that was not given, store nothing.
+                val guard = if (who == null) "" else if (ts) "if ($uid) " else "if $uid: "
+                out(guard + "rt.vars.set($scope, $name, $uid, $value)" + if (ts) ";" else "")
             }
             StepType.Http -> {
                 val save = q(p("saveAs").ifBlank { "result" })

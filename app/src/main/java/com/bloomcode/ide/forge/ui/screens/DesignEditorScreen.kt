@@ -96,7 +96,7 @@ fun DesignEditorScreen(id: String) {
     Column(Modifier.fillMaxSize()) {
         ForgeTopBar(d.name, subtitle = (owner?.name?.let { "$it · " } ?: "") + d.kind.label, onBack = { Nav.pop() }, actions = {
             if (d.file.isNotEmpty()) ForgeIconButton(ForgeIcons.FileJson, "Open JSON file", { ForgeHost.openInCode(d.botId, d.file) }, filled = true)
-            TextButton({ sending = true }) { Text("Send") }
+            ForgeIconButton(ForgeIcons.Send, "Send to webhook", { sending = true }, filled = true)
             ForgeIconButton(ForgeIcons.Edit, "Rename", { rename = true }, filled = true)
             ForgeIconButton(ForgeIcons.Copy, "Copy payload", { Actions.copy(ctx, "BotForge design", Payloads.message(d).toString(2)) }, filled = true)
         })

@@ -16,6 +16,8 @@ object Redactor {
         Regex("[A-Za-z0-9_-]{23,30}\\.[A-Za-z0-9_-]{6,7}\\.[A-Za-z0-9_-]{27,}"),
         Regex("gh[pousr]_[A-Za-z0-9]{30,}"),
         Regex("github_pat_[A-Za-z0-9_]{40,}"),
+        // Discord webhook link: anyone holding it can post
+        Regex("https://(?:(?:canary|ptb)\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[\\w-]+"),
         Regex("(?i)(token|secret|password|passwd|api[_-]?key)\\s*[=:]\\s*[\"']?[A-Za-z0-9_\\-./+=]{12,}"),
     )
 

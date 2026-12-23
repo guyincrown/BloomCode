@@ -29,7 +29,7 @@ val Kits: List<Kit> = listOf(
                 listOf(Opt("user", "Who to mute", "user", true), Opt("minutes", "Minutes", "integer"), Opt("reason", "Why", "string"))),
             slash("warn", "Warn a member and count it", listOf(
                 step(StepType.Permission, "permission" to "ModerateMembers"),
-                step(StepType.SetVar, "name" to "warnings", "scope" to "user", "op" to "add", "value" to "1"),
+                step(StepType.SetVar, "name" to "warnings", "scope" to "user", "op" to "add", "value" to "1", "target" to "user"),
                 step(StepType.Send, "text" to "Warned {opt.user}. Reason: {opt.reason}")),
                 listOf(Opt("user", "Who to warn", "user", true), Opt("reason", "Why", "string"))),
         )
@@ -59,6 +59,21 @@ val Kits: List<Kit> = listOf(
             Flow(name = "Count messages", kind = FlowKind.Event, event = EventType.Message,
                 steps = listOf(step(StepType.SetVar, "name" to "messages", "scope" to "user", "op" to "add", "value" to "1"))),
             slash("messages", "How many messages you sent", listOf(step(StepType.Send, "text" to "You sent {var.messages} messages."))),
+        )
+    },
+    Kit("games", "Games", "coinflip, 8ball, dice") {
+        listOf(
+            slash("coinflip", "Flip a coin", listOf(step(StepType.RandomSend, "lines" to "Heads\nTails"))),
+            slash("8ball", "Ask a question", listOf(step(StepType.RandomSend, "lines" to "Yes\nNo\nMaybe\nAsk again later")),
+                listOf(Opt("question", "Your question", "string", true))),
+            slash("dice", "Roll a die", listOf(step(StepType.RandomSend, "lines" to "1\n2\n3\n4\n5\n6"))),
+        )
+    },
+    Kit("xp", "XP", "earn XP by chatting, check it with /rank") {
+        listOf(
+            Flow(name = "Give XP", kind = FlowKind.Event, event = EventType.Message,
+                steps = listOf(step(StepType.SetVar, "name" to "xp", "scope" to "user", "op" to "add", "value" to "5"))),
+            slash("rank", "See your XP", listOf(step(StepType.Send, "text" to "{user}, you have {var.xp} XP."))),
         )
     },
 )

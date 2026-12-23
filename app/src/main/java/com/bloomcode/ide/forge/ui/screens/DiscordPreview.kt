@@ -18,10 +18,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.bloomcode.ide.forge.codegen.DiscordMarkdown
 import com.bloomcode.ide.forge.data.*
 import com.bloomcode.ide.forge.ui.components.BotAvatar
 import com.bloomcode.ide.forge.ui.theme.ForgeIcons
@@ -37,22 +39,44 @@ private val DcBlurple = Color(0xFF5865F2)
 private val DcLine = Color(0xFF3F4147)
 private val DcBody = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp, color = DcText)
 
-/** Tiny Discord-markdown subset: **bold**, *italic*, `code`. */
-fun discordMd(text: String): AnnotatedString = buildAnnotatedString {
-    var i = 0
-    while (i < text.length) {
-        when {
-            text.startsWith("**", i) && text.indexOf("**", i + 2) > 0 -> {
-                val e = text.indexOf("**", i + 2); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(i + 2, e)) }; i = e + 2
+private fun annotated(spans: List<DiscordMarkdown.Span>): AnnotatedString = buildAnnotatedString {
+    for (s in spans) withStyle(
+        SpanStyle(
+            color = if (s.link != null) DcLink else Color.Unspecified,
+            fontWeight = if (s.bold) FontWeight.Bold else null,
+            fontStyle = if (s.italic) FontStyle.Italic else null,
+            fontFamily = if (s.code) FontFamily.Monospace else null,
+            background = if (s.code) Color(0xFF1E1F22) else if (s.spoiler) DcLine else Color.Unspecified,
+            textDecoration = TextDecoration.combine(listOfNotNull(
+                if (s.underline) TextDecoration.Underline else null, if (s.strike) TextDecoration.LineThrough else null)),
+        ),
+    ) { append(s.text) }
+}
+
+/** Text the way Discord shows it. [blocks] = false where headings, lists and quotes don't apply (titles, field names). */
+@Composable
+private fun DiscordText(text: String, style: TextStyle = DcBody, blocks: Boolean = true) {
+    Column {
+        DiscordMarkdown.parse(text, blocks).forEach { line ->
+            val look = when (line.kind) {
+                DiscordMarkdown.Kind.H1 -> style.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                DiscordMarkdown.Kind.H2 -> style.copy(fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                DiscordMarkdown.Kind.H3 -> style.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                DiscordMarkdown.Kind.Subtext -> style.copy(fontSize = 11.sp, lineHeight = 15.sp, color = DcMuted)
+                else -> style
             }
-            text[i] == '`' && text.indexOf('`', i + 1) > 0 -> {
-                val e = text.indexOf('`', i + 1)
-                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0xFF1E1F22))) { append(text.substring(i + 1, e)) }; i = e + 1
+            val shown = annotated(line.spans)
+            when (line.kind) {
+                DiscordMarkdown.Kind.Code -> Text(shown, Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1E1F22)).padding(8.dp), style = look)
+                DiscordMarkdown.Kind.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(DcLine))
+                    Text(shown, Modifier.padding(start = 8.dp), style = look)
+                }
+                DiscordMarkdown.Kind.H1, DiscordMarkdown.Kind.H2, DiscordMarkdown.Kind.H3 -> Text(shown, Modifier.padding(top = 6.dp, bottom = 2.dp), style = look)
+                DiscordMarkdown.Kind.Bullet -> Text(shown, Modifier.padding(start = (8 + line.indent * 16).dp), style = look)
+                // A blank line keeps its height.
+                else -> Text(if (shown.isEmpty()) AnnotatedString(" ") else shown, style = look)
             }
-            text[i] == '*' && text.indexOf('*', i + 1) > 0 -> {
-                val e = text.indexOf('*', i + 1); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text.substring(i + 1, e)) }; i = e + 1
-            }
-            else -> { append(text[i]); i++ }
         }
     }
 }
@@ -86,8 +110,8 @@ fun EmbedPreview(e: EmbedSpec) {
             Row {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (e.author.isNotBlank()) Text(e.author, style = DcBody.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
-                    if (e.title.isNotBlank()) Text(discordMd(e.title), style = DcBody.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Color.White))
-                    if (e.description.isNotBlank()) Text(discordMd(e.description), style = DcBody)
+                    if (e.title.isNotBlank()) DiscordText(e.title, DcBody.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Color.White), blocks = false)
+                    if (e.description.isNotBlank()) DiscordText(e.description)
                 }
                 if (e.thumbnail.isNotBlank()) { Spacer(Modifier.width(10.dp)); Img(e.thumbnail, Modifier.size(64.dp)) }
             }
@@ -110,8 +134,8 @@ fun EmbedPreview(e: EmbedSpec) {
 @Composable
 private fun FieldView(f: EmbedField) {
     Column {
-        Text(discordMd(f.name), style = DcBody.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White))
-        Text(discordMd(f.value), style = DcBody.copy(fontSize = 13.sp))
+        DiscordText(f.name, DcBody.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White), blocks = false)
+        DiscordText(f.value, DcBody.copy(fontSize = 13.sp))
     }
 }
 
@@ -126,7 +150,7 @@ fun V2Preview(v: V2Spec) {
             while (i < v.nodes.size) {
                 val n = v.nodes[i]
                 when (n.type) {
-                    V2Type.Text -> Text(discordMd(n.text.ifBlank { "Text" }), style = DcBody)
+                    V2Type.Text -> DiscordText(n.text.ifBlank { "Text" })
                     V2Type.Separator -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(DcLine))
                     V2Type.Gallery -> {
                         val urls = n.url.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(3)

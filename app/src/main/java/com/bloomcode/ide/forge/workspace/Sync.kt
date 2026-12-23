@@ -129,6 +129,9 @@ object Sync {
             }
             for (f in handEdited) Store.upsertFlowSilently(botId, f)
             Store.applyLinks(botId, fLinks, dLinks)
+            if (bot.flows.any { it.kind == FlowKind.Event && it.event == EventType.MemberLeave }) {
+                for (path in Scaffold.entryPoints) if (Workspace.exists(botId, path)) Scaffold.upgrade(path, Workspace.read(botId, path))?.let { Workspace.write(botId, path, it) }
+            }
             Deploy.afterWrite(botId)
         } catch (e: Exception) { Log.w(TAG, "push failed: ${e.message}") }
     }

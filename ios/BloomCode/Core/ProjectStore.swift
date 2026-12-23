@@ -132,7 +132,17 @@ final class ProjectStore: ObservableObject {
     func exportZip(_ p: Project) throws -> URL {
         let out = fm.temporaryDirectory.appendingPathComponent("\(p.name).zip")
         try? fm.removeItem(at: out)
-        try fm.zipItem(at: p.url, to: out, shouldKeepParent: false, compressionMethod: .deflate)
+        // .env files hold bot tokens, so zip a copy without them. The .example template is safe.
+        let copy = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: copy) }
+        try fm.copyItem(at: p.url, to: copy)
+        for rel in fm.enumerator(atPath: copy.path)?.compactMap({ $0 as? String }) ?? [] {
+            let name = (rel as NSString).lastPathComponent.lowercased()
+            if (name == ".env" || name.hasPrefix(".env.")) && !name.hasSuffix(".example") {
+                try fm.removeItem(at: copy.appendingPathComponent(rel))
+            }
+        }
+        try fm.zipItem(at: copy, to: out, shouldKeepParent: false, compressionMethod: .deflate)
         return out
     }
 

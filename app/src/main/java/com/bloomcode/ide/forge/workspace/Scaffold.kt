@@ -20,6 +20,32 @@ object Scaffold {
      */
     fun all(bot: Bot): Map<String, String> = LinkedHashMap(files(bot)).also { it["config.json"] = config(bot) }
 
+    /** Starter files that may need [upgrade]. */
+    val entryPoints = listOf("src/index.ts", "src/index.js", "main.py")
+
+    /**
+     * Projects made before On Member Leave have an entry point that never runs those events. Adds just that handler and keeps
+     * everything else the user wrote. Null when there is nothing to add or the file no longer looks like the starter one.
+     */
+    fun upgrade(path: String, text: String): String? {
+        if (path !in entryPoints || "memberLeave" in text || "GuildMemberRemove" in text || "on_member_remove" in text) return null
+        val py = path == "main.py"
+        val template = if (py) PY_MAIN else if (path.endsWith(".js")) toJs(TS_INDEX) else TS_INDEX
+        val join = if (py) "@client.event\nasync def on_member_join" else "client.on(Events.GuildMemberAdd"
+        val leave = if (py) "@client.event\nasync def on_member_remove" else "client.on(Events.GuildMemberRemove"
+        val t = text.replace("\r\n", "\n")
+        if (join !in t) return null
+        var out = t.replaceFirst(join, template.substring(template.indexOf(leave), template.indexOf(join)) + join)
+        // Without this partial, discord.js stays silent about members it has not cached.
+        if (!py && "Partials" !in out) {
+            val intents = "GatewayIntentBits.MessageContent,\n  ],\n"
+            val imported = "REST, Routes }"
+            if (intents in out && imported in out) out = out.replaceFirst(intents, intents + "  partials: [Partials.GuildMember],\n")
+                .replaceFirst(imported, "REST, Routes, Partials }")
+        }
+        return out
+    }
+
     private val IMPORT_STAR = Regex("""^import \* as (\w+) from "([^"]+)";""", RegexOption.MULTILINE)
     private val IMPORT_NAMED = Regex("""^import \{ ([^}]+) \} from "([^"]+)";""", RegexOption.MULTILINE)
     private val IMPORT_BARE = Regex("""^import "([^"]+)";""", RegexOption.MULTILINE)
@@ -129,7 +155,7 @@ Embeds and Components v2 layouts live in `designs/*.json`.
     private val TS_INDEX = """import "dotenv/config";
 import * as fs from "fs";
 import * as path from "path";
-import { Client, GatewayIntentBits, Events, REST, Routes } from "discord.js";
+import { Client, GatewayIntentBits, Events, REST, Routes, Partials } from "discord.js";
 import * as rt from "./lib/runtime";
 
 const config = rt.config();
@@ -141,6 +167,7 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
   ],
+  partials: [Partials.GuildMember],
 });
 
 // Every file in these folders is one feature. Add a file and it is picked up on the next start.
@@ -211,6 +238,12 @@ client.on(Events.MessageCreate, async (m: any) => {
     }
     for (const ev of events.filter((e) => e.event === "message")) await ev.run(rt.fromMessage(m, [], []));
   } catch (e) { console.error(e); }
+});
+
+client.on(Events.GuildMemberRemove, async (member: any) => {
+  for (const ev of events.filter((e) => e.event === "memberLeave")) {
+    try { await ev.run(rt.fromMember(member)); } catch (e) { console.error(e); }
+  }
 });
 
 client.on(Events.GuildMemberAdd, async (member: any) => {
@@ -559,6 +592,16 @@ async def on_message(m):
                 await ev.run(rt.from_message(m, [], []))
     except Exception as e:
         print("Message handler failed: " + repr(e))
+
+
+@client.event
+async def on_member_remove(member):
+    for ev in events:
+        if ev.EVENT == "memberLeave":
+            try:
+                await ev.run(rt.from_member(member))
+            except Exception as e:
+                print("Leave handler failed: " + repr(e))
 
 
 @client.event

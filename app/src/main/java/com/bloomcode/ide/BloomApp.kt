@@ -17,7 +17,7 @@ class BloomApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        com.bloomcode.ide.forge.ForgeBridge.init(this, container.projects)
+        com.bloomcode.ide.forge.ForgeBridge.init(this, container.projects, container.secrets)
         com.bloomcode.ide.hub.HubNotifier.ensureChannels(this)
         com.bloomcode.ide.hub.HubWork.sync(this, container.hubPrefs)
     }

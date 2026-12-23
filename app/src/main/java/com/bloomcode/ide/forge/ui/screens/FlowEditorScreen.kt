@@ -30,6 +30,8 @@ fun StepType.icon(): ImageVector = when (this) {
     StepType.AddRole -> ForgeIcons.PersonAdd; StepType.RemoveRole -> ForgeIcons.PersonRemove; StepType.Kick -> ForgeIcons.Exit
     StepType.Ban -> ForgeIcons.Ban; StepType.Timeout -> ForgeIcons.Hourglass; StepType.SetVar -> ForgeIcons.Braces
     StepType.Http -> ForgeIcons.Globe
+    StepType.RandomSend -> ForgeIcons.Split; StepType.Wait -> ForgeIcons.Timer
+    StepType.React -> ForgeIcons.Add; StepType.DeleteMessage -> ForgeIcons.Trash
 }
 
 private fun summary(s: Step, designs: List<Design>): String = when (s.type) {
@@ -40,6 +42,10 @@ private fun summary(s: Step, designs: List<Design>): String = when (s.type) {
     StepType.Send, StepType.Edit, StepType.Dm -> s.p("text").replace('\n', ' ').take(70).ifBlank { "Empty message" }
     StepType.Embed, StepType.V2 -> designs.firstOrNull { it.id == s.p("design") }?.name ?: "Pick a design"
     StepType.Kick, StepType.Ban -> s.p("reason")
+    StepType.RandomSend -> "${s.p("lines").lines().count { it.isNotBlank() }} replies"
+    StepType.Wait -> "${s.p("seconds")} seconds"
+    StepType.React -> s.p("emoji")
+    StepType.DeleteMessage -> "The triggering message"
     StepType.Timeout -> "${s.p("minutes")} min"
     StepType.SetVar -> "${s.p("op")} ${s.p("name")} (${s.p("scope")})"
     StepType.Http -> "${s.p("method")} ${s.p("url")}".take(70)
@@ -103,6 +109,7 @@ fun FlowEditorScreen(botId: String, flowId: String) {
                             if (flow.event == EventType.Component) ForgeTextField(flow.customId, { v -> edit { it.copy(customId = v) } }, "Button / select custom ID (empty = any)")
                             Text(when (flow.event) {
                                 EventType.MemberJoin -> "Runs when someone joins the server. Use {user} and {server}."
+                                EventType.MemberLeave -> "Runs when someone leaves the server. Send to a channel ID, because DMs usually fail."
                                 EventType.Message -> "Runs on every normal message (not bots)."
                                 EventType.Component -> "Runs when a button or select menu from a Components v2 design is used."
                             }, style = MaterialTheme.typography.bodySmall, color = Forge.colors.muted)

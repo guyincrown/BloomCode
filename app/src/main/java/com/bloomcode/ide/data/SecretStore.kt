@@ -90,6 +90,28 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
         save(obj)
     }
 
+    /** Discord webhook link: anyone holding it can post, so it is stored like a token. */
+    @Synchronized fun webhook(): String = load().optString("webhook")
+    @Synchronized fun setWebhook(link: String) { save(load().put("webhook", link)) }
+
+    /** Saved webhooks as name to link. */
+    @Synchronized fun webhooks(): Map<String, String> {
+        val o = load().optJSONObject("webhooks") ?: return emptyMap()
+        return o.keys().asSequence().associateWith { o.getString(it) }
+    }
+    @Synchronized fun setSavedWebhook(name: String, link: String?) {
+        val obj = load(); val bag = obj.optJSONObject("webhooks") ?: JSONObject()
+        if (link == null) bag.remove(name) else bag.put(name, link)
+        save(obj.put("webhooks", bag))
+    }
+
+    /** Id of the message last sent for a design through a webhook, so it can be edited. */
+    @Synchronized fun sentMessage(key: String): String = load().optJSONObject("sent_messages")?.optString(key).orEmpty()
+    @Synchronized fun setSentMessage(key: String, id: String) {
+        val obj = load(); val bag = obj.optJSONObject("sent_messages") ?: JSONObject()
+        save(obj.put("sent_messages", bag.put(key, id)))
+    }
+
     /** Deletes the OpenAI sign-in or API key that older versions stored. */
     @Synchronized fun removeOldChatGptLogin() {
         val obj = load(); if (obj.has("chatgpt")) { obj.remove("chatgpt"); save(obj) }
@@ -104,6 +126,8 @@ class SecretStore(private val context: Context, private val profileId: () -> Str
         val values = ArrayList<String>()
         load().optString("git_token").takeIf { it.isNotEmpty() }?.let { values += it }
         load().optJSONObject("bot_tokens")?.let { bag -> for (k in bag.keys()) bag.optString(k).takeIf { it.isNotEmpty() }?.let { values += it } }
+        webhook().takeIf { it.isNotEmpty() }?.let { values += it }
+        values += webhooks().values
         Redactor.replaceAll(values)
     }
 }

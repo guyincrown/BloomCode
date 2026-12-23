@@ -150,7 +150,7 @@ data class RpcSettings(
 
 data class AppSettings(
     val accent: Int = 0, val blackBackground: Boolean = true, val animations: Boolean = true, val theme: Int = 0, // 0 dark, 1 light, 2 system
-    val webhookUrl: String = "", val overlayOn: Boolean = false,
+    val overlayOn: Boolean = false,
     val mode: String = "bloom", // "bloom" or "forge": the mode the app was in when it was closed
     val lastBotId: String = "", val lastFlowId: String = "", val lastDesignId: String = "",
     val rpc: RpcSettings = RpcSettings(),
@@ -167,7 +167,7 @@ object Prefs {
         _s.value = AppSettings(
             accent = sp.getInt("accent3", d.accent), blackBackground = sp.getBoolean("black", d.blackBackground),
             animations = sp.getBoolean("anim", d.animations), theme = sp.getInt("theme", d.theme),
-            webhookUrl = sp.getString("webhook", "") ?: "", overlayOn = sp.getBoolean("overlay", false),
+            overlayOn = sp.getBoolean("overlay", false),
             mode = sp.getString("mode", "bloom") ?: "bloom", lastBotId = sp.getString("lastBot", "") ?: "", lastFlowId = sp.getString("lastFlow", "") ?: "", lastDesignId = sp.getString("lastDesign", "") ?: "",
             rpc = RpcSettings(sp.getBoolean("rpcOn", true), sp.getBoolean("rpcPrivate", false), sp.getBoolean("rpcBot", true), sp.getBoolean("rpcDetail", true)),
         )
@@ -176,7 +176,7 @@ object Prefs {
     fun update(f: (AppSettings) -> AppSettings) {
         val s = f(_s.value); _s.value = s
         sp.edit().putInt("accent3", s.accent).putBoolean("black", s.blackBackground).putBoolean("anim", s.animations).putInt("theme", s.theme)
-            .putString("webhook", s.webhookUrl).putBoolean("overlay", s.overlayOn)
+            .putBoolean("overlay", s.overlayOn)
             .putString("mode", s.mode).putString("lastBot", s.lastBotId).putString("lastFlow", s.lastFlowId).putString("lastDesign", s.lastDesignId)
             .putBoolean("rpcOn", s.rpc.enabled).putBoolean("rpcPrivate", s.rpc.privateMode).putBoolean("rpcBot", s.rpc.showProject)
             .putBoolean("rpcDetail", s.rpc.showDetail).apply()

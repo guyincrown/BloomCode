@@ -34,6 +34,8 @@ function safe(project, rel) {
 }
 const SKIP_EXPORT = new Set(['node_modules', '.git']);
 const TEXT_LIMIT = 2 * 1024 * 1024;
+// .env files hold bot tokens, so they never leave in an export. The .example template is safe.
+const isEnvFile = (n) => /^\.env(\..+)?$/i.test(n) && !/\.example$/i.test(n);
 
 function readSecrets() {
   try {
@@ -81,6 +83,15 @@ const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
 
 handle('win:theme', (bg, fg) => { if (win && win.setTitleBarOverlay) { try { win.setTitleBarOverlay({ color: bg, symbolColor: fg, height: 38 }); } catch (e) {} } });
 handle('app:openExternal', (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+// The webhook link is a secret: keep it encrypted by the OS, or not at all.
+const hookFile = () => require('path').join(app.getPath('userData'), 'webhook.bin');
+handle('forge:hookGet', async () => {
+  try { return require('electron').safeStorage.decryptString(require('fs').readFileSync(hookFile())); } catch (e) { return ''; }
+});
+handle('forge:hookSet', async (link) => {
+  const { safeStorage } = require('electron');
+  if (safeStorage.isEncryptionAvailable()) require('fs').writeFileSync(hookFile(), safeStorage.encryptString(String(link)));
+});
 handle('forge:webhook', async (link, payload) => {
   if (!/^https:\/\/((canary|ptb)\.)?discord(app)?\.com\/api\/(v\d+\/)?webhooks\/\d+\/[\w-]+(\?thread_id=\d+)?$/.test(link)) throw new Error('That is not a Discord webhook link.');
   const url = new URL(link);
@@ -145,7 +156,7 @@ handle('projects:exportZip', async (name) => {
   const zip = new AdmZip(); const base = projectDir(name);
   (function add(dir, rel) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (SKIP_EXPORT.has(e.name)) continue;
+      if (SKIP_EXPORT.has(e.name) || isEnvFile(e.name)) continue;
       const full = path.join(dir, e.name), r2 = rel ? rel + '/' + e.name : e.name;
       if (e.isDirectory()) add(full, r2); else zip.addLocalFile(full, rel);
     }

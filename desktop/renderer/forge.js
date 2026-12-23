@@ -15,16 +15,26 @@
     const list = h('div');
     let designs = [];
     const link = h('input', { class: 'botcmd', type: 'password', placeholder: 'Discord webhook link', 'aria-label': 'Discord webhook link' });
-    try { link.value = localStorage.getItem('forge.webhook') || ''; } catch (e) {}
+    (async () => {
+      let old = '';
+      try { old = localStorage.getItem('forge.webhook') || ''; } catch (e) {}
+      try {
+        if (old) { await B.call('forge:hookSet', old); localStorage.removeItem('forge.webhook'); }
+        link.value = old || await B.call('forge:hookGet') || '';
+      } catch (e) { link.value = old; }
+    })();
     const pick = h('select', { class: 'botcmd', 'aria-label': 'Embed or design' });
     const send = B.btn('Send to webhook', () => B.run(async () => {
       const a = designs[pick.value];
       if (!a) throw new Error('Add a "Send embed" or "Components v2 card" step first.');
-      const title = a.title || 'Title', text = a.text || '...';
+      const title = (a.title || '').trim(), text = (a.text || '').trim();
+      if (!title || !text) throw new Error('Fill in the title and text first.');
+      if (title.length > 256) throw new Error('The title is over 256 characters.');
+      if (text.length > (a.type === 'embed' ? 4096 : 3900)) throw new Error('The text is too long for Discord.');
       const payload = a.type === 'embed' ? { embeds: [{ title, description: text, color: 0x8FB4FF }] }
         : { flags: 32768, components: [{ type: 17, accent_color: 0x8FB4FF, components: [{ type: 10, content: '## ' + title }, { type: 14 }, { type: 10, content: text }] }] };
       await B.call('forge:webhook', link.value.trim(), payload);
-      try { localStorage.setItem('forge.webhook', link.value.trim()); } catch (e) {}
+      await B.call('forge:hookSet', link.value.trim()).catch(() => {});
       B.toast('Sent');
     }));
     function listDesigns() {

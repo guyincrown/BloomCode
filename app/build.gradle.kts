@@ -39,8 +39,8 @@ android {
         applicationId = "com.bloomcode.ide"
         minSdk = 26
         targetSdk = 28 // must stay <29 so the app can exec downloaded binaries (proot), like Termux
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.0.4"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${githubClientId}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")
@@ -151,4 +151,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's own org.json is a stub in JVM unit tests
 }

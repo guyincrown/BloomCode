@@ -1,5 +1,7 @@
 package com.bloomcode.ide.forge.workspace
 
+import com.bloomcode.ide.forge.data.EventType
+import com.bloomcode.ide.forge.data.FlowKind
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -310,6 +312,10 @@ object Workspace {
         for ((path, text) in Scaffold.all(bot)) {
             val t = File(dest, path)
             if (!exists(botId, path) && !t.exists()) { t.parentFile?.mkdirs(); t.writeText(text) }
+        }
+        // A run folder from an earlier version keeps its old entry point, which may lack On Member Leave.
+        if (bot.flows.any { it.kind == FlowKind.Event && it.event == EventType.MemberLeave }) {
+            for (path in Scaffold.entryPoints) File(dest, path).let { t -> if (t.isFile) Scaffold.upgrade(path, t.readText())?.let { t.writeText(it) } }
         }
     }
 
