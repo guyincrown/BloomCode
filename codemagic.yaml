@@ -48,4 +48,10 @@ workflows:
           mkdir -p screens
           n=0
           for name in projects code terminal git hub settings; do
-            xcrun simctl launch
+            xcrun simctl launch --terminate-running-process "$ID" com.bloomcode.ide -tourDone YES -shotTab $n
+            sleep 10
+            xcrun simctl io "$ID" screenshot screens/$n-$name.png
+            n=$((n+1))
+          done
+    artifacts:
+      - ios/screens/*.png
