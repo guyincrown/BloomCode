@@ -179,3 +179,31 @@ struct BloomEmptyState: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+/// Material 3 style switch in the accent colour, as on Android.
+struct BloomToggle: ToggleStyle {
+    let on: Color
+    let knobOn: Color
+    let off: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer(minLength: 8)
+            Capsule()
+                .fill(configuration.isOn ? on : off)
+                .frame(width: 52, height: 32)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(configuration.isOn ? knobOn : Color.gray)
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.spring(response: 0.3)) { configuration.isOn.toggle() } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { configuration.isOn.toggle() }
+    }
+}
