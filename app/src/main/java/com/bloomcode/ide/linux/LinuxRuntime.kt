@@ -150,6 +150,30 @@ object LinuxRuntime {
         )
     }
 
+    /** True if this proot build can change folders inside Debian; remembers the seccomp mode that did. */
+    private fun canChdir(c: Context): Boolean {
+        val mode = listOf("noseccomp", "seccomp").firstOrNull { mode ->
+            try {
+                val p = command(c, listOf("/bin/sh", "-c", "cd /tmp && /bin/pwd -P"), emptyList(), "/root", emptyMap(), mode).start()
+                val out = p.inputStream.bufferedReader().readText()
+                p.waitFor() == 0 && out.trim() == "/tmp"
+            } catch (e: Exception) { false }
+        } ?: return false
+        prefs(c).edit().putString("proot_mode", mode).putBoolean("cwd_broken", false).apply()
+        return true
+    }
+
+    /** Some kernels only work with one of the two proot builds. */
+    private fun pickProot(c: Context) {
+        prefs(c).edit().clear().apply()
+        if (canChdir(c)) return
+        setup.value = "Trying backup proot…"
+        download(TALLOC_URL2, File(File(c.filesDir, "lib").also { it.mkdirs() }, "libtalloc.so.2"))
+        download(PROOT_URL2, proot(c))
+        proot(c).setExecutable(true, false)
+        check(canChdir(c)) { "Debian unpacked, but neither proot build can change folders on this phone." }
+    }
+
     fun install(c: Context) {
         val app = c.applicationContext
         synchronized(this) { if (busy.value) return; busy.value = true }
@@ -179,17 +203,14 @@ object LinuxRuntime {
                     run(ProcessBuilder("/system/bin/rm", "-rf", root.path).redirectErrorStream(true), "Cleaning up…")
                     root.mkdirs()
                     setup.value = "Extracting…"
-                    // Android forbids hard links, which Debian uses, so tar runs under proot's --link2symlink.
-                    val tar = ProcessBuilder(
-                        proot.path, "--link2symlink", "-0", "/system/bin/tar", "-xzf", tgz.path, "--exclude=dev/*", "-C", root.canonicalPath,
-                    ).redirectErrorStream(true)
-                    prootEnv(app, tar, "noseccomp")
-                    run(tar, "Extracting…")
+                    RootfsTar.extract(tgz, root) { setup.value = "Extracting… $it files" }
                     check(File(root, "usr/bin/apt-get").exists()) { "Extraction failed" }
                     extracted.writeText("ok")
                     tgz.delete()
                 }
                 configure(root)
+                setup.value = "Testing proot…"
+                pickProot(app)
                 run(command(app, listOf("/bin/bash", "-c", SETUP_SCRIPT), emptyList(), "/root", emptyMap()), "Installing…")
                 File(root, ".bloom-ready").writeText("ok")
                 setup.value = "Ready"
