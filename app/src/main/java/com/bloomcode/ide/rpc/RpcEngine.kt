@@ -81,7 +81,6 @@ class RpcEngine(
     private fun onForeground(now: Long) {
         foreground = true
         scheduler.cancel(BG)
-        if (backgroundedAt > 0 && now - backgroundedAt > NEW_SESSION_AFTER_MS) state = state.copy(sessionStart = now, projectStart = if (state.projectStart > 0) now else 0)
         backgroundedAt = 0
         lastSent = null   // re-send after returning: Discord may have dropped it
     }

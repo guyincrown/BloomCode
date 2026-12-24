@@ -180,7 +180,7 @@ object PresenceComposer {
         return Line("Idle", join(if (onHub) v.repo else v.project), Category.App, null, if (v.elapsed) startOf(st) else null, icon = "act_idle")
     }
 
-    private fun startOf(st: PresenceState) = if (st.projectStart > 0) st.projectStart else st.sessionStart.takeIf { it > 0 }
+    private fun startOf(st: PresenceState) = st.sessionStart.takeIf { it > 0 }
 
     private fun join(vararg parts: String?): String? = parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
@@ -286,7 +286,7 @@ object PresenceComposer {
         if (s.privateMode) return Line("Private activity", "In BloomCode", Category.App, null, null)
         val v = Vis(s, st, j.category, fileOverride = j.script, langOverride = j.lang)
         if (v.hiddenCategory) return Line("Working in BloomCode", null, j.category, null, null)
-        val start = if (v.elapsed) j.startedAt else null
+        val start = if (v.elapsed) startOf(st) else null
         val pct = j.percent?.let { " ($it%)" } ?: ""
         val scriptLang = v.lang?.label
         val (details, state) = when (j.kind) {

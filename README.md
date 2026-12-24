@@ -1,3 +1,4 @@
+t
 # BloomCode
 
 A fast, modern code editor and IDE for **Android, Windows, and iOS**. Write, run, and ship code from any device with syntax highlighting, autocomplete, built-in Git & GitHub tools, BotForge visual bot builder, and Discord Rich Presence.
@@ -6,19 +7,19 @@ A fast, modern code editor and IDE for **Android, Windows, and iOS**. Write, run
 * **Windows (`desktop/`):** Native Windows desktop experience.
 * **iOS (`ios/`):** Native SwiftUI app for iPhone and iPad.
 
-**[Website](https://vercel.app)** · **[Join the Discord](https://discord.gg/4VjEtj9Jtj)** · Developer: **guyincrown (isdivreal)**
+**[Website](https://bloomcodeapp.vercel.app)** · **[Join the Discord](https://discord.gg/4VjEtj9Jtj)** · Developer: **guyincrown (isdivreal)**
 
 ## Download & Install
 
 ### Android
-<a href="https://imranr.dev">
-  <img src="https://shields.io" alt="Get it on Obtainium" height="40" />
+<a href="https://github.com/ImranR98/Obtainium">
+  <img src="https://img.shields.io/badge/Get_it_on-Obtainium-000000?style=for-the-badge" alt="Get it on Obtainium" height="40" />
 </a>
-<a href="https://github.com">
-  <img src="https://shields.io" alt="Download APK on GitHub" height="40" />
+<a href="https://github.com/guyincrown/BloomCode/releases/latest">
+  <img src="https://img.shields.io/badge/Download_APK-GitHub-000000?style=for-the-badge" alt="Download APK on GitHub" height="40" />
 </a>
 
-1. Download `BloomCode-<version>.apk` from [Releases](https://github.com/guyincrown/BloomCode/releases/latest) or install via [Obtainium](https://imranr.dev) for automatic updates.
+1. Download `BloomCode-<version>.apk` from [Releases](https://github.com/guyincrown/BloomCode/releases/latest) or install via [Obtainium](https://github.com/ImranR98/Obtainium) for automatic updates.
 2. Open the APK and allow **"Install unknown apps"** for your browser or file manager when prompted.
 3. If Google Play Protect shows an unknown developer notice, tap **More details → Install anyway**. Because BloomCode is distributed outside the Play Store, this warning is normal; future updates install directly over previous versions without losing your projects.
 
@@ -29,6 +30,7 @@ A fast, modern code editor and IDE for **Android, Windows, and iOS**. Write, run
 ### iOS (Sideloading)
 1. Download the latest `.ipa` from [GitHub Releases](https://github.com/guyincrown/BloomCode/releases/latest).
 2. Sideload it onto your iPhone or iPad using **AltStore**, **Sideloadly**, or **SideStore**.
+
 ## Features
 
 * **Editor:** syntax highlighting, line numbers, tabs, autocomplete (keywords, snippets, words, discord.js names), auto-indent,
@@ -62,6 +64,8 @@ shipped, and the UI never claims otherwise.
 
 ## Build
 
+### Android
+
 Requirements: JDK 17, Android SDK platform 35 + build-tools, NDK `27.2.12479018`, CMake `3.22.1`.
 
 ```bash
@@ -72,6 +76,29 @@ DISCORD_APPLICATION_ID=<your app id> ./gradlew assembleRelease
 Without signing variables a local release build is signed with your debug key, which is fine for testing but should not be
 published. `DISCORD_APPLICATION_ID` can also be set in `gradle.properties`. If it is `0` the app builds and works; Rich Presence
 reports "not configured". **Do not reuse another app's ID**: create your own, see `docs/DISCORD_RPC.md`.
+
+### Windows
+
+Needs Node.js and npm, on a Windows PC.
+
+```bash
+cd desktop
+npm install
+npm start      # run the app
+npm run dist   # installer in desktop/release/
+```
+
+### iOS
+
+Needs macOS with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+cd ios
+xcodegen generate
+open BloomCode.xcodeproj
+```
+
+See `ios/README.md` for the Discord SDK and platform differences.
 
 ### Releasing (GitHub Actions)
 
@@ -112,7 +139,7 @@ into BotForge's features when you return to the portal.
 
 Discord keeps showing **BloomCode**; while you are in the portal the state line says "Inside BotForge" and the small image is the BotForge logo.
 
-## Hub (work in progress)
+## Hub
 
 The **Hub** tab groups GitHub and bot-hosting tools. Phase 1 (GitHub) status:
 
@@ -124,9 +151,9 @@ The **Hub** tab groups GitHub and bot-hosting tools. Phase 1 (GitHub) status:
 - **Releases**, **Actions secrets** (libsodium sealed box; values are never shown), **code search** across your repos, **TODO to issue** (caret on a TODO line of a GitHub file).
 - **Notifications** (channels GitHub Actions, Bot status, Git & Pages, Background presence): after a push, background check of starred repos every 15 min (WorkManager), offline commit queue flushed when a network is back. Real-time push would need a server.
 
-New dependencies: `androidx.work:work-runtime-ktx`, `com.goterl:lazysodium-android`, `net.java.dev.jna:jna`. Google sign-in client ids are configured in `app/build.gradle.kts` (`GOOGLE_WEB_CLIENT_ID`); the Google backup itself is a later phase. Google sign-in works only in release builds (the Android OAuth client is bound to the release key SHA-1).
+New dependencies: `androidx.work:work-runtime-ktx`, `com.goterl:lazysodium-android`, `net.java.dev.jna:jna`. Google sign-in client ids are configured in `app/build.gradle.kts` (`GOOGLE_WEB_CLIENT_ID`). Google sign-in works only in release builds (the Android OAuth client is bound to the release key SHA-1).
 
-Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff review (Phase 3), profiles, backups, background idle presence.
+Not yet built: hunk staging, conflict resolver and diff review (Phase 3). BloomCode does not host bots itself: push your project from Hub > Server and run it on a hosting service (see `docs/BOTFORGE_LIVE.md`).
 
 ## Profiles, Google sign-in and backups
 
@@ -140,6 +167,4 @@ Not yet built: bot hosting (Phase 2), hunk staging / conflict resolver / diff re
 
 An iOS version (SwiftUI) is in ios/. GitHub Actions builds an unsigned IPA that you can sideload with AltStore or Sideloadly.
 
-iOS companion
-
-The native SwiftUI iOS project is in ios/. Its current features and platform differences are documented in ios/README.md and docs/IOS_PARITY.md.
+Feature and platform differences are listed in `ios/README.md` and `docs/IOS_PARITY.md`.
