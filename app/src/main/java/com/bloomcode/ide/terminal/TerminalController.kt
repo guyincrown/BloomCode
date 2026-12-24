@@ -157,7 +157,7 @@ class TerminalController(
     /** Clears the saved command history (the screen's output is untouched). */
     fun clearHistory() { history.clear(); historyPos = 0; runCatching { historyFile.delete() } }
 
-    fun allText(): String = lines.joinToString("\n") { it.text } + (if (current.isNotEmpty()) "\n$current" else "")
+    fun allText(): String = stripAnsi(lines.joinToString("\n") { it.text } + (if (current.isNotEmpty()) "\n$current" else ""))
 
     /** Ctrl+C: SIGINT to the command and everything it started, then SIGKILL if it ignores it. */
     fun interrupt() {
@@ -313,6 +313,11 @@ class TerminalController(
         val dir = listOf(cwd, root, home).first { exists(it, linux) }
         val script = buildString {
             append("[ -f \"\$BLOOM_ENV\" ] && . \"\$BLOOM_ENV\" 2>/dev/null\n")
+            // Colour for listings, but never when output is piped or redirected, so scripts stay clean.
+            if (linux && cmd.none { it in "|>`" || it == '$' }) {
+                append("shopt -s expand_aliases\n")
+                append("alias ls='ls --color=always' grep='grep --color=always'\n")
+            }
             append("{ ").append(cmd).append("\n}\n")
             append("__rc=\$?\n")
             // Env-file values are not saved with the exports: they are re-read from the file for every command.
@@ -326,6 +331,8 @@ class TerminalController(
             val env = LinkedHashMap<String, String>()
             env["HOME"] = home.path
             env["SHELL"] = "/bin/bash"
+            env["TERM"] = "xterm-256color"
+            env["FORCE_COLOR"] = "1"
             env.putAll(fileVars)
             env.putAll(own)
             LinuxRuntime.command(app, listOf("/bin/bash", "-c", script), listOf(root.path, home.path, shared.path), dir.path, env)
@@ -395,21 +402,20 @@ class TerminalController(
     }
 
     private fun writeOut(raw: String) {
-        val text = stripAnsi(raw)
-        for (ch in text) {
+        for (ch in raw) {
             if (ch == '\n') { cr = false; commitLine(); continue }
             if (cr) { cur.setLength(0); cr = false }
             when {
                 ch == '\r' -> cr = true
                 ch == '\t' -> cur.append("    ")
-                ch >= ' ' -> cur.append(ch)
+                ch >= ' ' || ch == '\u001B' || ch == '\u0007' -> cur.append(ch)
             }
         }
-        current = Redactor.redact(cur.toString())
+        current = Redactor.redact(keepColors(cur.toString()))
     }
 
     private fun commitLine() {
-        addLine(TermLine(Redactor.redact(cur.toString()), LineKind.Output))
+        addLine(TermLine(Redactor.redact(keepColors(cur.toString())), LineKind.Output))
         cur.setLength(0); current = ""
     }
 
@@ -584,6 +590,28 @@ class TerminalController(
 
     private fun stripAnsi(s: String): String =
         if (s.indexOf('\u001B') < 0) s else s.replace(ANSI, "")
+
+    /** Keeps colour codes and drops cursor movement and window titles. */
+    private fun keepColors(s: String): String =
+        if (s.indexOf('\u001B') < 0) s else s.replace(ANSI) { if (it.value.endsWith("m")) it.value else "" }
+
+    /** Tab key: finishes the file name at the end of [input] as far as the matches agree. */
+    fun complete(input: String): String {
+        val word = input.substringAfterLast(' ')
+        val dir = word.substringBeforeLast('/', "")
+        val name = word.substringAfterLast('/')
+        val base = when {
+            word.startsWith("/") -> File(dir.ifEmpty { "/" })
+            dir.isEmpty() -> cwd
+            else -> File(cwd, dir)
+        }
+        val matches = base.listFiles()?.filter { it.name.startsWith(name) && (name.isNotEmpty() || !it.name.startsWith(".")) }.orEmpty()
+        if (matches.isEmpty()) return input
+        val common = matches.map { it.name }.reduce { a, b -> a.commonPrefixWith(b) }
+        val end = if (matches.size == 1 && matches[0].isDirectory) "/" else ""
+        if (matches.size > 1 && common == name) info(matches.map { it.name }.sorted().take(40).joinToString("  "))
+        return input.dropLast(name.length) + common + end
+    }
 
     companion object {
         private const val MAX_LINES = 4000

@@ -57,6 +57,40 @@ object BotManager {
         log(id, "> $text")
         scope.launch { runCatching { p.outputStream.apply { write((text + "\n").toByteArray()); flush() } } }
     }
+    private val installing = ConcurrentHashMap.newKeySet<String>()
+
+    /** Runs a package install for this bot and shows the output in its console. */
+    fun install(c: Context, id: String, dir: String, cmd: String) {
+        val app = c.applicationContext
+        if (!installing.add(id)) { log(id, "An install is already running"); return }
+        scope.launch {
+            log(id, "▶ $cmd")
+            try {
+                val p = spawn(app, cmd, dir, emptyMap(), "pkg-$id")
+                p.inputStream.bufferedReader().forEachLine { log(id, it) }
+                val code = p.waitFor()
+                log(id, if (code == 0) "■ install finished" else "■ install failed with code $code")
+            } catch (e: Exception) { log(id, "error: ${e.message}") }
+            installing.remove(id)
+        }
+    }
+
+    /** Memory in MB and total CPU ticks of every process belonging to this bot. */
+    fun usage(id: String): Pair<Long, Long> {
+        var kb = 0L
+        var ticks = 0L
+        File("/proc").listFiles()?.forEach { d ->
+            if (d.name.toIntOrNull() == null) return@forEach
+            runCatching {
+                if ("BLOOMBOT=$id" !in String(File(d, "environ").readBytes(), Charsets.ISO_8859_1).split('\u0000')) return@runCatching
+                File(d, "status").readLines().firstOrNull { it.startsWith("VmRSS:") }?.let { kb += it.filter(Char::isDigit).toLong() }
+                val stat = File(d, "stat").readText().substringAfterLast(')').trim().split(' ')
+                ticks += stat[11].toLong() + stat[12].toLong()
+            }
+        }
+        return kb / 1024 to ticks
+    }
+
     private fun mark(id: String, s: St) { status.value = status.value + (id to s) }
 
     /** True for start commands that serve a website rather than run a bot. */

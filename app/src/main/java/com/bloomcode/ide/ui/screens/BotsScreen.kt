@@ -31,6 +31,7 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
     val allLogs by BotManager.logs.collectAsState()
     val ready = remember(setup, busy) { LinuxRuntime.installed(ctx) }
     val id = p?.id ?: ""
+    var tab by remember(id) { mutableStateOf(0) }
     remember(id) { BotManager.migrateEnv(ctx, id) }
     var cmd by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.cmd ?: root?.let { BotManager.defaultCmd(it) } ?: "") }
     var auto by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.auto ?: true) }
@@ -53,35 +54,74 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
             fun persist() = BotManager.save(ctx, id, root.path, cmd, BotManager.cfg(ctx, id)?.env ?: "", auto, boot)
             val st = allStatus[id] ?: St.Stopped
             item {
-                Text("${p.name} · ${st.name}", style = MaterialTheme.typography.titleMedium)
+                var use by remember(id) { mutableStateOf("") }
+                LaunchedEffect(id, st) {
+                    use = ""
+                    var last = -1L
+                    while (st == St.Running) {
+                        val (mb, ticks) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BotManager.usage(id) }
+                        // Android counts 100 ticks a second; the sample is 2 seconds apart.
+                        if (last >= 0) use = "RAM $mb MB · CPU ${((ticks - last) / 2).coerceAtLeast(0)}%"
+                        last = ticks
+                        kotlinx.coroutines.delay(2000)
+                    }
+                }
+                Text("${if (st == St.Running) "🟢" else if (st == St.Restarting) "🟡" else "🔴"} ${p.name} · ${st.name}", style = MaterialTheme.typography.titleMedium)
+                if (use.isNotEmpty()) Text(use, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(8.dp))
-                BloomTextField(cmd, { cmd = it }, Modifier.fillMaxWidth(), placeholder = "Start command")
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Auto-restart on crash", Modifier.weight(1f)); Switch(auto, { auto = it }) }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Start when phone boots", Modifier.weight(1f)); Switch(boot, { boot = it }) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (st == St.Stopped) BloomButton("Start", { persist(); BotManager.start(ctx, id) }, enabled = ready)
                     else BloomButton("Stop", { BotManager.stop(id) }, destructive = true)
                     BloomButton("Restart", { persist(); BotManager.restart(ctx, id) }, secondary = true, enabled = ready)
                 }
-                Text("Files and variables are read when the process starts, so save, then Restart to apply changes.", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    BloomButton("Keep alive", { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, secondary = true)
-                    BloomButton("Autostart", { runCatching { ctx.startActivity(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }, secondary = true)
+                TabRow(tab) {
+                    listOf("Console", "Files", "Variables", "Settings").forEachIndexed { i, title ->
+                        Tab(tab == i, { tab = i }, text = { Text(title, maxLines = 1, style = MaterialTheme.typography.labelMedium) })
+                    }
                 }
             }
-            item { EnvPanel(id, root) }
-            item {
-                // Offers to open the address a local server printed.
-                val port = if (st == St.Running) localPort(allLogs[id].orEmpty().takeLast(200).map { it.s }) else null
-                if (port != null) BloomButton("Open http://127.0.0.1:$port", {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:$port")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                })
-                BotConsole(id, allLogs[id].orEmpty(), st)
+            when (tab) {
+                0 -> item {
+                    val port = if (st == St.Running) localPort(allLogs[id].orEmpty().takeLast(200).map { it.s }) else null
+                    if (port != null) BloomButton("Open http://127.0.0.1:$port", {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:$port")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    })
+                    BotConsole(id, allLogs[id].orEmpty(), st)
+                }
+                1 -> item { BotFiles(root) }
+                2 -> item { EnvPanel(id, root) }
+                else -> item {
+                    var pkg by remember { mutableStateOf("") }
+                    fun install(c: String) { BotManager.install(ctx, id, root.path, c); tab = 0 }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Start command")
+                        BloomTextField(cmd, { cmd = it }, Modifier.fillMaxWidth(), placeholder = "Start command")
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Auto-restart on crash", Modifier.weight(1f)); Switch(auto, { auto = it; persist() }) }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Start when phone boots", Modifier.weight(1f)); Switch(boot, { boot = it; persist() }) }
+                        BloomButton("Save", { persist() }, secondary = true)
+                        BloomButton("Install common packages", { install(COMMON_PACKAGES) }, enabled = ready)
+                        Text("ffmpeg, Pillow, sharp, voice and build libraries. Large download, keep the app open.", style = MaterialTheme.typography.bodySmall)
+                        BloomTextField(pkg, { pkg = it }, Modifier.fillMaxWidth(), placeholder = "Package name")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val ok = ready && pkg.matches(Regex("[A-Za-z0-9@][A-Za-z0-9@/._ \\[\\]=-]*"))
+                            BloomButton("npm", { install("npm install $pkg") }, secondary = true, enabled = ok)
+                            BloomButton("pip", { install("pip install '$pkg'") }, secondary = true, enabled = ok)
+                            BloomButton("apt", { install("apt-get install -y $pkg") }, secondary = true, enabled = ok)
+                        }
+                        BloomButton("Keep alive (battery)", { runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, secondary = true)
+                        BloomButton("Autostart", { runCatching { ctx.startActivity(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }, secondary = true)
+                    }
+                }
             }
         }
     }
 }
+
+private const val COMMON_PACKAGES = "apt-get update && apt-get install -y ffmpeg build-essential python3-dev python3-pip pkg-config " +
+    "libvips-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev libopus-dev libsodium-dev libffi-dev imagemagick sqlite3 git curl unzip " +
+    "&& pip install pillow requests python-dotenv 'discord.py[voice]' yt-dlp " +
+    "&& if [ -f package.json ]; then npm install sharp; fi"
 
 private val LOCAL_ADDRESS = Regex("(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::\\]|\\bport)\\)?[\\s:]{1,3}(\\d{4,5})\\b", RegexOption.IGNORE_CASE)
 

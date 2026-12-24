@@ -2,6 +2,7 @@ package com.bloomcode.ide.ui.screens
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -86,11 +87,13 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         val card = RoundedCornerShape(24.dp)
         val panel = if (newUi) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(card).background(Bloom.colors.field).hairline(card) else Modifier
         if (newUi && t.running) com.bloomcode.ide.ui.components.MorphPill(Icons.Rounded.Stop, "Running · tap to stop", Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { t.interrupt() }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().then(panel), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        // Long-press the output to select and copy part of it.
+        SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize().then(panel), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             items(t.lines.size) { i ->
                 val l = t.lines[i]
                 Text(
-                    l.text.ifEmpty { " " }, fontFamily = font, fontSize = size, lineHeight = size * 1.35f,
+                    ansiText(l.text.ifEmpty { " " }), fontFamily = font, fontSize = size, lineHeight = size * 1.35f,
                     color = when (l.kind) {
                         LineKind.Input -> MaterialTheme.colorScheme.primary
                         LineKind.Output -> MaterialTheme.colorScheme.onSurface
@@ -99,7 +102,8 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
                     },
                 )
             }
-            if (t.current.isNotEmpty()) item { Text(t.current, fontFamily = font, fontSize = size, lineHeight = size * 1.35f) }
+            if (t.current.isNotEmpty()) item { Text(ansiText(t.current), fontFamily = font, fontSize = size, lineHeight = size * 1.35f) }
+        }
         }
 
         Column(Modifier.fillMaxWidth().then(panel).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = if (newUi) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,6 +117,9 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BloomChip("Ctrl+C", false, { t.interrupt() }, leading = Icons.Rounded.Stop)
+                BloomChip("Tab", false, { input = t.complete(input) })
+                BloomChip("Paste", false, { input += clipboard.getText()?.text.orEmpty() }, leading = Icons.Rounded.ContentPaste)
+                BloomChip("Copy all", false, { clipboard.setText(AnnotatedString(t.allText())); vm.toast("Copied") }, leading = Icons.Rounded.ContentCopy)
                 BloomChip("Up", false, { t.historyPrev()?.let { input = it } }, leading = Icons.Rounded.ArrowUpward)
                 BloomChip("Down", false, { input = t.historyNext() }, leading = Icons.Rounded.ArrowDownward)
                 QuickKeys.forEach { k -> BloomChip(k, false, { input += k }) }
