@@ -1,4 +1,4 @@
-t
+
 # BloomCode
 
 A fast, modern code editor and IDE for **Android, Windows, and iOS**. Write, run, and ship code from any device with syntax highlighting, autocomplete, built-in Git & GitHub tools, BotForge visual bot builder, and Discord Rich Presence.
