@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BloomCode"
 include(":app")
+include(":webshell")

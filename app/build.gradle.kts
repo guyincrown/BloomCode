@@ -30,6 +30,16 @@ val extractDiscordSdk = tasks.register<Copy>("extractDiscordSdk") {
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
     .configureEach { dependsOn(extractDiscordSdk) }
 
+// "Build APK" ships the unsigned webshell APK inside BloomCode as an asset.
+val shellAssets = layout.buildDirectory.dir("generated/webshell")
+val copyWebShell = tasks.register<Copy>("copyWebShell") {
+    dependsOn(":webshell:assembleRelease")
+    from(rootProject.file("webshell/build/outputs/apk/release")) { include("*.apk"); rename(".*\\.apk", "webshell.bin") }
+    into(shellAssets)
+}
+tasks.matching { (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true) }
+    .configureEach { dependsOn(copyWebShell) }
+
 android {
     namespace = "com.bloomcode.ide"
     compileSdk = 35
@@ -53,6 +63,9 @@ android {
             }
         }
     }
+
+    sourceSets["main"].java.srcDir("../webshell/src/shared/java")
+    sourceSets["main"].assets.srcDir(shellAssets.get().asFile)
 
     signingConfigs {
         if (keystorePath != null) {
@@ -132,6 +145,9 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
+
+    // Signs the APKs that "Build APK" makes.
+    implementation("com.android.tools.build:apksig:8.7.3")
 
     // Pure-Java Git. 5.13.x is the last line that targets Java 8 class files, which Android can consume.
     implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r") {

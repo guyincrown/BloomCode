@@ -48,14 +48,19 @@ private val Tabs = listOf(
 )
 
 private fun sectionOf(key: String) = when (key) {
-    "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal
+    "projects" -> Section.Projects; "code" -> Section.Code; "terminal" -> Section.Terminal; "bots" -> Section.Bot
     "git" -> Section.Git; "hub" -> Section.Hub; else -> Section.Settings
 }
 
 @Composable
 fun AppRoot(vm: IdeViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf("projects") }
-    var previewPath by remember { mutableStateOf<String?>(null) }
+    // Project folder and start page of the open website preview.
+    var preview by remember { mutableStateOf<Pair<java.io.File, String>?>(null) }
+    fun runSite(dir: java.io.File) {
+        val entry = com.bloomshell.SiteFiles.findEntry(dir)
+        if (entry == null) vm.toast("No .html file in this project") else preview = dir to entry
+    }
     // BotForge is a portal inside BloomCode: a full-screen layer over the tabs. Leaving it returns to the tab the user came from.
     var forgeOpenState by rememberSaveable { mutableStateOf(com.bloomcode.ide.forge.data.Prefs.settings.value.mode == "forge") }
     val forgeOpen = forgeOpenState
@@ -89,7 +94,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     LaunchedEffect(tab) { if (tab != "hub") RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))); if (tab == "terminal") RpcManager.post(IdeEvent.TerminalOpened) }
 
     fun select(key: String) { tab = key }
-    BackHandler(enabled = previewPath == null && tab != "projects") { tab = "projects" }
+    BackHandler(enabled = preview == null && tab != "projects") { tab = "projects" }
     val navScroll = remember { NavScrollTracker() }
     LaunchedEffect(tab) { navScroll.reset() }
 
@@ -110,7 +115,7 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {
                         when (t) {
-                            "projects" -> ProjectsScreen(vm, inset, onOpenForge = { setForge(true) }) { select("code") }
+                            "projects" -> ProjectsScreen(vm, inset, onOpenForge = { setForge(true) }, onRunSite = { runSite(vm.c.projects.dir(it)) }) { select("code") }
                             "code" -> CodeScreen(
                                 vm, inset,
                                 onRun = { of ->
@@ -121,7 +126,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                                         select("terminal")
                                     }
                                 },
-                                onPreview = { of -> vm.save(of); previewPath = of.rel },
+                                onPreview = { of -> vm.saveAllThen { vm.current?.let { preview = vm.c.projects.dir(it) to of.rel } } },
+                                onRunSite = { vm.saveAllThen { vm.current?.let { runSite(vm.c.projects.dir(it)) } } },
                                 onOpenProjects = { select("projects") },
                             )
                             "bots" -> com.bloomcode.ide.ui.screens.BotsScreen(vm, inset)
@@ -163,11 +169,10 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                 )
             }
 
-            val pp = previewPath
-            val project = vm.current
-            AnimatedVisibility(pp != null && project != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
-                if (pp != null && project != null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    PreviewScreen(vm.c.projects.dir(project), pp) { previewPath = null }
+            val shown = preview
+            AnimatedVisibility(shown != null, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
+                if (shown != null) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    PreviewScreen(shown.first, shown.second) { preview = null }
                 }
             }
         }

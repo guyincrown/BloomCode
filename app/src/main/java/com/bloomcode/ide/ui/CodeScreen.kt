@@ -55,7 +55,7 @@ private sealed interface FileDialog {
 }
 
 @Composable
-fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun: (OpenFile) -> Unit, onPreview: (OpenFile) -> Unit, onOpenProjects: () -> Unit) {
+fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun: (OpenFile) -> Unit, onPreview: (OpenFile) -> Unit, onRunSite: () -> Unit, onOpenProjects: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val project = vm.current
     var showExplorer by remember { mutableStateOf(false) }
@@ -100,6 +100,9 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
         if (of != null && !imeVisible && of.language.run == RunSupport.Node && com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW) {
             com.bloomcode.ide.ui.components.BloomButton("Run in terminal", { onRun(of) }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), Icons.Rounded.PlayArrow)
         }
+        if (of != null && !imeVisible && (of.language == com.bloomcode.ide.editor.Language.HTML || of.language == com.bloomcode.ide.editor.Language.CSS)) {
+            com.bloomcode.ide.ui.components.BloomButton("Run website", { onRunSite() }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), Icons.Rounded.PlayArrow)
+        }
         AnimatedVisibility(vm.find.visible && of != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { FindBar(vm) }
         if (of != null) com.bloomcode.ide.ui.screens.TodoIssueBar(of, vm)
 
@@ -139,6 +142,7 @@ fun CodeScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, onRun
                 val lang = of.language
                 if (lang.run == RunSupport.Node) SheetItem(Icons.Rounded.PlayArrow, "Run with Node", "Saves, then runs ${of.name} in the terminal") { showMore = false; onRun(of) }
                 if (lang.run == RunSupport.Preview) SheetItem(Icons.Rounded.Public, "Preview", "Open ${of.name} in the in-app preview") { showMore = false; onPreview(of) }
+                if (lang == com.bloomcode.ide.editor.Language.HTML || lang == com.bloomcode.ide.editor.Language.CSS || lang == com.bloomcode.ide.editor.Language.JAVASCRIPT) SheetItem(Icons.Rounded.Web, "Run whole website", "Saves all files, then starts at index.html") { showMore = false; onRunSite() }
                 SheetItem(Icons.Rounded.Save, "Save", if (of.dirty) "Write changes to ${of.name}" else "No changes") { showMore = false; vm.save(of) }
                 SheetItem(Icons.Rounded.SaveAs, "Save all", "${vm.tabs.count { it.dirty }} unsaved") { showMore = false; vm.saveAll() }
                 SheetItem(Icons.Rounded.FormatAlignLeft, "Format", "Re-indent and trim whitespace (no semantic changes)") { showMore = false; vm.format(of) }

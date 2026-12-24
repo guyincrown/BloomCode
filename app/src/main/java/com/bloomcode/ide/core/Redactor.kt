@@ -47,6 +47,6 @@ object Redactor {
         return out
     }
 
-    private val sensitiveFileName = Regex("(?i)(^\\.env(\\..*)?$|\\.pem$|\\.key$|\\.p12$|\\.jks$|^id_(rsa|ed25519|ecdsa)|credential|secret|\\.keystore$|\\.npmrc$)")
+    private val sensitiveFileName = Regex("(?i)(^\\.env(\\..*)?$|\\.env$|\\.pem$|\\.key$|\\.p12$|\\.jks$|^id_(rsa|ed25519|ecdsa)|credential|secret|\\.keystore$|\\.npmrc$)")
     fun isSensitiveFileName(name: String) = sensitiveFileName.containsMatchIn(name.substringAfterLast('/'))
 }

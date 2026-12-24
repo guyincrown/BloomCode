@@ -211,6 +211,21 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         doDelete()
     }
 
+    fun deleteProjects(list: List<Project>) {
+        list.forEach { com.bloomcode.ide.bots.BotManager.stop(it.id) }
+        if (list.any { it.id == current?.id }) { tabs.clear(); active = -1; current = null; files = null; tree = emptyList(); term.attach(null) }
+        io("Deleting", { list.forEach { c.projects.delete(it.id) } }) { reloadProjects(); toast("Deleted ${list.size} project${if (list.size == 1) "" else "s"}") }
+    }
+
+    fun buildApk(p: Project, appName: String, uri: Uri) =
+        io("Building APK", { com.bloomcode.ide.apk.ApkBuilder.build(getApplication<android.app.Application>(), c.projects.dir(p), p.id, appName, uri) }) { n ->
+            toast("APK saved ($n files). Open it from your file manager to install")
+        }
+
+    /** Imports a ZIP and hands the new project back, ready for "Build APK". */
+    fun importZipThen(uri: Uri, name: String, then: (Project) -> Unit) =
+        io("Importing", { c.projects.importZip(uri, name) }) { p -> reloadProjects(); then(p) }
+
     fun importZip(uri: Uri, name: String) = io("Importing", { c.projects.importZip(uri, name) }) { p ->
         reloadProjects(); rpc(IdeEvent.Project(ProjectAction.Imported, p.name)); toast("Imported ${p.name}")
     }
@@ -587,6 +602,9 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveAll() { viewModelScope.launch { val n = tabs.count { it.dirty }; saveAllNow(); if (n > 0) toast("Saved $n file${if (n == 1) "" else "s"}") } }
+
+    /** Saves modified tabs, then runs [then], so a preview never reads stale files. */
+    fun saveAllThen(then: () -> Unit) { viewModelScope.launch { saveAllNow(); then() } }
 
     fun setLanguage(of: OpenFile, lang: Language) {
         if (of.language == lang) return

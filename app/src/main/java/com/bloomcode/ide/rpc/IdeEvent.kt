@@ -65,6 +65,8 @@ sealed interface IdeEvent {
     data class JobFinished(val id: String, val ok: Boolean, val stopped: Boolean = false) : IdeEvent
 
     data class Bot(val action: BotAction) : IdeEvent
+    /** What the Bots tab is showing: whether that project is running, and whether it serves a website. */
+    data class BotPanel(val running: Boolean, val web: Boolean) : IdeEvent
     data class Git(val action: GitAction) : IdeEvent
     data class Profile(val action: ProfileAction) : IdeEvent
 

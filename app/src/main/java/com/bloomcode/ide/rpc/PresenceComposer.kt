@@ -212,7 +212,7 @@ object PresenceComposer {
             } else Line("Browsing project files", join(v.project), cat, v.lang, start, icon = "act_editing")
             Section.Projects -> Line("Browsing projects", join(v.project), cat, v.lang, start)
             Section.Terminal -> Line("Using the terminal", join(v.project), cat, null, start, icon = "act_terminal")
-            Section.Bot -> Line("Developing a Discord bot", join(v.project), cat, null, start, icon = "act_bot")
+            Section.Bot -> Line(botDetails(st), botState(st, v.project), cat, null, start, icon = "act_bot")
             Section.Git -> Line("Managing a Git repository", join(v.project), cat, null, start, icon = "act_git")
             Section.Hub -> hubLine(st, v, cat, start)
             Section.Forge -> forgeLine(st, s, v, cat, start)
@@ -220,6 +220,15 @@ object PresenceComposer {
             Section.Profile -> Line("Managing a profile", null, cat, null, start, icon = "act_profile")
         }
     }
+
+    /** The two lines shown on the Bots tab, shared by the tab-change flash and the steady activity so they match. */
+    private fun botDetails(st: PresenceState) = when {
+        !st.botRunning -> "Managing Discord bots"
+        st.botWeb -> "Hosting a local website"
+        else -> "Hosting a Discord bot"
+    }
+
+    private fun botState(st: PresenceState, project: String?) = join(project, if (st.botRunning) "Online" else "Offline")
 
     /**
      * The BotForge portal. Discord keeps showing BloomCode; the state line says the user is inside BotForge (plus the bot project when
@@ -337,7 +346,7 @@ object PresenceComposer {
             FlashKind.SectionProjects -> d = "Browsing projects"
             FlashKind.SectionCode -> d = "Using the code editor"
             FlashKind.SectionTerminal -> d = "Using the terminal"
-            FlashKind.SectionBot -> d = "Developing a Discord bot"
+            FlashKind.SectionBot -> { d = botDetails(st); state = botState(st, proj) }
             FlashKind.SectionForge -> { d = "Entering BotForge"; state = FORGE_STATE }
             FlashKind.SectionGit -> d = "Managing Git repository"
             FlashKind.SectionHub -> { d = "Using the GitHub Hub"; state = null }

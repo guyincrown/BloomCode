@@ -48,6 +48,8 @@ data class PresenceState(
     val projectStart: Long = 0,
     val lastEventAt: Long = 0,
     val botDebug: Boolean = false,
+    val botRunning: Boolean = false,
+    val botWeb: Boolean = false,
     val cursorLine: Int = 1,
     val cursorColumn: Int = 1,
     /** The open Hub page (null outside the Hub and on the Profile page) and the GitHub repo it works on. Cleared when the user leaves the Hub. */
@@ -156,6 +158,7 @@ object PresenceModel {
                     rest.copy(flash = Flash(k, job.kind.name, now + FLASH_MS, job.commit))
                 }
             }
+            is IdeEvent.BotPanel -> base.copy(botRunning = e.running, botWeb = e.web)
             is IdeEvent.Bot -> when (e.action) {
                 BotAction.ProjectCreated -> flash(FlashKind.BotProjectCreated)
                 BotAction.Configured -> flash(FlashKind.BotConfigured)

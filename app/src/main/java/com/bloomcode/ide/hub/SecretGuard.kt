@@ -12,7 +12,7 @@ class SecretBlockedException(val findings: List<Finding>) :
 /** Pre-commit scan for local (JGit) and remote (GitHub API) commits. */
 object SecretGuard {
     private const val MAX_BYTES = 1_000_000
-    private val badName = Regex("(?i)(^\\.env(\\..*)?$|\\.pem$|\\.key$|\\.jks$|\\.keystore$|\\.p12$|^id_(rsa|ed25519|ecdsa)(\\.pub)?$|^credentials\\.json$)")
+    private val badName = Regex("(?i)(^\\.env(\\..*)?$|\\.env$|\\.pem$|\\.key$|\\.jks$|\\.keystore$|\\.p12$|^id_(rsa|ed25519|ecdsa)(\\.pub)?$|^credentials\\.json$)")
     private val templateName = Regex("(?i)\\.(example|sample|template|dist)$")
     // Quoted assignment of a long mixed value: password = "a8Kd93kLm2Qp7xZv"
     private val assignment = Regex("(?i)(token|secret|password|passwd|api[_-]?key)\\s*[=:]\\s*[\"']([A-Za-z0-9_\\-./+=]{16,})[\"']")

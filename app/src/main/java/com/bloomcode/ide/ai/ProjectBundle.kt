@@ -14,7 +14,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** Files that usually hold passwords or keys. They are never listed, zipped or written by an AI reply. */
-internal val Secret = Regex("(^|/)(\\.env[^/]*|[^/]*\\.(pem|key|jks|keystore|p12)|id_rsa[^/]*|[^/]*(credential|secret)[^/]*)$", RegexOption.IGNORE_CASE)
+internal val Secret = Regex("(^|/)(\\.env[^/]*|[^/]*\\.(env|pem|key|jks|keystore|p12)|id_rsa[^/]*|[^/]*(credential|secret)[^/]*)$", RegexOption.IGNORE_CASE)
 internal val Skip = setOf(".git", "node_modules", "build", "dist", ".gradle")
 
 /** Packs the chosen project files and attaches them to a message in the ChatGPT app. No API and no sign-in. */

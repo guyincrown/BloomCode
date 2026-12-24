@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bloomcode.ide.linux.LinuxRuntime
 import com.bloomcode.ide.terminal.LineKind
 import com.bloomcode.ide.ui.IdeViewModel
 import com.bloomcode.ide.ui.components.*
@@ -39,6 +42,11 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
     var input by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var showSaved by remember { mutableStateOf(false) }
+    var showEnv by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val linuxBusy by LinuxRuntime.busy.collectAsState()
+    val linuxSetup by LinuxRuntime.setup.collectAsState()
+    val linuxReady = remember(linuxBusy, linuxSetup) { LinuxRuntime.installed(ctx) }
     val projectId = vm.current?.id
     var savedList by remember(projectId) { mutableStateOf(if (projectId != null) vm.saved.list(projectId) else emptyList()) }
     val runner = rememberTermuxRunner(vm)
@@ -95,6 +103,8 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         }
 
         Column(Modifier.fillMaxWidth().then(panel).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = if (newUi) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (linuxBusy || linuxSetup.startsWith("Failed")) Text(linuxSetup, style = MaterialTheme.typography.labelMedium, color = if (linuxBusy) Bloom.colors.muted else MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (t.linuxSuggestion && !linuxReady && !linuxBusy) BloomChip("Set up Linux for apt-get", false, { LinuxRuntime.install(ctx) }, leading = Icons.Rounded.Download)
             t.termuxSuggestion?.let { cmd ->
                 BloomChip("Run in Termux: ${cmd.take(28)}", false, { t.termuxSuggestion = null; runner.run(cmd) }, leading = Icons.Rounded.OpenInNew)
             }
@@ -120,7 +130,12 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
     }
 
     if (menu) BloomSheet({ menu = false }) {
-        Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+            if (LinuxRuntime.supported()) SettingsRow(Icons.Rounded.Dns, "Linux with apt-get", if (linuxReady) "Ready. Commands run in Debian" else "Downloads Debian, Node.js and Python (a few hundred MB)", onClick = {
+                menu = false
+                if (linuxReady) vm.toast("Already set up. Type apt-get update") else LinuxRuntime.install(ctx)
+            })
+            SettingsRow(Icons.Rounded.Key, "Environment variables", "Choose the env file, then add, edit or delete variables", onClick = { menu = false; showEnv = projectId != null; if (projectId == null) vm.toast("Open a project first") })
             SettingsRow(Icons.Rounded.DeleteSweep, "Clear", "Empties the screen. Command history is kept", onClick = { menu = false; t.clear() })
             SettingsRow(Icons.Rounded.ContentCopy, "Copy output", "Copies everything shown on the screen", onClick = { menu = false; clipboard.setText(AnnotatedString(t.allText())); vm.toast("Copied") })
             SettingsRow(Icons.Rounded.History, "Clear command history", "Forgets the commands the Up and Down keys recall", onClick = { menu = false; t.clearHistory(); vm.toast("History cleared") })
@@ -141,6 +156,13 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             SettingsRow(Icons.Rounded.Download, "Termux setup command", "Copy, then paste it in Termux once. Allows BloomCode to send commands and installs Node.js, Python, Git and nano", onClick = { menu = false; runner.copySetup() })
             SettingsRow(Icons.Rounded.Terminal, "Open Termux", "Switch to the Termux app", onClick = { menu = false; runner.openTermux() })
             SettingsRow(Icons.Rounded.CloudDownload, "Get Termux", "Install it from F-Droid or GitHub (the Google Play version does not work)", onClick = { menu = false; runner.getTermux() })
+        }
+    }
+
+    val envRoot = vm.files?.root
+    if (showEnv && projectId != null && envRoot != null) BloomSheet({ showEnv = false }) {
+        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            EnvPanel(projectId, envRoot)
         }
     }
 

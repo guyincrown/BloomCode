@@ -8,9 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bloomcode.ide.AppContainer
 import com.bloomcode.ide.core.Redactor
+import com.bloomcode.ide.data.EnvStore
 import com.bloomcode.ide.data.IdeException
 import com.bloomcode.ide.data.Project
 import com.bloomcode.ide.git.ChangeKind
+import com.bloomcode.ide.linux.LinuxRuntime
 import com.bloomcode.ide.rpc.IdeEvent
 import com.bloomcode.ide.rpc.JobKind
 import com.bloomcode.ide.rpc.RpcManager
@@ -30,17 +32,18 @@ enum class LineKind { Input, Output, Info, Error }
 class TermLine(val text: String, val kind: LineKind)
 
 /**
- * BloomCode's own terminal. Every command runs in Android's /system/bin/sh (toybox tools) with the project folder as the
- * working directory; the directory and exported variables carry over from one command to the next. `git` is built in
+ * BloomCode's own terminal. Commands run in Debian ([LinuxRuntime]) once it is set up, and in Android's /system/bin/sh
+ * (toybox tools) before that. The project folder is the working directory; the directory and exported variables carry over from one command to the next. `git` is built in
  * (JGit), because Android ships no git binary. Programs that need a real terminal (nano, vim, top) are not supported.
- * Runtimes such as node and python are not part of Android; [needsTermux] spots them and the screen runs them in Termux.
+ * Without Debian, node, python and similar are missing; [needsTermux] spots them and the screen runs them in Termux.
+ * Variables from the project's selected env file are passed to every command.
  */
 class TerminalController(
     private val app: Application,
     private val c: AppContainer,
     private val scope: CoroutineScope,
 ) {
-    val home: File = File(app.filesDir, "home").apply { mkdirs() }
+    val home: File = File(app.filesDir, "home").apply { mkdirs() }.canonicalFile
     private val bin: File = File(app.filesDir, "usr/bin").apply { mkdirs() }
     private val stateFile = File(app.cacheDir, "term-state")
     private val envFile = File(app.filesDir, "term-env.sh")
@@ -55,6 +58,8 @@ class TerminalController(
     var cwd by mutableStateOf(home); private set
     /** Set when a command needs something that only Termux has; the screen offers to run it there. */
     var termuxSuggestion by mutableStateOf<String?>(null)
+    /** Set when a command needs Debian and it is not installed yet; the screen offers to set it up. */
+    var linuxSuggestion by mutableStateOf(false)
 
     /** Called before a command runs (save open files) and after it ends (refresh the file tree). */
     var beforeRun: suspend () -> Unit = {}
@@ -97,7 +102,7 @@ class TerminalController(
         if (project?.id == attachedId) return
         if (running) return
         attachedId = project?.id
-        root = if (project != null) c.projects.dir(project) else home
+        root = if (project != null) c.projects.dir(project).canonicalFile else home
         rootName = project?.name
         cwd = root
         info(if (project != null) "Project: ${project.name}" else "No project open. Working in home.")
@@ -136,6 +141,7 @@ class TerminalController(
     /** True when [cmd] starts with a program that Android does not have (node, npm, python...) and only Termux provides. */
     fun needsTermux(cmd: String): Boolean {
         val first = firstWord(cmd)
+        if (LinuxRuntime.installed(app) || (first in APT_WORDS && LinuxRuntime.supported())) return false
         return first in NEEDS_TERMUX && which(first) == null
     }
 
@@ -181,6 +187,16 @@ class TerminalController(
             "history" -> { history.forEachIndexed { i, h -> addLine(TermLine("${i + 1}  $h", LineKind.Output)) }; return }
             "git" -> { runBuiltin { gitCommand(splitArgs(cmd).drop(1)) }; return }
         }
+        val linux = LinuxRuntime.installed(app)
+        if (!linux && first in APT_WORDS && LinuxRuntime.supported()) {
+            addLine(TermLine("$first needs the Linux runtime. Tap \"Set up Linux\" below, then run it again.", LineKind.Info))
+            linuxSuggestion = true
+            return
+        }
+        if (linux && first in FULLSCREEN) {
+            addLine(TermLine("$first needs a full-screen terminal, which this one is not. Edit the file in the Code tab.", LineKind.Info))
+            return
+        }
         if (needsTermux(cmd)) {
             addLine(TermLine("$first needs Termux: Android has no $first, so this terminal cannot run it.", LineKind.Info))
             addLine(TermLine("Tap \"Run in Termux\" below. Your project is copied there and the command runs in its folder.", LineKind.Info))
@@ -191,6 +207,19 @@ class TerminalController(
     }
 
     private fun help() {
+        if (LinuxRuntime.installed(app)) {
+            listOf(
+                "DEBIAN LINUX (runs on this phone):",
+                "  apt-get update, then apt-get install <package>. apt, dpkg, node, npm, python3, pip and git work too.",
+                "  Commands run in the open project's folder. cd and export carry over to the next command.",
+                "  While a command runs, what you type is sent to it (for example y to confirm). Ctrl+C stops it.",
+                "  git here is the built-in one (uses your GitHub sign-in) when a command starts with git.",
+                "  Variables from the project's env file are set for every command (menu > Environment variables).",
+                "  To keep a server or bot running, use the Bots tab. Ports below 1024 cannot be used.",
+                "  Full-screen programs such as nano and vim do not work here.",
+            ).forEach { addLine(TermLine(it, LineKind.Info)) }
+            return
+        }
         listOf(
             "WORKS HERE (built-in terminal):",
             "  Shell: Android sh with toybox tools (ls, cat, cp, mv, rm, mkdir, grep, sed, find, head, tail, wc, sort, echo, pwd, cd, export).",
@@ -246,6 +275,8 @@ class TerminalController(
             ok = code == 0
             when {
                 stopped -> addLine(TermLine("^C", LineKind.Info))
+                code == 127 && LinuxRuntime.installed(app) ->
+                    addLine(TermLine("command not found. Try: apt-get install <package>", LineKind.Error))
                 code == 127 -> {
                     addLine(TermLine("command not found. This terminal only has Android's shell tools; programs like node or python run in Termux.", LineKind.Error))
                     termuxSuggestion = cmd
@@ -266,29 +297,51 @@ class TerminalController(
         }
     }
 
+    /** A folder that exists for the shell: on the phone, or only inside Debian (such as /opt/app). */
+    private fun exists(f: File, linux: Boolean) = f.isDirectory || (linux && File(LinuxRuntime.root(app), f.path).isDirectory)
+
     /** Runs on an IO thread. Returns the exit code. */
     private suspend fun execute(cmd: String): Int {
-        stateFile.delete()
-        val dir = listOf(cwd, root, home).first { it.isDirectory }
+        val linux = LinuxRuntime.installed(app)
+        val shared = File(app.filesDir, "term").apply { mkdirs() }.canonicalFile
+        // Debian keeps its own saved exports, so Android's PATH never leaks into it.
+        val state = if (linux) File(shared, "state") else stateFile
+        val exports = if (linux) File(shared, "env-linux.sh") else envFile
+        val projectId = attachedId
+        val fileVars = if (projectId != null) EnvStore.load(app, projectId, root) else emptyMap()
+        state.delete()
+        val dir = listOf(cwd, root, home).first { exists(it, linux) }
         val script = buildString {
             append("[ -f \"\$BLOOM_ENV\" ] && . \"\$BLOOM_ENV\" 2>/dev/null\n")
             append("{ ").append(cmd).append("\n}\n")
             append("__rc=\$?\n")
+            // Env-file values are not saved with the exports: they are re-read from the file for every command.
+            if (fileVars.isNotEmpty()) append("unset ").append(fileVars.keys.joinToString(" ")).append(" 2>/dev/null\n")
             append("{ echo \"\$__rc\"; pwd; } > \"\$BLOOM_STATE\" 2>/dev/null\n")
             append("export -p 2>/dev/null | grep -v -E '^(export|declare -x|typeset -x) (PWD|OLDPWD|SHLVL|_)[= ]' > \"\$BLOOM_ENV\" 2>/dev/null\n")
             append("exit \$__rc\n")
         }
-        val pb = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
-        val env = pb.environment()
-        env["HOME"] = home.absolutePath
-        env["TMPDIR"] = app.cacheDir.absolutePath
-        env["PATH"] = bin.absolutePath + ":" + (env["PATH"] ?: "/system/bin:/system/xbin")
-        env["TERM"] = "dumb"
-        env["LANG"] = "en_US.UTF-8"
-        env["SHELL"] = "/system/bin/sh"
-        env["BLOOM_STATE"] = stateFile.absolutePath
-        env["BLOOM_ENV"] = envFile.absolutePath
-        env["BLOOM_PROJECT"] = root.absolutePath
+        val own = mapOf("BLOOM_STATE" to state.path, "BLOOM_ENV" to exports.path, "BLOOM_PROJECT" to root.path)
+        val pb = if (linux) {
+            val env = LinkedHashMap<String, String>()
+            env["HOME"] = home.path
+            env["SHELL"] = "/bin/bash"
+            env.putAll(fileVars)
+            env.putAll(own)
+            LinuxRuntime.command(app, listOf("/bin/bash", "-c", script), listOf(root.path, home.path, shared.path), dir.path, env)
+        } else {
+            ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true).also {
+                val env = it.environment()
+                env["HOME"] = home.absolutePath
+                env["TMPDIR"] = app.cacheDir.absolutePath
+                env["PATH"] = bin.absolutePath + ":" + (env["PATH"] ?: "/system/bin:/system/xbin")
+                env["TERM"] = "dumb"
+                env["LANG"] = "en_US.UTF-8"
+                env["SHELL"] = "/system/bin/sh"
+                env.putAll(fileVars)
+                env.putAll(own)
+            }
+        }
         val p = pb.start()
         proc = p
         var flusher: Job? = null
@@ -304,9 +357,9 @@ class TerminalController(
                 }
             } catch (_: java.io.IOException) {}
             val code = p.waitFor()
-            readState()?.let { (rc, dirNow) ->
+            readState(state)?.let { (rc, dirNow) ->
                 val d = File(dirNow)
-                if (d.isDirectory) withContext(Dispatchers.Main) { cwd = d }
+                if (exists(d, linux)) withContext(Dispatchers.Main) { cwd = d }
                 return rc
             }
             return code
@@ -316,8 +369,8 @@ class TerminalController(
         }
     }
 
-    private fun readState(): Pair<Int, String>? = try {
-        val l = stateFile.readLines()
+    private fun readState(file: File): Pair<Int, String>? = try {
+        val l = file.readLines()
         val rc = l.getOrNull(0)?.trim()?.toIntOrNull()
         val d = l.getOrNull(1)?.trim()
         if (rc != null && !d.isNullOrEmpty()) rc to d else null
@@ -536,6 +589,8 @@ class TerminalController(
         private const val MAX_LINES = 4000
         private const val MAX_HISTORY = 500
         private val ANSI = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007")
+        private val APT_WORDS = setOf("apt", "apt-get", "apt-cache", "dpkg", "sudo")
+        private val FULLSCREEN = setOf("nano", "vim", "vi")
         private val NEEDS_TERMUX = setOf(
             "node", "npm", "npx", "yarn", "pnpm", "bun", "deno", "tsc", "ts-node", "nodemon", "python", "python3", "pip", "pip3",
             "pkg", "apt", "apt-get", "nano", "vim", "vi", "gcc", "g++", "clang", "make", "cmake", "go", "cargo", "rustc",
