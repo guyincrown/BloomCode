@@ -35,7 +35,7 @@ class TermLine(val text: String, val kind: LineKind)
  * BloomCode's own terminal. Commands run in Debian ([LinuxRuntime]) once it is set up, and in Android's /system/bin/sh
  * (toybox tools) before that. The project folder is the working directory; the directory and exported variables carry over from one command to the next. `git` is built in
  * (JGit), because Android ships no git binary. Programs that need a real terminal (nano, vim, top) are not supported.
- * Without Debian, node, python and similar are missing; [needsTermux] spots them and the screen runs them in Termux.
+ * Without Debian, node, python and similar are missing, and the screen offers to set it up.
  * Variables from the project's selected env file are passed to every command.
  */
 class TerminalController(
@@ -56,8 +56,6 @@ class TerminalController(
     var current by mutableStateOf(""); private set
     var running by mutableStateOf(false); private set
     var cwd by mutableStateOf(home); private set
-    /** Set when a command needs something that only Termux has; the screen offers to run it there. */
-    var termuxSuggestion by mutableStateOf<String?>(null)
     /** Set when a command needs Debian and it is not installed yet; the screen offers to set it up. */
     var linuxSuggestion by mutableStateOf(false)
 
@@ -118,7 +116,6 @@ class TerminalController(
         if (cmd.isEmpty()) return
         if (history.lastOrNull() != cmd) { history += cmd; saveHistory() }
         historyPos = history.size
-        termuxSuggestion = null
         scope.launch { dispatch(cmd) }
     }
 
@@ -135,23 +132,6 @@ class TerminalController(
     }
 
     fun clear() {
-        lines.clear(); cur.setLength(0); current = ""; termuxSuggestion = null; tick++
-    }
-
-    /** True when [cmd] starts with a program that Android does not have (node, npm, python...) and only Termux provides. */
-    fun needsTermux(cmd: String): Boolean {
-        val first = firstWord(cmd)
-        if (LinuxRuntime.installed(app) || (first in APT_WORDS && LinuxRuntime.supported())) return false
-        return first in NEEDS_TERMUX && which(first) == null
-    }
-
-    /** Shows [cmd] as typed and says it goes to Termux, for commands started from the editor's Run action. */
-    fun announceTermux(cmd: String) {
-        flushCurrent()
-        addLine(TermLine("$prompt $cmd", LineKind.Input))
-        addLine(TermLine("${firstWord(cmd)} is not part of Android, so this runs in Termux.", LineKind.Info))
-        if (history.lastOrNull() != cmd) { history += cmd; saveHistory() }
-        historyPos = history.size
     }
 
     /** Clears the saved command history (the screen's output is untouched). */
@@ -188,19 +168,13 @@ class TerminalController(
             "git" -> { runBuiltin { gitCommand(splitArgs(cmd).drop(1)) }; return }
         }
         val linux = LinuxRuntime.installed(app)
-        if (!linux && first in APT_WORDS && LinuxRuntime.supported()) {
+        if (!linux && (first in APT_WORDS || (first in NEEDS_LINUX && which(first) == null)) && LinuxRuntime.supported()) {
             addLine(TermLine("$first needs the Linux runtime. Tap \"Set up Linux\" below, then run it again.", LineKind.Info))
             linuxSuggestion = true
             return
         }
         if (linux && first in FULLSCREEN) {
             addLine(TermLine("$first needs a full-screen terminal, which this one is not. Edit the file in the Code tab.", LineKind.Info))
-            return
-        }
-        if (needsTermux(cmd)) {
-            addLine(TermLine("$first needs Termux: Android has no $first, so this terminal cannot run it.", LineKind.Info))
-            addLine(TermLine("Tap \"Run in Termux\" below. Your project is copied there and the command runs in its folder.", LineKind.Info))
-            termuxSuggestion = cmd
             return
         }
         runShell(cmd)
@@ -228,10 +202,8 @@ class TerminalController(
             "  git: init, clone, status, add, commit, push, pull, fetch, log, branch, checkout, remote, diff (built in).",
             "  Also: clear, history, help. Up/Down on the key row recall earlier commands (saved between sessions).",
             "  While a command runs, what you type is sent to it. Ctrl+C stops it and everything it started.",
-            "NEEDS TERMUX (not part of Android):",
-            "  node, npm, npx, yarn, pnpm, python, pip, pkg, apt, gcc, go, cargo, java, ruby, php, nano, vim and similar.",
-            "  Type one and tap \"Run in Termux\", or use the menu. Complex full-screen programs only work inside Termux.",
-            "  Install Termux and run the setup command once (menu > Termux setup command).",
+            "NEEDS LINUX:",
+            "  node, npm, python, pip, apt-get and more. Tap Set up Linux once and they run right here.",
         ).forEach { addLine(TermLine(it, LineKind.Info)) }
     }
 
@@ -278,10 +250,10 @@ class TerminalController(
                 code == 127 && LinuxRuntime.installed(app) ->
                     addLine(TermLine("command not found. Try: apt-get install <package>", LineKind.Error))
                 code == 127 -> {
-                    addLine(TermLine("command not found. This terminal only has Android's shell tools; programs like node or python run in Termux.", LineKind.Error))
-                    termuxSuggestion = cmd
+                    addLine(TermLine("command not found. Set up Linux to get node, python and more.", LineKind.Error))
+                    linuxSuggestion = true
                 }
-                code == 126 -> addLine(TermLine("exit 126: cannot execute. Android does not allow running project files directly; use: sh <file>  (scripts) or run it in Termux.", LineKind.Error))
+                code == 126 -> addLine(TermLine("exit 126: cannot execute. Android does not allow running project files directly; use: sh <file>  (scripts) or set up Linux.", LineKind.Error))
                 code != 0 -> addLine(TermLine("exit $code", LineKind.Error))
             }
         } catch (e: CancellationException) {
@@ -619,7 +591,7 @@ class TerminalController(
         private val ANSI = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]|\u001B\\][^\u0007]*\u0007")
         private val APT_WORDS = setOf("apt", "apt-get", "apt-cache", "dpkg", "sudo")
         private val FULLSCREEN = setOf("nano", "vim", "vi")
-        private val NEEDS_TERMUX = setOf(
+        private val NEEDS_LINUX = setOf(
             "node", "npm", "npx", "yarn", "pnpm", "bun", "deno", "tsc", "ts-node", "nodemon", "python", "python3", "pip", "pip3",
             "pkg", "apt", "apt-get", "nano", "vim", "vi", "gcc", "g++", "clang", "make", "cmake", "go", "cargo", "rustc",
             "java", "javac", "kotlinc", "ruby", "php", "perl", "lua", "ssh", "scp", "rsync", "wget",

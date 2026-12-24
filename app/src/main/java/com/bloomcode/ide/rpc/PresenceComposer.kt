@@ -58,14 +58,14 @@ object RpcAssets {
         "lang_css" to "lang_css.png", "lang_json" to "lang_json.png", "lang_markdown" to "lang_markdown.png",
         "lang_php" to "lang_php.png", "lang_go" to "lang_go.png", "lang_rust" to "lang_rust.png",
         "lang_sql" to "lang_sql.png", "lang_shell" to "lang_shell.png", "lang_yaml" to "lang_yaml.png",
-        "act_editing" to "act_editing.png", "act_terminal" to "act_terminal.png", "act_termux" to "act_termux.png",
+        "act_editing" to "act_editing.png", "act_terminal" to "act_terminal.png",
         "act_git" to "act_git.png", "act_build" to "act_build.png", "act_bot" to "act_bot.png",
         "act_search" to "act_search.png", "act_profile" to "act_profile.png", "act_idle" to "act_idle.png",
     )
 
     /** Small-image tooltip for each activity icon. */
     val actLabels = mapOf(
-        "act_editing" to "Editing", "act_terminal" to "Terminal", "act_termux" to "Termux", "act_git" to "Git",
+        "act_editing" to "Editing", "act_terminal" to "Terminal", "act_git" to "Git",
         "act_build" to "Building", "act_bot" to "Discord bot", "act_search" to "Searching", "act_idle" to "Idle", "act_profile" to "Profile", "forge_workflow" to "BotForge project", "forge_command" to "BotForge command", "forge_event" to "BotForge event",
         "forge_embed" to "BotForge embed", "forge_components" to "BotForge Components v2", "forge_export" to "BotForge export", "forge_host" to "BotForge hosting",
         "forge_idle" to "BotForge idle", FORGE to "BotForge", "forge_ai" to "BotForge starter kits", "forge_overlay" to "BotForge live",
@@ -377,7 +377,6 @@ object PresenceComposer {
             FlashKind.Replacing -> { d = "Replacing text"; state = join(proj, "Text replacement") }
             FlashKind.Formatting -> { d = "Formatting code"; state = join(proj, "Code formatted") }
             FlashKind.LanguageSwitched -> { d = if (v.lang != null) "Switching to ${v.lang.label}" else "Switching language"; state = join(proj) }
-            FlashKind.TermuxRun -> { d = "Running in Termux"; state = join(proj) }
             FlashKind.TerminalOpened -> d = "Opening the terminal"
             FlashKind.ProcessStopped -> d = "Stopped a process"
             FlashKind.CommandOk -> d = "Command finished"
@@ -419,7 +418,6 @@ object PresenceComposer {
         val lang = when (f.kind.category) { Category.Bot -> null; Category.Terminal, Category.Build, Category.Git, Category.GitHub, Category.Profile -> null; else -> v.lang }
         val icon = when (f.kind) {
             FlashKind.Searching, FlashKind.Replacing -> "act_search"
-            FlashKind.TermuxRun -> "act_termux"
             FlashKind.HubSearched -> "act_search"
             FlashKind.HubRunRerun, FlashKind.HubRunCancelled -> "act_build"
             else -> iconFor(f.kind.category)

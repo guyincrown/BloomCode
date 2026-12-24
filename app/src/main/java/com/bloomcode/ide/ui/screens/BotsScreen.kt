@@ -1,5 +1,17 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.ui.components.BloomChip
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Canvas
 import android.content.*
 import android.net.Uri
 import android.provider.Settings
@@ -37,9 +49,13 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
     var auto by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.auto ?: true) }
     var boot by remember(id) { mutableStateOf(BotManager.cfg(ctx, id)?.boot ?: false) }
     // Discord presence follows what this tab shows.
-    val running = (allStatus[id] ?: St.Stopped) != St.Stopped
+    val running = allStatus[id] == St.Running
     val web = BotManager.isWebServer(cmd)
-    LaunchedEffect(id, running, web) { RpcManager.post(IdeEvent.BotPanel(running, web)) }
+    LaunchedEffect(id, running, web) {
+        RpcManager.post(IdeEvent.BotPanel(false, web))
+        // Say Online only once the process has stayed up, not the moment Start is pressed.
+        if (running) { kotlinx.coroutines.delay(8000); RpcManager.post(IdeEvent.BotPanel(true, web)) }
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = bottomInset + 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Bots and hosting", style = MaterialTheme.typography.headlineMedium) }
         if (!ready) item {
@@ -66,7 +82,10 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
                         kotlinx.coroutines.delay(2000)
                     }
                 }
-                Text("${if (st == St.Running) "🟢" else if (st == St.Restarting) "🟡" else "🔴"} ${p.name} · ${st.name}", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotStatusIcon(st)
+                    Text("${p.name} · ${st.name}", style = MaterialTheme.typography.titleMedium)
+                }
                 if (use.isNotEmpty()) Text(use, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -74,10 +93,9 @@ fun BotsScreen(vm: IdeViewModel, bottomInset: Dp) {
                     else BloomButton("Stop", { BotManager.stop(id) }, destructive = true)
                     BloomButton("Restart", { persist(); BotManager.restart(ctx, id) }, secondary = true, enabled = ready)
                 }
-                TabRow(tab) {
-                    listOf("Console", "Files", "Variables", "Settings").forEachIndexed { i, title ->
-                        Tab(tab == i, { tab = i }, text = { Text(title, maxLines = 1, style = MaterialTheme.typography.labelMedium) })
-                    }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Console" to Icons.Rounded.Terminal, "Files" to Icons.Rounded.Folder, "Variables" to Icons.Rounded.Key, "Settings" to Icons.Rounded.Settings)
+                        .forEachIndexed { i, (title, icon) -> BloomChip(title, tab == i, { tab = i }, leading = icon) }
                 }
             }
             when (tab) {
@@ -127,3 +145,18 @@ private val LOCAL_ADDRESS = Regex("(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\
 
 private fun localPort(lines: List<String>): Int? =
     lines.asReversed().firstNotNullOfOrNull { LOCAL_ADDRESS.find(it)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { p -> p in 1024..65535 } }
+
+/** BloomCode's own status mark: a ring with a core. Filled when running, half when restarting, hollow when stopped. */
+@Composable
+private fun BotStatusIcon(st: St) {
+    val color = when (st) {
+        St.Running -> Color(0xFF4ADE80)
+        St.Restarting -> Color(0xFFFBBF24)
+        St.Stopped -> Color(0xFF8B929C)
+    }
+    Canvas(Modifier.size(18.dp)) {
+        drawCircle(color, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+        if (st == St.Running) drawCircle(color, size.minDimension / 4)
+        if (st == St.Restarting) drawArc(color, -90f, 180f, true, topLeft = center - Offset(size.width / 4, size.height / 4), size = size / 2f)
+    }
+}

@@ -6,7 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.android.apksig.ApkSigner
 import com.bloomcode.ide.data.IdeException
-import com.bloomcode.ide.ui.screens.isSensitiveForExport
+import com.bloomcode.ide.data.isSensitiveForExport
 import com.bloomshell.SiteFiles
 import java.io.File
 import java.security.KeyPairGenerator

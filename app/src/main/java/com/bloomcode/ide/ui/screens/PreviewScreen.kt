@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.view.ViewGroup
@@ -119,10 +120,10 @@ fun PreviewScreen(projectDir: File, relPath: String, onClose: () -> Unit) {
                 web = this
             }
         })
-        if (showLog) LazyColumn(Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 12.dp)) {
+        if (showLog) SelectionContainer { LazyColumn(Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 12.dp)) {
             if (log.isEmpty()) item { Text("No console messages or missing files.") }
             items(log) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
-        }
+        } }
     }
 }
 

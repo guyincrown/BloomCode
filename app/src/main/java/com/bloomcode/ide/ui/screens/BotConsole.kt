@@ -1,5 +1,6 @@
 package com.bloomcode.ide.ui.screens
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -84,11 +85,13 @@ fun BotConsole(id: String, lines: List<BotManager.Line>, st: St) {
         }
         if (searching) BloomTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Filter output")
         Box(Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B0D10))) {
+            SelectionContainer {
             LazyColumn(Modifier.fillMaxSize().padding(10.dp), state = ls) {
                 items(shown) { l ->
                     Text((if (stamps) fmt.format(l.t) + "  " else "") + l.s, color = tone(l.s), fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = (size + 4f).sp,
                         softWrap = wrap, modifier = if (wrap) Modifier else Modifier.horizontalScroll(hs))
                 }
+            }
             }
             if (shown.isEmpty()) Text(if (searching) "No matching lines" else "Console is empty. Press Start.", Modifier.align(Alignment.Center), color = Color(0xFF6B7280))
             if (!follow) BloomIconButton(Icons.Rounded.ArrowDownward, "Jump to latest", { follow = true }, Modifier.align(Alignment.BottomEnd).padding(8.dp), size = 40.dp)

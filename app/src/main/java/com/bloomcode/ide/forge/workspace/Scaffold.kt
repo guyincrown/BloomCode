@@ -15,7 +15,7 @@ object Scaffold {
     fun files(bot: Bot): Map<String, String> = when (bot.lang) { Lang.TypeScript -> ts(bot); Lang.JavaScript -> js(bot); Lang.Python -> py(bot) }
 
     /**
-     * Starter files + config.json. They are NOT kept in the project folder: only Run in Termux and Export add them
+     * Starter files + config.json. They are NOT kept in the project folder: only Run and Export add them
      * (and only the ones the project doesn't already have), so a project holds nothing but what you or your features made.
      */
     fun all(bot: Bot): Map<String, String> = LinkedHashMap(files(bot)).also { it["config.json"] = config(bot) }
@@ -76,7 +76,7 @@ object Scaffold {
 """,
         ".env.example" to "TOKEN=your-bot-token\n# Optional: register slash commands to one server instantly (otherwise they are global)\nGUILD_ID=\n# Optional: overrides the prefix from config.json\nPREFIX=\n",
         ".gitignore" to "node_modules\n.env\ndata.json\n",
-        "README.md" to readme(bot, "Node.js 18 or newer (in Termux: `pkg install nodejs`)", "npm install", "npm start"),
+        "README.md" to readme(bot, "Node.js 18 or newer", "npm install", "npm start"),
         "src/lib/runtime.js" to toJs(TS_RUNTIME),
         "src/index.js" to toJs(TS_INDEX),
     )
@@ -114,7 +114,7 @@ object Scaffold {
 """,
         ".env.example" to "TOKEN=your-bot-token\n# Optional: register slash commands to one server instantly (otherwise they are global)\nGUILD_ID=\n# Optional: overrides the prefix from config.json\nPREFIX=\n",
         ".gitignore" to "node_modules\ndist\n.env\ndata.json\n",
-        "README.md" to readme(bot, "Node.js 18 or newer (in Termux: `pkg install nodejs`)", "npm install", "npm start"),
+        "README.md" to readme(bot, "Node.js 18 or newer", "npm install", "npm start"),
         "src/lib/runtime.ts" to TS_RUNTIME,
         "src/index.ts" to TS_INDEX,
     )
@@ -123,7 +123,7 @@ object Scaffold {
         "requirements.txt" to "discord.py>=2.4.0\npython-dotenv>=1.0.0\n",
         ".env.example" to "TOKEN=your-bot-token\n# Optional: register slash commands to one server instantly (otherwise they are global)\nGUILD_ID=\n# Optional: overrides the prefix from config.json\nPREFIX=\n",
         ".gitignore" to "__pycache__\n.venv\n.env\ndata.json\n",
-        "README.md" to readme(bot, "Python 3.10 or newer (in Termux: `pkg install python`)", "pip install -r requirements.txt", "python main.py"),
+        "README.md" to readme(bot, "Python 3.10 or newer", "pip install -r requirements.txt", "python main.py"),
         "bf_runtime.py" to PY_RUNTIME,
         "main.py" to PY_MAIN,
     )

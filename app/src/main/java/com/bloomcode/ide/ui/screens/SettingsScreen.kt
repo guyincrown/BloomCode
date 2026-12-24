@@ -286,7 +286,7 @@ private fun LanguagesPage() {
             SettingsRow(Icons.Rounded.Code, l.label, l.capabilityLine(), leading = { LangBadge(l) })
         }
     }
-    Text("Node runs through Termux. TypeScript: compile with tsc, then run the JavaScript.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
+    Text("Node runs in the built-in Linux terminal. TypeScript: compile with tsc, then run the JavaScript.", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = Bloom.colors.muted)
 }
 
 private const val DEVELOPER = "guyincrown"

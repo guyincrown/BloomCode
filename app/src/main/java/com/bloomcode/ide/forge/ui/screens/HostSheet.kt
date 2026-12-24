@@ -18,7 +18,7 @@ import com.bloomcode.ide.forge.ui.theme.Forge
 import com.bloomcode.ide.forge.ui.theme.ForgeIcons
 
 private const val WISPBYTE = "https://wispbyte.com/"
-private val Hosts = listOf("Wispbyte", "Other panel", "VPS / Termux")
+private val Hosts = listOf("Wispbyte", "Other panel", "VPS")
 
 /** Startup command for the project's language: installs the dependencies, then runs the bot. */
 fun startupCommand(lang: Lang): String = if (lang == Lang.Python) "pip install -r requirements.txt && python main.py" else "npm install && npm start"
@@ -55,8 +55,8 @@ fun HostSheet(bot: Bot, onClose: () -> Unit) {
                     "Add TOKEN as a variable or in a .env file, then start the server.",
                 )
                 else -> listOf(
-                    "Install ${if (bot.lang == Lang.Python) "Python 3.10+" else "Node.js 18+"} on the machine (Termux: pkg install ${if (bot.lang == Lang.Python) "python" else "nodejs"}).",
-                    "Copy the project there (or use “Run in terminal” on the project page for Termux).",
+                    "Install ${if (bot.lang == Lang.Python) "Python 3.10+" else "Node.js 18+"} on the machine.",
+                    "Copy the project there (or use “Run in terminal” on the project page).",
                     "Create a .env file with TOKEN=your-token and run the command below.",
                     "Keep it alive with pm2, systemd or screen on a VPS.",
                 )

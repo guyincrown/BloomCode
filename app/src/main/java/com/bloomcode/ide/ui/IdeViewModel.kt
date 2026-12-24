@@ -583,7 +583,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun saveAllNow() { tabs.filter { it.dirty }.forEach { saveNow(it) } }
     /** Saves every modified tab and returns when the files are written (used before commit & push). */
     suspend fun saveAllBlocking() { saveAllNow() }
-    /** Re-reads open tabs (without unsaved edits) whose files were changed on disk, e.g. by a Termux sync. [rels] are project-relative paths. */
+    /** Re-reads open tabs (without unsaved edits) whose files were changed on disk, e.g. by a sync. [rels] are project-relative paths. */
     fun reloadFromDisk(rels: Collection<String>) {
         val wanted = rels.map { it.replace('\\', '/') }.toSet()
         viewModelScope.launch {

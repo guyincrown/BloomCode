@@ -48,7 +48,7 @@ android {
     defaultConfig {
         applicationId = "com.bloomcode.ide"
         minSdk = 26
-        targetSdk = 28 // must stay <29 so the app can exec downloaded binaries (proot), like Termux
+        targetSdk = 28 // must stay <29 so the app can exec downloaded binaries (proot)
         versionCode = 6
         versionName = "1.0.4"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")

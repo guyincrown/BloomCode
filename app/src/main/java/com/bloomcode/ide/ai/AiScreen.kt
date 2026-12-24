@@ -321,7 +321,7 @@ fun AiScreen(ide: IdeViewModel, onDismiss: () -> Unit, ai: AiViewModel = viewMod
                 ai.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 if (ai.chat.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Image(painterResource(R.drawable.bloom_logo), "BloomCode", Modifier.size(128.dp).clip(CircleShape))
+                        Image(painterResource(R.drawable.logo_chatgpt), "ChatGPT", Modifier.size(128.dp).clip(CircleShape))
                         Text("Your project, in ChatGPT", style = MaterialTheme.typography.titleLarge)
                         Text(
                             "1. Open ChatGPT\n2. Tap the BloomCode logo and attach files\n3. Download its zip and tap Import zip",

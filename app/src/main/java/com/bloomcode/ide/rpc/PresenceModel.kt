@@ -15,7 +15,7 @@ enum class FlashKind(val category: Category) {
     FileOpened(Category.Editing), FileSwitched(Category.Editing), FileCreated(Category.Editing), FileSaved(Category.Editing), FileRenamed(Category.Editing), FileDeleted(Category.Editing),
     FolderCreated(Category.Editing), FolderRenamed(Category.Editing), FolderDeleted(Category.Editing),
     Searching(Category.Editing), Replacing(Category.Editing), Formatting(Category.Editing), LanguageSwitched(Category.Editing),
-    TermuxRun(Category.Terminal), TerminalOpened(Category.Terminal), ProcessStopped(Category.Terminal), CommandOk(Category.Terminal), CommandFailed(Category.Terminal),
+    TerminalOpened(Category.Terminal), ProcessStopped(Category.Terminal), CommandOk(Category.Terminal), CommandFailed(Category.Terminal),
     BotProjectCreated(Category.Bot), BotConfigured(Category.Bot), BotRestarted(Category.Bot), BotDebugging(Category.Bot), BotDebugOff(Category.Bot),
     BotStopped(Category.Bot), BotCrashed(Category.Bot), BotInstalled(Category.Bot), BotInstallFailed(Category.Bot),
     GitInit(Category.Git), GitBranchCreated(Category.Git), GitBranchSwitched(Category.Git), GitDone(Category.Git), GitFailed(Category.Git),
@@ -133,7 +133,6 @@ object PresenceModel {
             IdeEvent.SearchStarted -> flash(FlashKind.Searching)
             IdeEvent.Replaced -> flash(FlashKind.Replacing)
             IdeEvent.Formatted -> flash(FlashKind.Formatting)
-            IdeEvent.TermuxRun -> flash(FlashKind.TermuxRun).copy(section = Section.Terminal, editing = false)
             IdeEvent.TerminalOpened -> flash(FlashKind.TerminalOpened).copy(section = Section.Terminal, editing = false)
             is IdeEvent.JobStarted -> base.copy(jobs = s.jobs + (e.id to ActiveJob(e.id, e.kind, now, e.script, e.lang, null, e.commit)), flash = null)
             is IdeEvent.JobProgress -> s.jobs[e.id]?.let { s.copy(jobs = s.jobs + (e.id to it.copy(percent = e.percent.coerceIn(0, 100)))) } ?: s

@@ -1,5 +1,10 @@
 package com.bloomcode.ide.ui.screens
 
+import com.bloomcode.ide.ui.components.BloomIconButton
+import com.bloomcode.ide.ui.FileBadge
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.Icons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -75,8 +80,10 @@ fun BotFiles(root: File) {
                 else if (f.length() > 200_000) message = "Too big to edit here"
                 else { text = f.readText(); if ('\u0000' in text || '\uFFFD' in text) message = "Not a text file" else editing = f }
             }, verticalAlignment = Alignment.CenterVertically) {
-                Text((if (f.isDirectory) "📁 " else "📄 ") + f.name, Modifier.weight(1f))
-                TextButton({ deleting = f }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                if (f.isDirectory) Icon(Icons.Rounded.Folder, "Folder", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                else FileBadge(f.name, 24.dp)
+                Text(f.name, Modifier.weight(1f).padding(start = 12.dp))
+                BloomIconButton(Icons.Rounded.Delete, "Delete ${f.name}", { deleting = f }, size = 40.dp)
             }
         }
     }

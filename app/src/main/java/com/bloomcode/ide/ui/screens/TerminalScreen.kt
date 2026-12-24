@@ -50,9 +50,7 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
     val linuxReady = remember(linuxBusy, linuxSetup) { LinuxRuntime.installed(ctx) }
     val projectId = vm.current?.id
     var savedList by remember(projectId) { mutableStateOf(if (projectId != null) vm.saved.list(projectId) else emptyList()) }
-    val runner = rememberTermuxRunner(vm)
 
-    fun runCommand(c: String) { if (t.needsTermux(c)) { t.announceTermux(c); runner.run(c) } else t.submit(c) }
 
     fun send() {
         val text = input
@@ -60,10 +58,10 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         t.submit(text)
     }
 
-    // A command started from the editor's Run action: programs Android lacks (node, python...) go straight to Termux.
+    // A command started from the editor's Run action.
     LaunchedEffect(pending) {
         if (pending != null) {
-            if (t.needsTermux(pending)) { t.announceTermux(pending); runner.run(pending) } else t.submit(pending)
+            t.submit(pending)
             onPendingHandled()
         }
     }
@@ -88,7 +86,9 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
         val panel = if (newUi) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(card).background(Bloom.colors.field).hairline(card) else Modifier
         if (newUi && t.running) com.bloomcode.ide.ui.components.MorphPill(Icons.Rounded.Stop, "Running · tap to stop", Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { t.interrupt() }
         // Long-press the output to select and copy part of it.
-        SelectionContainer(Modifier.weight(1f).fillMaxWidth()) {
+        // The weight sits on a Box: SelectionContainer drops it, which pushed the input row off screen.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        SelectionContainer {
         LazyColumn(Modifier.fillMaxSize().then(panel), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             items(t.lines.size) { i ->
                 val l = t.lines[i]
@@ -105,15 +105,13 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
             if (t.current.isNotEmpty()) item { Text(ansiText(t.current), fontFamily = font, fontSize = size, lineHeight = size * 1.35f) }
         }
         }
+        }
 
         Column(Modifier.fillMaxWidth().then(panel).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = if (newUi) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (linuxBusy || linuxSetup.startsWith("Failed")) Text(linuxSetup, style = MaterialTheme.typography.labelMedium, color = if (linuxBusy) Bloom.colors.muted else MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (t.linuxSuggestion && !linuxReady && !linuxBusy) BloomChip("Set up Linux for apt-get", false, { LinuxRuntime.install(ctx) }, leading = Icons.Rounded.Download)
-            t.termuxSuggestion?.let { cmd ->
-                BloomChip("Run in Termux: ${cmd.take(28)}", false, { t.termuxSuggestion = null; runner.run(cmd) }, leading = Icons.Rounded.OpenInNew)
-            }
             if (savedList.isNotEmpty() && !t.running) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                savedList.forEach { c -> BloomChip(c.take(24), false, { runCommand(c) }, leading = Icons.Rounded.PlayArrow) }
+                savedList.forEach { c -> BloomChip(c.take(24), false, { t.submit(c) }, leading = Icons.Rounded.PlayArrow) }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BloomChip("Ctrl+C", false, { t.interrupt() }, leading = Icons.Rounded.Stop)
@@ -152,17 +150,6 @@ fun TerminalScreen(vm: IdeViewModel, bottomInset: Dp, pending: String?, onPendin
                 if (projectId == null) vm.toast("Open a project first") else if (cmd.isEmpty()) vm.toast("Type a command first") else { savedList = vm.saved.add(projectId, cmd); vm.toast("Saved") }
             })
             SettingsRow(Icons.Rounded.Bookmarks, "Saved commands", "${savedList.size} pinned for this project. Tap to remove one", onClick = { menu = false; showSaved = true })
-            SettingsRow(Icons.Rounded.OpenInNew, "Run in Termux", "Runs the typed command, or the last one, in a Termux session inside a copy of this project", onClick = {
-                menu = false
-                val cmd = input.trim().ifEmpty { t.history.lastOrNull().orEmpty() }
-                if (cmd.isEmpty()) vm.toast("Type a command first") else runner.run(cmd)
-            })
-            SettingsRow(Icons.Rounded.Info, "Termux status", "Shows what is installed, allowed or missing, and fixes the next step", onClick = { menu = false; runner.showStatus() })
-            SwitchRow(Icons.Rounded.Bolt, "Keep Termux awake", "Holds a wake lock while a command runs, so a bot is not paused with the screen off. Also allow Termux to run unrestricted in battery settings", runner.keepAwake, { runner.updateKeepAwake(it) })
-            SettingsRow(Icons.Rounded.Sync, "Bring back changes from Termux", "Copies files the last Termux command changed (not .env or keys) into this project", onClick = { menu = false; runner.syncBack() })
-            SettingsRow(Icons.Rounded.Download, "Termux setup command", "Copy, then paste it in Termux once. Allows BloomCode to send commands and installs Node.js, Python, Git and nano", onClick = { menu = false; runner.copySetup() })
-            SettingsRow(Icons.Rounded.Terminal, "Open Termux", "Switch to the Termux app", onClick = { menu = false; runner.openTermux() })
-            SettingsRow(Icons.Rounded.CloudDownload, "Get Termux", "Install it from F-Droid or GitHub (the Google Play version does not work)", onClick = { menu = false; runner.getTermux() })
         }
     }
 

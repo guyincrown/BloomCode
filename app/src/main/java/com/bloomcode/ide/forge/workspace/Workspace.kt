@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream
 object Workspace {
     private lateinit var root: File
 
-    /** Folders that are never exported, zipped or copied to Termux (they are rebuilt by npm / pip). */
+    /** Folders that are never exported, zipped or copied to another app (they are rebuilt by npm / pip). */
     private val SKIP = setOf("node_modules", "__pycache__", ".git", ".venv", "venv")
     /** Files that hold secrets or local data and never leave the phone inside an export. */
     private val PRIVATE = setOf(".env", "data.json")
@@ -296,7 +296,7 @@ object Workspace {
         return out
     }
 
-    /** Copies the project into [dest] (a folder Termux can read). node_modules stays where it is. */
+    /** Copies the project into [dest] (a folder another app can read). node_modules stays where it is. */
     fun copyTo(bot: Bot, dest: File) {
         val botId = bot.id
         dest.mkdirs()
