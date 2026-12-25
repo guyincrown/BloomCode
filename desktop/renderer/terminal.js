@@ -33,7 +33,7 @@
   });
 
   async function exec(raw) {
-    const cmd = raw.trim(); if (!cmd) return; ensure(); await resetCwd();
+    const cmd = raw.trim(); if (!cmd && !T.running) return; ensure(); // a bare Enter must reach a waiting program await resetCwd();
     if (!B.state.project) { line('Open a project first.', 'err'); return; }
     if (T.running) { window.bloom.termStdin(T.running.id, raw + '\r\n'); line(raw, 'cmd'); return; }
     if (T.history[T.history.length - 1] !== cmd) T.history.push(cmd); T.hi = -1;

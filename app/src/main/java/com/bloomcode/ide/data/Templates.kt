@@ -36,6 +36,50 @@ process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', 
 client.login(token);
 """.trimStart()
 
+    private val christmasCard = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merry Christmas</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1b2a; color: #fff; font-family: sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  main { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; box-sizing: border-box; }
+  h1 { color: #ff6b6b; font-size: 2.4rem; margin: 12px 0; }
+  .tree { font-size: 6rem; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<main>
+  <div class="tree">&#127876;</div>
+  <h1>Merry Christmas!</h1>
+  <!-- Change these words to your own. -->
+  <p>Wishing you a warm and happy holiday.</p>
+  <p>From: your name</p>
+</main>
+<script>
+  var c = document.getElementById('snow'), g = c.getContext('2d'), flakes = [];
+  function size() { c.width = innerWidth; c.height = innerHeight; }
+  addEventListener('resize', size); size();
+  for (var i = 0; i < 90; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3 });
+  function draw() {
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    flakes.forEach(function (f) {
+      f.y = (f.y + f.r / 2000) % 1;
+      g.beginPath(); g.arc(f.x * c.width, f.y * c.height, f.r, 0, 7); g.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+</body>
+</html>
+""".trimStart()
+
     private val botDeploy = """
 // Registers slash commands. Run once after editing the command list:  node deploy-commands.js
 // Needs DISCORD_TOKEN and CLIENT_ID (in the .env file or exported). Set GUILD_ID to register in one server instantly.
@@ -102,6 +146,7 @@ rest.put(route, { body: commands })
         Template("c", "C", "Editing only: no compiler is bundled.", false, mapOf("main.c" to "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello, world\\n\");\n    return 0;\n}\n")),
         Template("cpp", "C++", "Editing only: no compiler is bundled.", false, mapOf("main.cpp" to "#include <iostream>\n\nint main() {\n    std::cout << \"Hello, world\" << std::endl;\n    return 0;\n}\n")),
         Template("kotlin", "Kotlin", "Editing only: no Kotlin compiler is bundled.", false, mapOf("main.kt" to "fun main() {\n    println(\"Hello, world\")\n}\n")),
+        Template("christmas", "Christmas card", "An animated greeting page with falling snow. Edit the words and run it.", true, mapOf("index.html" to christmasCard)),
         Template("blank", "Blank", "An empty project.", true, mapOf("README.md" to "# New project\n")),
     )
 

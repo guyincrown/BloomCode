@@ -199,9 +199,13 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.themeMode) { 0 -> isSystemInDarkTheme(); 2 -> false; else -> true }
     val accent = Accents[settings.accent.coerceIn(0, Accents.lastIndex)]
     val black = settings.amoled
+    // During the Christmas event the accent turns red; the saved accent comes back afterwards.
+    val festive = settings.christmas && com.bloomcode.ide.ui.components.Festive.inSeason()
+    val accentDarkTone = if (festive) Color(0xFFFF6B6B) else accent.dark
+    val accentLightTone = if (festive) Color(0xFFC1121F) else accent.light
     val canvas = if (black) Color.Black else Color(0xFF111113)
     val target = if (dark) darkColorScheme(
-        primary = accent.dark, onPrimary = Color.Black,
+        primary = accentDarkTone, onPrimary = Color.Black,
         primaryContainer = Color(0xFF2A2A2D), onPrimaryContainer = Color.White,
         secondary = Color(0xFFB0B0B0), onSecondary = Color.Black,
         secondaryContainer = Color(0xFF2C2C2C), onSecondaryContainer = Color.White,
@@ -213,7 +217,7 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         surfaceContainerHighest = if (black) Color(0xFF26262A) else Color(0xFF2A2A2F),
         outline = Color(0xFF3A3A3E), outlineVariant = Color(0xFF232326), surfaceTint = canvas, error = Color(0xFFFF7A70),
     ) else lightColorScheme(
-        primary = accent.light, onPrimary = Color.White,
+        primary = accentLightTone, onPrimary = Color.White,
         primaryContainer = Color(0xFFE4E4E7), onPrimaryContainer = Color.Black,
         secondary = Color(0xFF333333), onSecondary = Color.White,
         secondaryContainer = Color(0xFFDADADD), onSecondaryContainer = Color.Black,
@@ -244,7 +248,7 @@ fun BloomTheme(settings: AppSettings, content: @Composable () -> Unit) {
         c.isAppearanceLightStatusBars = !dark
         c.isAppearanceLightNavigationBars = !dark
     }
-    val accentColor = if (dark) accent.dark else accent.light
+    val accentColor = if (dark) accentDarkTone else accentLightTone
     val base = if (dark) (if (black) DarkBloom else SoftDarkBloom) else LightBloom
     val flat = if (!new) base else base.copy(
         field = card, fieldFocused = raised, tile = card, tileHigh = raised, divider = line,

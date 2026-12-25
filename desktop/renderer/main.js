@@ -68,6 +68,7 @@
     buildNav(); B.go(B.state.project ? 'code' : 'projects');
     window.addEventListener('resize', movePill);
     if (!B.S.welcomeDone) { await welcome(); B.set('welcomeDone', true); }
+    await B.christmasWelcome();
     if (!B.S.tourDone) B.tour();
   }
   start();

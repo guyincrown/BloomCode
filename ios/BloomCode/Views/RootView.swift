@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(\.scenePhase) var phase
     @State private var tab = 0
     @State private var showTour = false
+    @State private var greet = false
     @State private var visited: Set<Int> = []
 
     /// A screen is built the first time it is opened and then kept, so it does not lose its state.
@@ -33,6 +34,7 @@ struct RootView: View {
             page(3) { GitView(goHub: { tab = 4 }, goProjects: { tab = 0 }) }
             page(4) { HubView(openProjects: { tab = 0 }) }
             page(5) { SettingsView(replayTour: { showTour = true }) }
+            if greet { ChristmasWelcomeView(onClose: { greet = false }).zIndex(10) }
         }
         .tint(settings.accent(settings.effective(scheme)))
         .preferredColorScheme(settings.preferredScheme)
@@ -44,7 +46,8 @@ struct RootView: View {
         }
         .onAppear {
             visited.insert(tab)
-            if !settings.tourDone { showTour = true }
+            // A finished tour means BloomCode was used before, so this launch is an update.
+            if !settings.tourDone { showTour = true } else if ChristmasWelcomeView.claim() { greet = true }
             discord.attach(session: session, store: store)
             TouchWatcher.install { discord.noteActivity() }
         }

@@ -15,7 +15,7 @@
       B.label('Appearance'),
       B.card(B.row('eye', 'Theme', 'System, dark or light', { trailing: seg([[0, 'System'], [1, 'Dark'], [2, 'Light']], B.S.themeMode, (v) => { B.set('themeMode', v); drawAccents(); }) }),
         h('div', { class: 'label', style: { padding: '8px 18px 0' } }, 'Accent colour'), accents,
-        sw('settings', 'Black background', 'Pure black canvas in dark mode', 'amoled'), sw('zap', 'Animations', 'Springs, fades and the sliding tab pill', 'animations')),
+        sw('settings', 'Black background', 'Pure black canvas in dark mode', 'amoled'), sw('zap', 'Animations', 'Springs, fades and the sliding tab pill', 'animations'), sw('zap', 'Christmas theme', 'Red accent and snow from 1 December to 6 January', 'christmas')),
       B.label('Editor'),
       B.card(B.row('code', 'Font size', 'Editor text size', { trailing: stepper(B.S.fontSize, 10, 28, v => B.set('fontSize', v)) }), B.row('code', 'Tab size', 'Spaces per indent', { trailing: stepper(B.S.tabSize, 2, 8, v => B.set('tabSize', v)) }),
         sw('code', 'Indent with spaces', 'Off uses tab characters', 'useSpaces'), sw('code', 'Line numbers', null, 'lineNumbers'), sw('code', 'Word wrap', 'Wrap long lines', 'wordWrap'), sw('code', 'Auto indent', null, 'autoIndent'),

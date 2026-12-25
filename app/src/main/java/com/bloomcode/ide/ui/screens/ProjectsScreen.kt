@@ -96,6 +96,8 @@ fun ProjectsScreen(vm: IdeViewModel, bottomInset: androidx.compose.ui.unit.Dp, o
         }
         val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
         val now = if (newUi && query.isBlank() && !selecting) vm.projects.firstOrNull { it.id == vm.current?.id } else null
+        val festive = com.bloomcode.ide.ui.theme.LocalSettings.current.christmas && Festive.inSeason()
+        if (festive && !searchOpen && !selecting) ChristmasBanner(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         when {
             !vm.projectsLoaded -> LoadingState()
             vm.projects.isEmpty() -> EmptyState(Icons.Rounded.FolderOpen, "No projects", "Create one, import a ZIP, or clone from GitHub.", actionLabel = "New project", onAction = { showNew = true }, mood = BloomMood.Wave)

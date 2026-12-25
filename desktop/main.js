@@ -207,6 +207,10 @@ handle('files:rename', (project, rel, to) => {
 });
 handle('files:delete', (project, rel) => { fs.rmSync(safe(project, rel), { recursive: true, force: true }); });
 handle('files:reveal', (project, rel) => shell.showItemInFolder(safe(project, rel)));
+handle('files:openInBrowser', async (project, rel) => {
+  if (!/\.html?$/i.test(rel)) throw new Error('Only HTML files can be opened in the browser');
+  const error = await shell.openPath(safe(project, rel)); if (error) throw new Error(error);
+});
 handle('files:abs', (project, rel) => safe(project, rel));
 handle('files:search', (project, query, opts) => {
   // plain / regex search across text files (used by Hub > Search "local" and editor find in files)

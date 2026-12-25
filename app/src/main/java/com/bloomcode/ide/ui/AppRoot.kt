@@ -67,6 +67,10 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
     val setForge: (Boolean) -> Unit = { v -> forgeOpenState = v; com.bloomcode.ide.forge.data.Prefs.update { it.copy(mode = if (v) "forge" else "bloom") } }
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     val snack = remember { SnackbarHostState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val festive = com.bloomcode.ide.ui.theme.LocalSettings.current.christmas && Festive.inSeason()
+    val festivePrefs = remember { context.getSharedPreferences(Festive.PREFS, 0) }
+    var greet by remember { mutableStateOf(Festive.isUpdate(context) && !festivePrefs.getBoolean(Festive.WELCOME_SEEN, false)) }
     val ime = WindowInsets.isImeVisible
     val newUi = com.bloomcode.ide.ui.theme.LocalUiStyle.current == com.bloomcode.ide.data.AppUiStyle.NEW
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -114,6 +118,8 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                     else fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120))
                 }, label = "tab") { t ->
                     Box(Modifier.fillMaxSize()) {
+                        // Snow on the home screen only, so it never gets between you and your code.
+                        if (t == "projects" && festive) SnowFall(count = 28)
                         when (t) {
                             "projects" -> ProjectsScreen(vm, inset, onOpenForge = { setForge(true) }, onRunSite = { runSite(vm.c.projects.dir(it)) }) { select("code") }
                             "code" -> CodeScreen(
@@ -166,6 +172,21 @@ fun AppRoot(vm: IdeViewModel = viewModel()) {
                     onExit = { setForge(false); vm.reloadProjects(); RpcManager.post(IdeEvent.SectionChanged(sectionOf(tab))) },
                     onOpenInCode = { id, rel -> setForge(false); vm.openBotProject(id, rel); select("code") },
                     onOpenTerminal = { id -> setForge(false); vm.openBotProject(id, null); select("terminal") },
+                )
+            }
+
+            // Once, on the first launch after an update, after the welcome sheet and the tour are out of the way.
+            if (greet && festive && !showWelcome && !(newUi && onboard) && !showTutorial && !vm.showUpdate && vm.projectsLoaded && preview == null) {
+                ChristmasWelcome(
+                    name = remember { vm.c.secrets.githubLogin() },
+                    onSeen = { festivePrefs.edit().putBoolean(Festive.WELCOME_SEEN, true).apply() },
+                    onMakeCard = {
+                        val taken = vm.projects.map { it.name.lowercase() }.toSet()
+                        val name = generateSequence(1) { it + 1 }.map { if (it == 1) "Christmas card" else "Christmas card $it" }.first { it.lowercase() !in taken }
+                        setForge(false)
+                        vm.createProject(name, "christmas") { select("code") }
+                    },
+                    onClose = { greet = false },
                 )
             }
 

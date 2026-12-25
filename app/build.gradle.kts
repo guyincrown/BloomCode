@@ -49,8 +49,8 @@ android {
         applicationId = "com.bloomcode.ide"
         minSdk = 26
         targetSdk = 28 // must stay <29 so the app can exec downloaded binaries (proot)
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 8
+        versionName = "1.0.5"
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordAppId}L")
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"${githubClientId}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")

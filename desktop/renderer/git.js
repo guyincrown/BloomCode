@@ -10,6 +10,7 @@
     if (!project) { root.append(B.topbar('Git'), B.empty('git', 'No project open', 'Open a project from the Projects tab to use Git.', 'Open Projects', () => B.go('projects'))); return root; }
     const main = h('div', { class: 'body flush' }); const chips = h('div', { class: 'chips' }); const acts = h('div', { style: { display: 'contents' } });
     root.append(B.topbar('Git', { subtitle: project, actions: [acts] }), chips, main);
+    if (B._gitOff) B._gitOff();
     const off = window.bloom.onGitProgress((p) => { const e = document.getElementById('gitprog'); if (e) e.textContent = p; });
 
     async function render() {
@@ -51,8 +52,8 @@
       group('Staged', stagedFiles, true); group('Changes', other, false);
       const commit = async () => {
         if (!B.S.gitName || !B.S.gitEmail) { B.toast('Set your commit name and email in Settings first'); return; }
-        if (!stagedFiles.length) { if (!st.files.length) return B.toast('Nothing to commit'); await B.call('git:stage', project, st.files.map(f => f.path)); }
-        await B.run(async () => { await B.call('git:commit', project, msg.input.value, B.S.gitName, B.S.gitEmail); B.toast('Committed'); B.emit('ide', { type: 'git', what: 'commit' }); render(); });
+        if (!stagedFiles.length && !st.files.length) return B.toast('Nothing to commit');
+        await B.run(async () => { if (!stagedFiles.length) await B.call('git:stage', project, st.files.map(f => f.path)); await B.call('git:commit', project, msg.input.value, B.S.gitName, B.S.gitEmail); B.toast('Committed'); B.emit('ide', { type: 'git', what: 'commit' }); render(); });
       };
       left.append(list, h('div', { class: 'commitbox' }, msg, B.btn(stagedFiles.length ? 'Commit staged' : 'Commit all', commit, { icon: 'check' }), h('div', { id: 'gitprog', class: 'muted', style: { fontSize: '12px' } }, st.remote ? 'origin: ' + st.remote : 'No remote yet. Push will ask for one.')));
       right.append(h('div', { class: 'empty' }, h('p', null, 'Select a file to see its changes.')));

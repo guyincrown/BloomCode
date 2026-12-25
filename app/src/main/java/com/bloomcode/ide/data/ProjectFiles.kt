@@ -128,9 +128,14 @@ class ProjectFiles(val root: File) {
 
         /** Writes via a temporary file so a crash never leaves a half-written source file. */
         fun write(f: File, text: String) {
-            val tmp = File(f.parentFile, ".${f.name}.bloomtmp")
+            // Write through a symlink instead of replacing the link with a plain file.
+            val target = f.canonicalFile
+            val executable = target.isFile && target.canExecute()
+            val tmp = File(target.parentFile, ".${target.name}.bloomtmp")
             tmp.writeText(text, Charsets.UTF_8)
-            if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) { tmp.delete(); throw IdeException("Could not save ${f.name}") } }
+            // The new file starts without the executable flag, so a saved script would stop running.
+            if (executable) tmp.setExecutable(true, false)
+            if (!tmp.renameTo(target)) { target.delete(); if (!tmp.renameTo(target)) { tmp.delete(); throw IdeException("Could not save ${f.name}") } }
         }
     }
 }

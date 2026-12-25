@@ -6,7 +6,10 @@
   let monacoP = null, editor = null, host = null;
   const open = []; // { rel, model, savedAlt, lang, dirty }
   let active = null, treeVisible = true, expanded = new Set(['']), selectedRel = '';
-  let lastProject = null, saveTimer = null;
+  let lastProject = null, modelSeq = 0;
+  // One auto-save timer per file, so typing in one file never cancels the save of another.
+  const stopTimer = (f) => clearTimeout(f.timer);
+  const autoSaveLater = (f) => { stopTimer(f); if (B.S.autoSave) f.timer = setTimeout(() => save(f), 800); };
 
   function loadMonaco() {
     if (monacoP) return monacoP;
@@ -41,8 +44,8 @@
 
   function isDirty(f) { return f.model.getAlternativeVersionId() !== f.savedAlt; }
   async function save(f) {
-    if (!f || !B.state.project) return;
-    await B.run(async () => { await B.call('files:write', B.state.project, f.rel, f.model.getValue()); f.savedAlt = f.model.getAlternativeVersionId(); f.dirty = false; renderTabs(); B.emit('ide', { type: 'saved', file: f.rel, lang: f.lang }); });
+    if (!f || !B.state.project || f.model.isDisposed()) return;
+    await B.run(async () => { const text = f.model.getValue(), alt = f.model.getAlternativeVersionId(); await B.call('files:write', B.state.project, f.rel, text); if (f.model.isDisposed()) return; f.disk = text; f.savedAlt = alt; f.dirty = isDirty(f); renderTabs(); B.emit('ide', { type: 'saved', file: f.rel, lang: f.lang }); });
   }
   const saveAll = () => Promise.all(open.filter(isDirty).map(save));
   B.saveAll = saveAll;
@@ -54,9 +57,11 @@
     if (r.tooLarge) { B.toast('Files over 2 MB are not opened in the editor'); return; }
     if (r.binary) { B.toast('Binary files cannot be opened in the editor'); return; }
     const m = await loadMonaco(); const lang = B.langOf(rel.split('/').pop());
-    const model = m.editor.createModel(r.text, lang.monaco, m.Uri.parse('file:///' + B.state.project + '/' + rel));
-    const f = { rel, model, savedAlt: model.getAlternativeVersionId(), lang, dirty: false };
-    model.onDidChangeContent(() => { const d = isDirty(f); if (d !== f.dirty) { f.dirty = d; renderTabs(); } if (B.S.autoSave) { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(f), 800); } if (f === active) B.emit('ide', { type: 'editing', file: rel, lang }); });
+    const twin = open.find(f => f.rel === rel); if (twin) { activate(twin); return; } // double click while loading
+    // The counter keeps the URI unique after a rename; Uri.from keeps names containing # or ? intact.
+    const model = m.editor.createModel(r.text, lang.monaco, m.Uri.from({ scheme: 'file', path: '/' + (++modelSeq) + '/' + B.state.project + '/' + rel }));
+    const f = { rel, model, savedAlt: model.getAlternativeVersionId(), lang, dirty: false, disk: r.text };
+    model.onDidChangeContent(() => { const d = isDirty(f); if (d !== f.dirty) { f.dirty = d; renderTabs(); } if (f.reloading) return; autoSaveLater(f); if (f === active) B.emit('ide', { type: 'editing', file: f.rel, lang: f.lang }); });
     open.push(f); activate(f);
   }
   function activate(f) {
@@ -64,17 +69,28 @@
     renderTabs(); renderEditorBar(); refreshTreeSel(); if (f) B.emit('ide', { type: 'opened', file: f.rel, lang: f.lang });
     localStorage.setItem('bloom.lastfile.' + B.state.project, f ? f.rel : '');
   }
+  // Files can change on disk (git pull, branch switch, discard, terminal). Refresh tabs that have no unsaved edits.
+  async function reloadClean() {
+    for (const f of open.slice()) {
+      if (isDirty(f)) continue;
+      let r; try { r = await B.call('files:read', B.state.project, f.rel); } catch (e) { if (!isDirty(f) && open.includes(f)) closeFile(f); continue; }
+      if (typeof r.text !== 'string' || r.text === f.disk || isDirty(f) || f.model.isDisposed()) continue;
+      f.reloading = true; f.model.setValue(r.text); f.reloading = false;
+      f.disk = r.text; f.savedAlt = f.model.getAlternativeVersionId(); f.dirty = false; renderTabs();
+    }
+  }
   async function closeFile(f) {
+    stopTimer(f); // otherwise auto-save could write changes the user is about to discard
     if (isDirty(f)) {
       const v = await B.modal((box, close) => box.append(h('h2', null, 'Unsaved changes'), h('p', null, `"${f.rel.split('/').pop()}" has changes that are not saved.`),
         h('div', { class: 'acts' }, h('button', { class: 'tb m', onclick: () => close(undefined) }, 'Cancel'), h('button', { class: 'tb d', onclick: () => close('discard') }, 'Discard'), h('button', { class: 'tb', onclick: () => close('save') }, 'Save'))));
-      if (!v) return; if (v === 'save') await save(f);
+      if (!v) { autoSaveLater(f); return; } if (v === 'save') await save(f);
     }
-    const i = open.indexOf(f); open.splice(i, 1); f.model.dispose();
+    const i = open.indexOf(f); if (i < 0) return; open.splice(i, 1); f.model.dispose();
     if (active === f) activate(open[Math.min(i, open.length - 1)] || null); else renderTabs();
     if (!open.length) renderEditorBar();
   }
-  async function closeAll() { for (const f of open.slice()) { f.model.dispose(); } open.length = 0; active = null; if (editor) editor.setModel(null); }
+  async function closeAll() { for (const f of open) { stopTimer(f); f.model.dispose(); } open.length = 0; active = null; if (editor) editor.setModel(null); }
 
   let tabsEl = null, barEl = null, treeEl = null, titleHost = null;
   function renderTabs() {
@@ -102,8 +118,8 @@
   }
   async function preview(rel) {
     const abs = await B.run(() => B.call('files:abs', B.state.project, rel)); if (!abs) return;
-    const url = 'file:///' + abs.replace(/\\/g, '/');
-    const frame = h('iframe', { src: url }); const el = h('div', { class: 'preview' }, B.topbar('Preview', { subtitle: rel, onBack: () => el.remove(), actions: [B.ibtn('refresh', 'Reload', () => { frame.src = url; }), B.ibtn('external', 'Open in browser', () => B.call('app:openExternal', 'https://').catch(() => {}))] }), frame);
+    const url = 'file:///' + encodeURI(abs.replace(/\\/g, '/')).replace(/#/g, '%23').replace(/\?/g, '%3F');
+    const frame = h('iframe', { src: url }); const el = h('div', { class: 'preview' }, B.topbar('Preview', { subtitle: rel, onBack: () => el.remove(), actions: [B.ibtn('refresh', 'Reload', () => { frame.src = url; }), B.ibtn('external', 'Open in browser', () => B.run(() => B.call('files:openInBrowser', B.state.project, rel)))] }), frame);
     document.body.append(el); B.emit('ide', { type: 'build' });
   }
 
@@ -144,7 +160,13 @@
     e.preventDefault(); const dir = n.dir ? n.rel : n.rel.split('/').slice(0, -1).join('/');
     B.menu(e.clientX, e.clientY, [
       { label: 'New file', icon: 'filePlus', run: () => newFileSheet(dir) }, { label: 'New folder', icon: 'folderPlus', run: () => newFolder(dir) },
-      { label: 'Rename', icon: 'edit', run: async () => { const to = await B.prompt('Rename', n.name, { label: 'Rename' }); if (!to || to === n.name) return; const parent = n.rel.split('/').slice(0, -1).join('/'); await B.run(async () => { const next = (parent ? parent + '/' : '') + to; await B.call('files:rename', B.state.project, n.rel, next); const of = open.find(f => f.rel === n.rel); if (of) { of.rel = next; renderTabs(); } renderTree(); }); } },
+      { label: 'Rename', icon: 'edit', run: async () => { const to = await B.prompt('Rename', n.name, { label: 'Rename' }); if (!to || to === n.name) return; const parent = n.rel.split('/').slice(0, -1).join('/'); await B.run(async () => { const next = (parent ? parent + '/' : '') + to; await B.call('files:rename', B.state.project, n.rel, next); // Renaming a folder must move every open file inside it, or saving would recreate the old path.
+          for (const f of open.filter(f => f.rel === n.rel || f.rel.startsWith(n.rel + '/'))) {
+            f.rel = next + f.rel.slice(n.rel.length); f.lang = B.langOf(f.rel.split('/').pop());
+            if (window.monaco) window.monaco.editor.setModelLanguage(f.model, f.lang.monaco);
+            if (isDirty(f)) autoSaveLater(f);
+          }
+          renderTabs(); renderEditorBar(); renderTree(); }); } },
       { label: 'Show in Explorer', icon: 'folder', run: () => B.run(() => B.call('files:reveal', B.state.project, n.rel)) },
       { label: 'Delete', icon: 'trash', destructive: true, run: async () => { if (!(await B.confirm('Delete ' + (n.dir ? 'folder' : 'file') + '?', `"${n.name}" will be removed from this PC.`, 'Delete', true))) return; await B.run(async () => { await B.call('files:delete', B.state.project, n.rel); for (const f of open.filter(f => f.rel === n.rel || f.rel.startsWith(n.rel + '/'))) { f.dirty = false; f.savedAlt = f.model.getAlternativeVersionId(); await closeFile(f); } renderTree(); }); } },
     ]);
@@ -187,7 +209,7 @@
     ];
     root.append(B.topbar('Code', { subtitle: project, actions: acts }), h('div', { class: 'body flush' }, h('div', { class: 'code' }, treeCol, col)));
     root.append(empty);
-    renderTabs(); renderEditorBar(); renderTree();
+    renderTabs(); renderEditorBar(); renderTree(); reloadClean();
     loadMonaco().then((m) => {
       if (!editor) {
         defineThemes(m); editor = m.editor.create(host, Object.assign({ model: null, theme: 'bloom' }, editorOptions()));
@@ -199,12 +221,12 @@
     }).catch((e) => { B.clear(col); col.append(B.empty('alert', 'Editor failed to load', String(e.message || e))); });
     return root;
   };
-  B.leaveCode = () => { clearTimeout(saveTimer); saveAll(); };
+  B.leaveCode = () => { open.forEach(stopTimer); saveAll(); };
   window.addEventListener('keydown', (e) => {
     if (B.state.tab !== 'code') return;
     if (e.key === 'F5') { e.preventDefault(); runActive(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'b') { e.preventDefault(); const t = document.querySelector('.tree'); if (t) { treeVisible = !treeVisible; t.style.display = treeVisible ? '' : 'none'; } }
   });
   window.addEventListener('beforeunload', () => { saveAll(); });
-  B.on('project', () => { /* project switch is handled when the Code screen renders */ });
+  B.on('project', () => { closeAll(); lastProject = null; }); // also covers delete and re-create under the same name
 })();

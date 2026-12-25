@@ -87,14 +87,14 @@ const DEFAULTS = {
   themeMode: 1, accent: 0, amoled: true, animations: true, fontSize: 14, tabSize: 2, useSpaces: true, lineNumbers: true, wordWrap: false,
   autoIndent: true, autoClose: true, autoSave: false, highlightLine: true, minimap: false, showHiddenFiles: false, gitName: '', gitEmail: '',
   rpc: { enabled: false, privateMode: false, showProject: true, showFile: true, showLanguage: true, showElapsed: true, shareEditing: true, shareTerminal: true, shareBot: true, shareGit: true, shareBuild: true },
-  welcomeDone: false, tourDone: false,
+  welcomeDone: false, tourDone: false, christmas: true,
 };
 function loadSettings() {
   try { const s = JSON.parse(localStorage.getItem('bloom.settings') || '{}'); return Object.assign({}, DEFAULTS, s, { rpc: Object.assign({}, DEFAULTS.rpc, s.rpc || {}) }); } catch (e) { return JSON.parse(JSON.stringify(DEFAULTS)); }
 }
 B.S = loadSettings();
 B.saveSettings = () => { try { localStorage.setItem('bloom.settings', JSON.stringify(B.S)); } catch (e) {} };
-B.set = (k, v) => { B.S[k] = v; B.saveSettings(); if (['themeMode', 'accent', 'amoled', 'animations'].includes(k)) B.applyTheme(); B.emit('settings', k); };
+B.set = (k, v) => { B.S[k] = v; B.saveSettings(); if (['themeMode', 'accent', 'amoled', 'animations', 'christmas'].includes(k)) B.applyTheme(); B.emit('settings', k); };
 B.setRpc = (k, v) => { B.S.rpc[k] = v; B.saveSettings(); B.emit('rpc-settings', k); };
 B.indentUnit = () => (B.S.useSpaces ? ' '.repeat(B.S.tabSize) : '\t');
 B.on = (ev, fn) => { (B.listeners[ev] = B.listeners[ev] || []).push(fn); };
@@ -106,7 +106,7 @@ B.ACCENTS = [
 ];
 B.isDark = () => B.S.themeMode === 0 ? matchMedia('(prefers-color-scheme: dark)').matches : B.S.themeMode !== 2;
 B.applyTheme = () => {
-  const dark = B.isDark(), a = B.ACCENTS[Math.min(B.S.accent, B.ACCENTS.length - 1)], accent = dark ? a[1] : a[2], black = B.S.amoled;
+  const dark = B.isDark(), a = B.ACCENTS[Math.min(B.S.accent, B.ACCENTS.length - 1)], accent = B.festive && B.festive() ? (dark ? '#FF6B6B' : '#C1121F') : dark ? a[1] : a[2], black = B.S.amoled;
   const t = dark ? (black ? {
     bg: '#000000', field: '#141416', 'field-focus': '#1e1e21', tile: '#121214', 'tile-high': '#1c1c1f', divider: '#232326', chrome: 'rgba(19,19,19,.95)', container: '#141416', 'editor-bg': '#000000',
   } : {

@@ -177,3 +177,24 @@ input, textarea, select { font: inherit; letter-spacing: inherit; color: inherit
 .dpreview { flex-basis: 100%; background: #313338; color: #dbdee1; border-radius: 8px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dembed { background: #2b2d31; border-left: 4px solid #8FB4FF; border-radius: 4px; padding: 8px 12px; margin-top: 4px; }
 .dbtn { display: inline-block; margin-top: 6px; background: #5865F2; color: #fff; border-radius: 4px; padding: 6px 14px; }
+
+/* Christmas (christmas.js) */
+.xmas { position: fixed; inset: 0; z-index: 100; -webkit-app-region: no-drag; color: #fff; text-align: center; animation: fadein .5s ease both; }
+.xmas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xmas-text { position: absolute; top: 9vh; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; padding: 0 24px; text-shadow: 0 2px 16px rgba(0,0,0,.6); }
+.xmas .merry { font-family: "Segoe Script", "Dancing Script", cursive; font-size: clamp(34px, 7vh, 68px); line-height: 1.1; animation: xpop .9s cubic-bezier(.2,1.5,.4,1) both .2s; }
+.xmas .big { font-weight: 800; font-size: clamp(48px, 11vh, 112px); line-height: 1.15; background: linear-gradient(100deg, #ffb703, #fff3b0, #ffd43b, #fff3b0, #ffb703); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,.5)); animation: xpop .9s cubic-bezier(.2,1.5,.4,1) both .45s, xshine 3s linear infinite; }
+.xmas p { max-width: 520px; font-size: 16px; font-weight: 500; letter-spacing: 0; animation: fadein .8s ease both 1s; }
+.xmas-go { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; justify-content: center; }
+.xmas-go .btn { background: #c1121f; color: #fff; min-width: 220px; font-size: 16px; }
+@keyframes xpop { from { opacity: 0; transform: translateY(30px) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes xshine { to { background-position: -200% 0; } }
+.xmas-banner { margin: 4px 16px 10px; padding: 0 18px 12px; border-radius: var(--r-card); background: var(--tile); flex: none; }
+.xmas-banner .lights { display: block; height: 16px; background: radial-gradient(circle at 14px 8px, #e5383b 4px, transparent 5px), radial-gradient(circle at 42px 8px, #ffd43b 4px, transparent 5px), radial-gradient(circle at 70px 8px, #138a4e 4px, transparent 5px), radial-gradient(circle at 98px 8px, #38aee0 4px, transparent 5px); background-size: 112px 16px; animation: xblink 1.2s steps(2) infinite; }
+.xmas-banner .t { font-size: 18px; color: var(--accent); } .xmas-banner .s { font-size: 12px; color: var(--muted); font-weight: 500; }
+@keyframes xblink { 50% { opacity: .5; } }
+.xmas-snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+.xmas-snow i { position: absolute; top: -10px; border-radius: 50%; background: #7fb2e5; opacity: .55; animation: xfall linear infinite; }
+@keyframes xfall { to { transform: translate(24px, 105vh); } }
+body.no-anim .xmas-snow { display: none; }

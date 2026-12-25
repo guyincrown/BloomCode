@@ -123,7 +123,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     val find = FindState()
     var unsavedPrompt by mutableStateOf<UnsavedPrompt?>(null)
     var closePrompt by mutableStateOf<OpenFile?>(null)
-    private var autosaveJob: Job? = null
+    private val autosaveJobs = HashMap<OpenFile, Job>()
 
     val activeFile: OpenFile? get() = tabs.getOrNull(active)
 
@@ -166,6 +166,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openProject(p: Project, announce: Boolean = true) {
+        if (current?.id == p.id) return // already open: nothing to discard, so don't ask
         guardUnsaved("Open \"${p.name}\"") { doOpenProject(p, announce) }
     }
 
@@ -204,6 +205,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteProject(p: Project) {
+        com.bloomcode.ide.bots.BotManager.stop(p.id)
         val doDelete = {
             io("Deleting", { c.projects.delete(p.id) }) { reloadProjects() }
         }
@@ -437,6 +439,7 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         }
         val a = active
         tabs.clear(); tabs.addAll(replaced); active = a
+        replaced.filter { it.dirty }.forEach(::scheduleAutosave)
     }
 
     // ---- tabs & editing ---------------------------------------------------------------------------------------
@@ -450,6 +453,10 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = withContext(Dispatchers.IO) { ProjectFiles.read(file) }) {
                 is ReadResult.Refused -> toast("${file.name}: ${r.reason}")
                 is ReadResult.Ok -> {
+                    // A second tap can arrive while the first is still reading the file.
+                    val already = tabs.indexOfFirst { it.file.path == file.path }
+                    if (already >= 0) { switchTab(already); return@launch }
+                    if (tabs.size >= MAX_OPEN_FILES) { toast(LIMIT_MESSAGE); return@launch }
                     val of = OpenFile(file, f.rel(file), r.text.replace("\r\n", "\n"), Language.fromFileName(file.name))
                     tabs.add(of); active = tabs.lastIndex
                     rpc(IdeEvent.File(FileAction.Opened, file.name, of.language))
@@ -553,9 +560,14 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
         rpc(IdeEvent.File(FileAction.Edited, of.name, of.language))
         cursorMoved(of.value.text, of.value.selection.start)
         if (find.visible) recomputeFind()
+        scheduleAutosave(of)
+    }
+
+    /** One pending save per file. A tab that was closed, discarded, renamed or deleted meanwhile is not written. */
+    private fun scheduleAutosave(of: OpenFile) {
+        autosaveJobs.remove(of)?.cancel()
         if (_settings.value.autoSave && of.dirty) {
-            autosaveJob?.cancel()
-            autosaveJob = viewModelScope.launch { delay(1500); saveNow(of, announce = false) }
+            autosaveJobs[of] = viewModelScope.launch { delay(1500); autosaveJobs.remove(of); if (of in tabs) saveNow(of, announce = false) }
         }
     }
 

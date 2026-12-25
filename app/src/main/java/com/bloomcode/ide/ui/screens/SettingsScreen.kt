@@ -135,6 +135,7 @@ fun SettingsScreen(vm: IdeViewModel, bottomInset: Dp) {
                 SwitchRow(Icons.Rounded.DarkMode, "Black background", if (dark) "Pure black canvas in the dark theme; off gives a dark grey one" else "Dark theme only", s.amoled, { vm.set(Keys.amoled, it) }, enabled = dark)
                 SwitchRow(Icons.Rounded.Animation, "Animations", "Theme colour fades, press bounce and screen transitions", s.animations, { vm.set(Keys.animations, it) })
                 SwitchRow(Icons.Rounded.Vibration, "Haptics", "A light vibration when you tap buttons, chips and switches", s.haptics, { vm.set(Keys.haptics, it) })
+                SwitchRow(Icons.Rounded.AcUnit, "Christmas theme", "Red accent, snow and lights from 1 December to 6 January", s.christmas, { vm.set(Keys.christmas, it) })
             }
             SectionLabel("Editor")
             SettingsCard(Modifier.padding(horizontal = 16.dp)) {

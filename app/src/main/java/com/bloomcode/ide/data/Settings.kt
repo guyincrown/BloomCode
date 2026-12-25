@@ -29,6 +29,7 @@ data class AppSettings(
     val amoled: Boolean = true,         // dark theme: pure black background
     val animations: Boolean = true,
     val haptics: Boolean = true,
+    val christmas: Boolean = true,
     // editor
     val editorFont: Int = 0,             // 0 system monospace, 1 serif monospace, 2 custom file
     val customFontPath: String = "",
@@ -60,6 +61,7 @@ object Keys {
     val amoled = booleanPreferencesKey("amoled")
     val animations = booleanPreferencesKey("animations")
     val haptics = booleanPreferencesKey("haptics")
+    val christmas = booleanPreferencesKey("christmas")
     val editorFont = intPreferencesKey("editor_font")
     val customFontPath = stringPreferencesKey("custom_font_path")
     val fontSize = intPreferencesKey("font_size")
@@ -136,6 +138,7 @@ class SettingsRepository(private val context: Context, private val profiles: Pro
             amoled = p[Keys.amoled] ?: d.amoled,
             animations = p[Keys.animations] ?: d.animations,
             haptics = p[Keys.haptics] ?: d.haptics,
+            christmas = p[Keys.christmas] ?: d.christmas,
             editorFont = p[Keys.editorFont] ?: d.editorFont,
             customFontPath = p[Keys.customFontPath] ?: d.customFontPath,
             fontSize = (p[Keys.fontSize] ?: d.fontSize).coerceIn(10, 28),

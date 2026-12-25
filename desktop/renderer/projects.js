@@ -69,7 +69,9 @@
     const importFolder = () => B.run(async () => { const n = await B.call('projects:importFolder'); if (n) { B.toast('Imported ' + n); open(n); } });
     root.append(B.topbar('Projects', { subtitle: B.state.project ? 'Open: ' + B.state.project : undefined, actions: [
       B.ibtn('download', 'Import ZIP', importZip), B.ibtn('folderPlus', 'Import folder', importFolder), B.ibtn('plus', 'New project', () => newProjectSheet(open)),
-    ] }), body);
+    ] }));
+    if (B.festive()) root.append(B.christmasSnow(), B.christmasBanner());
+    root.append(body);
     load();
     return root;
   };
