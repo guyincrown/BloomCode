@@ -67,6 +67,7 @@ final class AppSettings: ObservableObject {
     @Published var fontSize: Double { didSet { UserDefaults.standard.set(fontSize, forKey: "fontSize") } }
     @Published var tabSize: Int { didSet { UserDefaults.standard.set(tabSize, forKey: "tabSize") } }
     @Published var wrap: Bool { didSet { UserDefaults.standard.set(wrap, forKey: "wrap") } }
+    @Published var christmas: Bool { didSet { UserDefaults.standard.set(christmas, forKey: "christmas") } }
     @Published var tourDone: Bool { didSet { UserDefaults.standard.set(tourDone, forKey: "tourDone") } }
     @Published var ghName: String { didSet { UserDefaults.standard.set(ghName, forKey: "ghName") } }
     @Published var ghEmail: String { didSet { UserDefaults.standard.set(ghEmail, forKey: "ghEmail") } }
@@ -81,6 +82,7 @@ final class AppSettings: ObservableObject {
         let ts = d.integer(forKey: "tabSize")
         tabSize = ts > 0 ? ts : 2
         wrap = d.object(forKey: "wrap") as? Bool ?? true
+        christmas = d.object(forKey: "christmas") as? Bool ?? true
         tourDone = d.bool(forKey: "tourDone")
         ghName = d.string(forKey: "ghName") ?? ""
         ghEmail = d.string(forKey: "ghEmail") ?? ""

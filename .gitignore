@@ -21,3 +21,6 @@ ios/build/
 ios/Payload/
 ios/*.ipa
 ios/build.log
+
+# The Windows app icon lives here and has to be committed.
+!desktop/build/

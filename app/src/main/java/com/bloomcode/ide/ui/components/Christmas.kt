@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -77,13 +78,28 @@ private val Snow = Color(0xFFF4F7FA)
 private val Coal = Color(0xFF22262B)
 private val Orange = Color(0xFFF08A24)
 
-/** 0..1 over and over. Stays at 0 when animations are off. Read the value inside a draw block only. */
+/**
+ * 0..1 over and over, updated about 30 times a second so the decorations stay cheap on fast screens.
+ * Stays at 0 when animations are off. Read the value inside a draw block only.
+ */
 @Composable
 private fun loop(millis: Int): State<Float> {
-    if (!LocalSettings.current.animations) return remember { mutableFloatStateOf(0f) }
-    return rememberInfiniteTransition(label = "festive").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(millis, easing = LinearEasing)), label = "festive",
-    )
+    val value = remember { mutableFloatStateOf(0f) }
+    val animations = LocalSettings.current.animations
+    LaunchedEffect(millis, animations) {
+        if (!animations) { value.floatValue = 0f; return@LaunchedEffect }
+        val start = withFrameMillis { it }
+        var last = start
+        while (true) {
+            withFrameMillis { now ->
+                if (now - last >= 32) {
+                    last = now
+                    value.floatValue = ((now - start) % millis) / millis.toFloat()
+                }
+            }
+        }
+    }
+    return value
 }
 
 private class Flake(val x: Float, val y: Float, val radius: Float, val falls: Int, val sway: Float)
@@ -98,7 +114,7 @@ fun SnowFall(modifier: Modifier = Modifier, count: Int = 40, tint: Color? = null
     }
     val color = tint ?: if (LocalIsDark.current) Color.White.copy(alpha = 0.55f) else Color(0xFF7FB2E5).copy(alpha = 0.6f)
     val t = loop(24_000)
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().graphicsLayer()) {
         val time = t.value
         flakes.forEach { f ->
             // Whole numbers of falls and sways per cycle, so the loop has no visible jump.
@@ -113,7 +129,8 @@ fun SnowFall(modifier: Modifier = Modifier, count: Int = 40, tint: Color? = null
 @Composable
 fun FairyLights(modifier: Modifier = Modifier) {
     val t = loop(1800)
-    Canvas(modifier.fillMaxWidth().height(18.dp)) {
+    val step4 by remember(t) { derivedStateOf { (t.value * 4).toInt() % 2 } }
+    Canvas(modifier.fillMaxWidth().height(18.dp).graphicsLayer()) {
         val colors = listOf(Red, Gold, Green, Sky)
         val step = 28.dp.toPx()
         val n = (size.width / step).toInt() + 1
@@ -121,7 +138,7 @@ fun FairyLights(modifier: Modifier = Modifier) {
             val x = i * step
             val wire = Path().apply { moveTo(x, 2.dp.toPx()); quadraticTo(x + step / 2, 10.dp.toPx(), x + step, 2.dp.toPx()) }
             drawPath(wire, DarkGreen, style = Stroke(1.5.dp.toPx()))
-            val lit = (i + (t.value * 4).toInt()) % 2 == 0
+            val lit = (i + step4) % 2 == 0
             val c = colors[i % colors.size]
             val at = Offset(x + step / 2, 11.dp.toPx())
             if (lit) drawCircle(c.copy(alpha = 0.25f), 7.dp.toPx(), at)
@@ -143,7 +160,7 @@ private fun DrawScope.tree(cx: Float, base: Float, height: Float) {
 @Composable
 fun SnowGlobe(modifier: Modifier = Modifier) {
     val t = loop(6000)
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer()) {
         val w = size.minDimension
         val center = Offset(w / 2, w * 0.45f)
         val radius = w * 0.43f
@@ -170,7 +187,7 @@ fun SnowGlobe(modifier: Modifier = Modifier) {
 @Composable
 fun Snowman(modifier: Modifier = Modifier) {
     val t = loop(1600)
-    Canvas(modifier) {
+    Canvas(modifier.graphicsLayer()) {
         val w = size.minDimension
         val wave = sin(t.value * 2 * PI).toFloat() * 10f
         fun at(x: Float, y: Float) = Offset(w * x, w * y)
@@ -216,16 +233,18 @@ private fun NightSky(modifier: Modifier = Modifier) {
     val burst = loop(4000)
     val flight = loop(11_000)
     val animations = LocalSettings.current.animations
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().graphicsLayer()) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF070B1D), Color(0xFF22386B))))
+        val moon = Offset(size.width * 0.86f, size.height * 0.08f)
+        drawCircle(Color(0x1AFFF0C8), size.minDimension * 0.1f, moon)
+        drawCircle(Color(0xFFFFF0C8), size.minDimension * 0.06f, moon)
+    }
+    Canvas(modifier.fillMaxSize().graphicsLayer()) {
         stars.forEach { (p, phase) ->
             val alpha = 0.45f + 0.45f * sin((twinkle.value + phase) * 2 * PI).toFloat()
             drawCircle(Color.White.copy(alpha = alpha), (0.6f + phase).dp.toPx(), Offset(p.x * size.width, p.y * size.height))
         }
         val small = size.minDimension
-        val moon = Offset(size.width * 0.86f, size.height * 0.08f)
-        drawCircle(Color(0x1AFFF0C8), small * 0.1f, moon)
-        drawCircle(Color(0xFFFFF0C8), small * 0.06f, moon)
         if (!animations) return@Canvas
 
         listOf(Triple(Gold, Offset(0.14f, 0.34f), 0f), Triple(Color(0xFFFF6B6B), Offset(0.84f, 0.30f), 0.33f), Triple(Sky, Offset(0.24f, 0.07f), 0.66f))
@@ -276,32 +295,47 @@ private fun DrawScope.sleigh(x: Float, y: Float, s: Float) {
     drawCircle(body, s * 0.24f, Offset(x - s * 0.35f, y - s * 0.38f))
 }
 
+private fun treeHeight(area: Size) = minOf(area.width * 0.32f, area.height * 0.7f)
+
+/** Where the two trees stand (the foot of each) and how tall they are. */
+private fun treeSpots(area: Size, height: Float) = listOf(
+    Offset(area.width * 0.14f, area.height * 0.84f) to height,
+    Offset(area.width * 0.86f, area.height * 0.82f) to height * 1.1f,
+)
+
 /** Snowy hills, two decorated trees and the waving snowman. */
 @Composable
 private fun WinterScene(height: Dp, modifier: Modifier = Modifier) {
-    val lights = loop(1000)
+    val t = loop(1000)
+    val step by remember(t) { derivedStateOf { (t.value * 2).toInt() } }
     Box(modifier.fillMaxWidth().height(height), contentAlignment = Alignment.BottomCenter) {
-        Canvas(Modifier.fillMaxSize()) {
-            fun hill(color: Color, top: Float, amp: Float, phase: Float) = drawPath(Path().apply {
+        // Hills and trees never move: their shapes are built once per size.
+        Spacer(Modifier.fillMaxSize().graphicsLayer().drawWithCache {
+            fun hill(top: Float, amp: Float, phase: Float) = Path().apply {
                 moveTo(0f, size.height)
                 for (i in 0..40) lineTo(size.width * i / 40f, size.height * (top + sin(i / 8f + phase) * amp))
                 lineTo(size.width, size.height); close()
-            }, color)
-            fun decorated(x: Float, base: Float, h: Float) {
-                drawRect(Color(0xFF5B3A22), Offset(x - h * 0.05f, base - h * 0.12f), Size(h * 0.1f, h * 0.12f))
-                tree(x, base - h * 0.08f, h * 0.92f)
-                listOf(Offset(0f, -0.74f), Offset(-0.09f, -0.5f), Offset(0.1f, -0.42f), Offset(-0.14f, -0.26f), Offset(0.04f, -0.24f), Offset(0.18f, -0.22f))
-                    .forEachIndexed { i, d ->
-                        val on = (i + (lights.value * 2).toInt()) % 2 == 0
-                        drawCircle(if (on) Gold else Color(0xFFFF6B6B), h * 0.025f, Offset(x + d.x * h, base + d.y * h))
-                    }
-                drawCircle(Gold, h * 0.05f, Offset(x, base - h))
             }
-            val treeHeight = minOf(size.width * 0.32f, size.height * 0.7f)
-            hill(Color(0xFF9FB6E0), 0.66f, 0.05f, 1f)
-            decorated(size.width * 0.14f, size.height * 0.84f, treeHeight)
-            decorated(size.width * 0.86f, size.height * 0.82f, treeHeight * 1.1f)
-            hill(Color(0xFFE8EEFB), 0.85f, 0.03f, 3.6f)
+            val far = hill(0.66f, 0.05f, 1f)
+            val near = hill(0.85f, 0.03f, 3.6f)
+            val h = treeHeight(size)
+            onDrawBehind {
+                drawPath(far, Color(0xFF9FB6E0))
+                treeSpots(size, h).forEach { (at, tall) ->
+                    drawRect(Color(0xFF5B3A22), Offset(at.x - tall * 0.05f, at.y - tall * 0.12f), Size(tall * 0.1f, tall * 0.12f))
+                    tree(at.x, at.y - tall * 0.08f, tall * 0.92f)
+                    drawCircle(Gold, tall * 0.05f, Offset(at.x, at.y - tall))
+                }
+                drawPath(near, Color(0xFFE8EEFB))
+            }
+        })
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            val bulbs = listOf(Offset(0f, -0.74f), Offset(-0.09f, -0.5f), Offset(0.1f, -0.42f), Offset(-0.14f, -0.26f), Offset(0.04f, -0.24f), Offset(0.18f, -0.22f))
+            treeSpots(size, treeHeight(size)).forEach { (at, tall) ->
+                bulbs.forEachIndexed { i, d ->
+                    drawCircle(if ((i + step) % 2 == 0) Gold else Color(0xFFFF6B6B), tall * 0.025f, Offset(at.x + d.x * tall, at.y + d.y * tall))
+                }
+            }
         }
         Snowman(Modifier.padding(bottom = height * 0.06f).size(minOf(height * 0.8f, 200.dp)))
     }

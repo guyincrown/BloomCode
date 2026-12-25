@@ -47,7 +47,7 @@ struct RootView: View {
         .onAppear {
             visited.insert(tab)
             // A finished tour means BloomCode was used before, so this launch is an update.
-            if !settings.tourDone { showTour = true } else if ChristmasWelcomeView.claim() { greet = true }
+            if !settings.tourDone { showTour = true } else if settings.christmas && ChristmasWelcomeView.claim() { greet = true }
             discord.attach(session: session, store: store)
             TouchWatcher.install { discord.noteActivity() }
         }

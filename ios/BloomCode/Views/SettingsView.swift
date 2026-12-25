@@ -21,6 +21,7 @@ struct SettingsView: View {
                         label("Accent · \(bloomAccents[settings.accentIndex].id)", pal)
                         accentRow(pal)
                         toggleRow("moon.fill", "Black background", "Pure black canvas in the dark theme; off gives a dark grey one", $settings.blackBackground, pal)
+                        toggleRow("snowflake", "Christmas theme", "The Christmas greeting, 1 December to 6 January", $settings.christmas, pal)
                     }
 
                     heading("Editor", pal)

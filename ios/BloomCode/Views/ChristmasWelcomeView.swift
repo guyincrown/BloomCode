@@ -19,7 +19,7 @@ struct ChristmasWelcomeView: View {
 
     var body: some View {
         ZStack {
-            TimelineView(.animation(paused: still)) { time in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { time in
                 Canvas { context, size in
                     draw(context, size, still ? 0 : time.date.timeIntervalSinceReferenceDate)
                 }
@@ -130,7 +130,7 @@ struct ChristmasWelcomeView: View {
         polygon([at(0.36, 0.21), at(0.64, 0.21), at(0.64, 0.265), at(0.36, 0.265)], .white)
         dot(0.71, 0.145, 0.035, .white)
 
-        for i in 0..<100 {
+        for i in 0..<70 {
             let fall = (noise(i, 6) + t * 0.035 * Double(1 + i % 3)).truncatingRemainder(dividingBy: 1)
             circle((noise(i, 5) + 0.015 * sin(t + Double(i))) * w, fall * h, 1 + noise(i, 7) * 2.2, .white.opacity(0.8))
         }
